@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-# Python wrapper only. Keep all page markup in topology_3d_template.html.
+# Python wrapper only. Keep all page markup in topology-3d-template.html.
 import json
 from html import escape
 from pathlib import Path
 from typing import Any
 
-TEMPLATE_PATH = Path(__file__).with_name("topology_3d_template.html")
+TEMPLATE_PATH = Path(__file__).with_name("topology-3d-template.html")
 
 
 def clean_generated_html(text: str) -> str:
