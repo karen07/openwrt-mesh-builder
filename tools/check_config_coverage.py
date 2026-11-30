@@ -10,7 +10,11 @@ import sys
 sys.dont_write_bytecode = True
 
 import argparse
+import contextlib
+import copy
+import io
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 # Make the project package importable when running this file directly.
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
@@ -19,11 +23,22 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from tools import awg_model
 from tools import config_schema as schema
 from tools.awg_model import AWG_KEYS
+from tools.clean_generated import BOOTSTRAP, custom_bootstrap
 from tools.config_builder import build_config_data
-from tools.config_exit_model import router_exit_order_hubs
 from tools.config_io import load_json_config
+from tools.country_domains import domains_for_countries
 from tools.default import ROUTING_MODES
-from tools.generate_runtime import EXIT_ROUTE_MODES, build_exit_route_config
+from tools.generate_dhcp import build_dhcp_text, router_allow_to_router_targets
+from tools.generate_router_misc import (
+    build_doh_source_addr_block,
+    update_doh_source_addr_block,
+)
+from tools.generate_runtime import (
+    build_exit_route_config,
+    build_router_runtime_configs,
+)
+from tools.link_model import exit_exit_link_pairs
+from tools.uci import parse_uci_block, split_uci_blocks
 
 
 def check(title, actual, required, problems):
@@ -56,12 +71,28 @@ def main():
     # a checker must not mutate the user's private material or home directory.
     awg_model.master_key = lambda *_args, **_kwargs: bytes(32)
     cfg = build_config_data(raw)
+    # Synthetic registry values exercise the dynamic path without any network.
+    mapping = {
+        country: [country, f"xn--fixture-{country}"]
+        for country in cfg.exit_direct.countries
+    }
+    cfg = build_config_data(raw, country_domains=mapping)
     routers = raw["routers"]
     groups = [a for r in routers for a in r.get("access", [])]
     dhcp_hosts = [h for r in routers for h in r.get("dhcp_hosts", [])]
-    route_rules = [rule for r in routers for rule in r.get("routing_rules", [])]
+    route_rules = [
+        rule for r in routers for rule in r.get("exit_route", {}).get("devices", [])
+    ]
     route_policies = [r["exit_route"] for r in routers if "exit_route" in r]
 
+    # Exercise new fields without changing the existing demo router behavior.
+    names = sorted(cfg.exit_hubs_by_name)
+    fixed_default = {"mode": "EXIT_FAIL_CLOSED", "exit": names[0]}
+    extra_devices = [
+        {"ip": "10.101.1.56", "mode": "AUTO", "auto_exit": names[:2]},
+        {"ip": "10.101.1.57", "mode": "DEFAULT", "disabled": True},
+        {"ip": "10.101.1.58", "mode": "DIRECT", "disabled": False},
+    ]
     regions = {
         "top-level keys": (schema.CONFIG_KEYS, [raw]),
         "device profile keys": (
@@ -82,8 +113,12 @@ def main():
         "EXIT hub keys": (schema.EXIT_HUB_KEYS, raw["exit_hubs"]),
         "access group keys": (schema.ACCESS_KEYS, groups),
         "AmneziaWG keys": (AWG_KEYS, [g["awg"] for g in groups if "awg" in g]),
-        "device routing keys": (schema.ROUTING_RULE_KEYS, route_rules),
-        "global EXIT route keys": (schema.EXIT_ROUTE_KEYS, route_policies),
+        "device routing keys": (schema.DEVICE_ROUTE_KEYS, route_rules + extra_devices),
+        "router EXIT route keys": (schema.EXIT_ROUTE_KEYS, route_policies),
+        "default EXIT route keys": (
+            schema.DEFAULT_EXIT_ROUTE_KEYS,
+            [raw["exit_route"], fixed_default],
+        ),
     }
     problems = []
     for title, (required, items) in regions.items():
@@ -91,14 +126,14 @@ def main():
 
     check(
         "device routing modes",
-        [x["mode"] for x in route_rules],
-        ROUTING_MODES,
+        [x["mode"] for x in route_rules + extra_devices],
+        ROUTING_MODES | {"DEFAULT"},
         problems,
     )
     check(
-        "global EXIT route modes",
+        "router EXIT route modes",
         [x["mode"] for x in route_policies],
-        EXIT_ROUTE_MODES,
+        ROUTING_MODES,
         problems,
     )
     check(
@@ -220,17 +255,85 @@ def main():
     )
 
     # Verify the new single-list UCI contract for every generated router.
-    for name in cfg.router_names:
+    for router in routers:
+        name = router["name"]
         text = build_exit_route_config(cfg, name)
-        policy = cfg.exit_routes_by_router[name]
+        policy = cfg.exit_routes_by_router[name].policy
         if f"option mode '{policy.mode}'" not in text:
             problems.append(f"{name}: missing generated UCI mode {policy.mode}")
-        order = policy.auto_exit or tuple(
-            hub.name for hub in router_exit_order_hubs(cfg, name)
+        order = router.get("exit_route", {}).get(
+            "auto_exit", raw["exit_route"]["auto_exit"]
         )
+        if list(policy.auto_exit) != order:
+            problems.append(f"{name}: effective model AUTO order mismatch")
+        dhcp = build_dhcp_text(cfg, name)
+        local_ip = cfg.router_by_name[name].lan_ipaddr.split("/", 1)[0]
+        if dhcp.count("option name 'mesh.ru'") != 1 or (
+            f"option name 'mesh.ru'\n    option ip '{local_ip}'" not in dhcp
+        ):
+            problems.append(f"{name}: missing or incorrect local DNS record")
+        records = [
+            block["options"]
+            for block in map(parse_uci_block, split_uci_blocks(dhcp))
+            if block.get("type") == "hostrecord"
+        ]
+        expected = [{"name": "mesh.ru", "ip": local_ip}]
+        for target in router_allow_to_router_targets(cfg, name):
+            label = target.lower().replace("_", "-")
+            ip = cfg.router_by_name[target].lan_ipaddr.split("/", 1)[0]
+            expected.append({"name": f"{label}.mesh.ru", "ip": ip})
+        if records != expected:
+            problems.append(f"{name}: incorrect mesh DNS host records")
+        node = cfg.router_by_name[name]
+        old = (
+            "    # Set DoH source address\n"
+            f"    uci -q set https-dns-proxy.config.source_addr='{local_ip}'\n\n"
+        )
+        custom = "    echo custom\n"
+        managed = build_doh_source_addr_block(node)
+        updated = update_doh_source_addr_block(old + custom, node)
+        if (
+            updated != managed + custom
+            or update_doh_source_addr_block(updated, node) != updated
+            or "uci -q set dhcp.@dnsmasq[0].local='/mesh.ru/'" not in managed
+            or "uci -q set dhcp.@dnsmasq[0].domain='mesh.ru'" not in managed
+        ):
+            problems.append(f"{name}: DNS bootstrap migration or regeneration failed")
+        previous_zone = (
+            "    # Set DNS zone and DoH source address\n"
+            f"    uci -q set https-dns-proxy.config.source_addr='{local_ip}'\n"
+            "    uci -q set dhcp.@dnsmasq[0].local='/internal/'\n"
+            "    uci -q set dhcp.@dnsmasq[0].domain='internal'\n\n"
+        )
+        if (
+            update_doh_source_addr_block(previous_zone + custom, node)
+            != managed + custom
+        ):
+            problems.append(f"{name}: previous DNS zone migration failed")
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            path = root / BOOTSTRAP
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                "#!/bin/sh\n\ncustomization() {\n"
+                + updated
+                + "}\n\n# Unique part up to this line\n",
+                encoding="utf-8",
+            )
+            preserved = {}
+            custom_bootstrap(root, preserved)
+            cleaned = preserved[BOOTSTRAP].data.decode("utf-8")
+            if (
+                "dnsmasq" in cleaned
+                or "source_addr" in cleaned
+                or custom not in cleaned
+            ):
+                problems.append(
+                    f"{name}: DNS bootstrap clean did not preserve custom code"
+                )
         actual = [
             line.split("'", 2)[1]
-            for line in text.splitlines()
+            for line in text.split("\nconfig exit", 1)[0].splitlines()
             if line.startswith("    list auto_exit '")
         ]
         if actual != list(order) or not actual:
@@ -239,6 +342,157 @@ def main():
             problems.append(f"{name}: obsolete base_auto_exit present")
     if "config device" not in build_exit_route_config(cfg, "Spine01"):
         problems.append("Spine01: no serialized per-device route rules")
+
+    # Both independent runtime configurations derive from one country policy.
+    expected_domains = domains_for_countries(cfg.exit_direct.countries, mapping)
+    if cfg.exit_direct.domains != expected_domains:
+        problems.append("incorrect derived country DNS zones")
+    for router in cfg.routers:
+        runtime = build_router_runtime_configs(cfg, router.name)
+        for config_name, key, expected in (
+            ("update_ipsets", "country", cfg.exit_direct.countries),
+            ("dns_failover", "provider_domain", expected_domains),
+        ):
+            actual = [
+                line.split("'", 2)[1]
+                for line in runtime[config_name].splitlines()
+                if line.startswith(f"    list {key} '")
+            ]
+            if actual != expected:
+                problems.append(f"{router.name}: incorrect {config_name}.{key}")
+    if not problems:
+        print("OK: shared country policy, independent IP and DNS runtime configs")
+
+    # Exercise inherited defaults and reject ambiguous or invalid declarations.
+    names = sorted(cfg.exit_hubs_by_name)
+    inherited = copy.deepcopy(raw)
+    inherited.pop("exit_route")
+    fallback = build_config_data(inherited)
+    if fallback.default_exit_route.auto_exit != tuple(names):
+        problems.append("missing default EXIT order: expected sorted hub names")
+    for router in inherited["routers"]:
+        if "auto_exit" not in router.get("exit_route", {}):
+            if fallback.exit_routes_by_router[router["name"]].policy.auto_exit != tuple(
+                names
+            ):
+                problems.append(f"{router['name']}: missing inherited AUTO order")
+
+    reordered = copy.deepcopy(raw)
+    reordered["exit_route"]["auto_exit"] = list(reversed(names))
+    changed = build_config_data(reordered)
+    if changed.exit_hubs != cfg.exit_hubs:
+        problems.append("reordering AUTO changed EXIT addressing")
+    public = [name for name in reversed(names) if cfg.exit_hubs_by_name[name].listen_ip]
+    if len(public) >= 3 and exit_exit_link_pairs(changed) != list(
+        zip(public, public[1:] + public[:1])
+    ):
+        problems.append("public EXIT ring does not follow the common AUTO order")
+
+    example = copy.deepcopy(raw)
+    example["exit_route"].update(fixed_default)
+    example["routers"][0]["exit_route"] = {"devices": extra_devices}
+    model = build_config_data(example)
+    route = model.exit_routes_by_router[example["routers"][0]["name"]]
+    if route.policy != model.default_exit_route:
+        problems.append("router does not inherit complete mesh policy")
+    text = build_exit_route_config(model, example["routers"][0]["name"])
+    for device in extra_devices:
+        block = next(
+            (
+                b
+                for b in text.split("\nconfig device\n")[1:]
+                if f"option ip '{device['ip']}'" in b
+            ),
+            "",
+        )
+        if f"option mode '{device['mode']}'" not in block:
+            problems.append(f"missing generated device mode: {device}")
+        if (
+            "disabled" in device
+            and f"option disabled '{int(device['disabled'])}'" not in block
+        ):
+            problems.append(f"missing generated device disabled flag: {device}")
+        for name in device.get("auto_exit", []):
+            if f"list auto_exit '{name}'" not in block:
+                problems.append(f"missing generated device AUTO entry: {device}")
+    # Omitted device AUTO is not materialized: runtime inherits main.auto_exit.
+    auto = next(
+        d
+        for d in cfg.exit_routes_by_router["Spine01"].devices
+        if d.policy.mode == "AUTO"
+    )
+    if auto.policy.auto_exit:
+        problems.append("device AUTO inheritance was flattened")
+    for mode in ROUTING_MODES:
+        candidate = copy.deepcopy(raw)
+        candidate["exit_route"]["mode"] = mode
+        if mode not in {"AUTO", "DIRECT"}:
+            candidate["exit_route"]["exit"] = names[0]
+        policy = build_config_data(candidate).exit_routes_by_router["Leaf02"].policy
+        if policy.mode != mode:
+            problems.append(f"missing inherited mesh mode {mode}")
+
+    invalid = []
+    for patch in (
+        {"devices": []},
+        {"mode": "DEFAULT"},
+        {"mode": "direct"},
+        {"mode": "EXIT_FAIL_CLOSED"},
+        {"exit": names[0]},
+    ):
+        candidate = copy.deepcopy(raw)
+        candidate["exit_route"].update(patch)
+        invalid.append((f"invalid mesh policy {patch}", candidate))
+    for patch in (
+        {"ip": "10.101.1.50"},
+        {"ip": "10.101.2.50"},
+        {"ip": "10.101.1.59/32"},
+        {"mode": "direct"},
+        {"mode": "DEFAULT", "exit": names[0]},
+        {"mode": "EXIT_FAIL_CLOSED"},
+        {"auto_exit": []},
+        {"auto_exit": ["UNKNOWN_EXIT"]},
+        {"disabled": 1},
+        {"disabled": None},
+        {"src_ip": "10.101.1.59"},
+    ):
+        candidate = copy.deepcopy(raw)
+        device = {"ip": "10.101.1.59", "mode": "DIRECT", **patch}
+        candidate["routers"][0]["exit_route"]["devices"].append(device)
+        invalid.append((f"invalid device {patch}", candidate))
+    candidate = copy.deepcopy(raw)
+    candidate["routers"][0]["routing_rules"] = []
+    invalid.append(("obsolete routing_rules", candidate))
+    for value in ([], None, [names[0], names[0]], ["UNKNOWN_EXIT"], [names]):
+        for scope in ("default", "router"):
+            candidate = copy.deepcopy(raw)
+            if scope == "default":
+                candidate["exit_route"]["auto_exit"] = value
+            else:
+                candidate["routers"][0]["exit_route"]["auto_exit"] = value
+            invalid.append((f"{scope} auto_exit={value!r}", candidate))
+    candidate = copy.deepcopy(raw)
+    candidate["exit_route"]["auto_exit"] = names[:-1]
+    invalid.append(("incomplete common AUTO order", candidate))
+    for scope in ("default", "router"):
+        candidate = copy.deepcopy(raw)
+        target = candidate if scope == "default" else candidate["routers"][0]
+        target["exit_order"] = names
+        invalid.append((f"obsolete {scope} exit_order", candidate))
+    for label, candidate in invalid:
+        try:
+            with contextlib.redirect_stderr(io.StringIO()):
+                build_config_data(candidate)
+        except SystemExit as exc:
+            if exc.code != 1:
+                problems.append(f"{label}: unexpected exit code {exc.code}")
+        else:
+            problems.append(f"{label}: invalid configuration accepted")
+    if not problems:
+        print(
+            "OK: mesh DNS, bootstrap migration/clean, AUTO inheritance, stable addressing and "
+            f"{len(invalid)} invalid configurations"
+        )
 
     if problems:
         raise SystemExit("FAILED:\n- " + "\n- ".join(problems))

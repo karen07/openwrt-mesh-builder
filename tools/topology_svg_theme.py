@@ -89,8 +89,9 @@ def add_defs(out: list[str]) -> None:
 
 
 def add_style(out: list[str]) -> None:
+    # Escape the style tag to avoid a false HTML classification by file(1).
     out.append("""
-<style>
+\x3cstyle>
   text {
     font-family: Arial, sans-serif;
     fill: #111827;
@@ -188,7 +189,7 @@ def add_style(out: list[str]) -> None:
     font-weight: 700;
     fill: #374151;
   }
-</style>
+\x3c/style>
 """)
 
 

@@ -10,6 +10,7 @@ from .config_builder import build_config_data
 from .config_exit_model import router_exit_ipip_iface_name, router_required_exit_hubs
 from .config_io import load_json_config
 from .config_model import RouterExitState
+from .country_domains import refresh_country_domains
 from .default import CONFIG_PATH
 from .file_ops import write
 from .generate_access import build_access_state
@@ -83,7 +84,11 @@ from .tunnel_model import (
 # ============================================================
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None,
+    *,
+    country_domains: dict[str, list[str]] | None = None,
+) -> None:
     ap = argparse.ArgumentParser(
         description=(
             "Generator: mesh/exit AmneziaWG + access WireGuard/AmneziaWG/OpenVPN + "
@@ -109,14 +114,18 @@ def main(argv: list[str] | None = None) -> None:
         "--skip-direct-downloads",
         action="store_true",
         help=(
-            "do not run update-ipsets.sh or download dynamic country/ASN IP sets; "
-            "generated direct.txt will contain only static direct entries"
+            "do not download national DNS zones or dynamic country/ASN IP sets; "
+            "direct.txt contains only static entries; provider_domain is empty"
         ),
     )
     args = ap.parse_args(argv)
 
+    if args.skip_direct_downloads:
+        country_domains = {}
+    elif country_domains is None:
+        country_domains = refresh_country_domains()
     raw_cfg = load_json_config(Path(args.config))
-    cfg = build_config_data(raw_cfg)
+    cfg = build_config_data(raw_cfg, country_domains=country_domains)
     static_direct_lines, direct_lines = build_direct_ipset_lines(
         cfg,
         skip_dynamic_downloads=args.skip_direct_downloads,

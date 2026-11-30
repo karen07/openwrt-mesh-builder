@@ -7,6 +7,7 @@ import re
 from .config_exit_model import router_or_die
 from .config_model import ConfigData, RouterDef, WifiConfig
 from .default import (
+    MESH_DNS_DOMAIN,
     OWMB_ENC_SECRET_MARKER,
     OWMB_PLAIN_SECRET_MARKER,
     PROTOCOL_OPENVPN,
@@ -73,8 +74,10 @@ def update_subnet_hostname_block(body: str, router: RouterDef) -> str:
 def build_doh_source_addr_block(router: RouterDef) -> str:
     source_addr = ipv4_without_prefix(router.lan_ipaddr)
     return (
-        "    # Set DoH source address\n"
+        "    # Set DNS zone and DoH source address\n"
         f"    uci -q set https-dns-proxy.config.source_addr='{source_addr}'\n"
+        f"    uci -q set dhcp.@dnsmasq[0].local='/{MESH_DNS_DOMAIN}/'\n"
+        f"    uci -q set dhcp.@dnsmasq[0].domain='{MESH_DNS_DOMAIN}'\n"
         "\n"
     )
 
@@ -84,9 +87,13 @@ def update_doh_source_addr_block(body: str, router: RouterDef) -> str:
 
     pattern = re.compile(
         r"""(?ms)
-        ^[ \t]*\#\s*Set\s+DoH\s+source\s+address[ \t]*\n
+        ^[ \t]*\#\s*Set\s+(?:DNS\s+zone\s+and\s+)?DoH\s+source\s+address[ \t]*\n
         (?:^[ \t]*uci\s+(?:-q\s+)?set\s+
             https-dns-proxy\.config\.source_addr='[^']*'[ \t]*\n)?
+        (?:^[ \t]*uci\s+(?:-q\s+)?set\s+
+            dhcp\.@dnsmasq\[0\]\.local='[^']*'[ \t]*\n)?
+        (?:^[ \t]*uci\s+(?:-q\s+)?set\s+
+            dhcp\.@dnsmasq\[0\]\.domain='[^']*'[ \t]*\n)?
         (?:^[ \t]*\n)*
         """,
         re.X,

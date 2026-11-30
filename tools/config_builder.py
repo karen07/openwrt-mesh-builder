@@ -4,10 +4,8 @@ from .config_dhcp_model import load_dhcp_config
 from .config_exit_model import (
     assign_generated_exit_announces,
     load_exit_direct_config,
-    load_exit_order_groups,
-    load_exit_order_names,
+    load_exit_policy,
     load_router_exit_route,
-    load_router_routing_rules,
     validate_exit_announce_set,
 )
 from .config_loaders import (
@@ -26,10 +24,10 @@ from .config_model import (
     AccessGroup,
     AwgOptions,
     ConfigData,
+    ExitPolicy,
     FirewallAllow,
     PppoeConfig,
     RouterExitRoute,
-    RoutingRule,
     WifiConfig,
 )
 from .config_schema import (
@@ -47,7 +45,6 @@ from .default import (
     CONFIG_KEY_ALLOW_TO_ROUTER,
     CONFIG_KEY_AWG,
     CONFIG_KEY_DHCP_HOSTS,
-    CONFIG_KEY_EXIT_ORDER,
     CONFIG_KEY_EXIT_ROUTE,
     CONFIG_KEY_MAIN_ROUTER,
     CONFIG_KEY_NAME,
@@ -56,7 +53,6 @@ from .default import (
     CONFIG_KEY_PORT,
     CONFIG_KEY_PROTOCOL,
     CONFIG_KEY_ROUTERS,
-    CONFIG_KEY_ROUTING_RULES,
     CONFIG_KEY_SUBNET,
     CONFIG_KEY_USERS,
     PORT_MAX,
@@ -72,7 +68,11 @@ from .package_model import validate_router_package_policy
 from .process import die
 
 
-def build_config_data(raw_cfg: dict[str, object]) -> ConfigData:
+def build_config_data(
+    raw_cfg: dict[str, object],
+    *,
+    country_domains: dict[str, list[str]] | None = None,
+) -> ConfigData:
     openwrt_version = normalize_openwrt_version(
         raw_cfg.get(CONFIG_KEY_OPENWRT_VERSION),
         "config.openwrt_version",
@@ -95,22 +95,18 @@ def build_config_data(raw_cfg: dict[str, object]) -> ConfigData:
             die(f"mesh_hubs references unknown router: {hub_name}")
     mesh_hubs_by_name = {h.name: h for h in mesh_hubs}
 
-    exit_hubs_raw = load_exit_hubs(raw_cfg)
-    exit_hubs_by_name_raw = {h.name: h for h in exit_hubs_raw}
-    exit_order_groups = load_exit_order_groups(
-        raw_cfg.get(CONFIG_KEY_EXIT_ORDER),
-        "config.exit_order",
-        exit_hubs_by_name_raw,
-        require_all=True,
-    )
-    exit_hubs = assign_generated_exit_announces(exit_hubs_raw, exit_order_groups)
+    exit_hubs = assign_generated_exit_announces(load_exit_hubs(raw_cfg))
     validate_exit_announce_set(exit_hubs)
     exit_hubs_by_name = {h.name: h for h in exit_hubs}
-    exit_order = [name for group in exit_order_groups for name in group]
-    exit_order_by_router: dict[str, list[str]] = {}
-    routing_rules_by_router: dict[str, list[RoutingRule]] = {}
+    default_exit_route = load_exit_policy(
+        raw_cfg.get(CONFIG_KEY_EXIT_ROUTE, {}),
+        "config.exit_route",
+        exit_hubs_by_name,
+        parent=ExitPolicy("AUTO", None, tuple(exit_hubs_by_name)),
+        require_all=True,
+    )
     exit_routes_by_router: dict[str, RouterExitRoute] = {}
-    exit_direct = load_exit_direct_config()
+    exit_direct = load_exit_direct_config(country_domains)
 
     access: dict[str, list[AccessGroup]] = {name: [] for name in router_names}
     firewall_allows: list[FirewallAllow] = []
@@ -134,26 +130,12 @@ def build_config_data(raw_cfg: dict[str, object]) -> ConfigData:
         router = router_by_name[router_name]
         if CONFIG_KEY_ACCESS in raw:
             raw_access[router_name] = raw[CONFIG_KEY_ACCESS]
-        router_exit_order = load_exit_order_names(
-            raw.get(CONFIG_KEY_EXIT_ORDER),
-            f"routers[{router_name}].exit_order",
-            exit_hubs_by_name,
-            require_all=False,
-        )
-        if router_exit_order:
-            exit_order_by_router[router_name] = router_exit_order
-        router_routing_rules = load_router_routing_rules(
-            raw.get(CONFIG_KEY_ROUTING_RULES),
-            f"routers[{router_name}].routing_rules",
+        exit_routes_by_router[router_name] = load_router_exit_route(
+            raw.get(CONFIG_KEY_EXIT_ROUTE, {}),
+            f"routers[{router_name}].exit_route",
             router=router,
             exit_hubs_by_name=exit_hubs_by_name,
-        )
-        if router_routing_rules:
-            routing_rules_by_router[router_name] = router_routing_rules
-        exit_routes_by_router[router_name] = load_router_exit_route(
-            raw.get(CONFIG_KEY_EXIT_ROUTE),
-            f"routers[{router_name}].exit_route",
-            exit_hubs_by_name=exit_hubs_by_name,
+            parent=default_exit_route,
         )
         router_where = f"routers[{router_name}]"
         wifi[router_name] = load_wifi_config(raw, router_where)
@@ -332,9 +314,7 @@ def build_config_data(raw_cfg: dict[str, object]) -> ConfigData:
         access_endpoints=access_endpoints,
         exit_hubs=exit_hubs,
         exit_hubs_by_name=exit_hubs_by_name,
-        exit_order=exit_order,
-        exit_order_by_router=exit_order_by_router,
-        routing_rules_by_router=routing_rules_by_router,
+        default_exit_route=default_exit_route,
         exit_routes_by_router=exit_routes_by_router,
         exit_direct=exit_direct,
         access=access,

@@ -14,6 +14,7 @@ from tools.clean_generated import clean_generated, reject_unsupported_generated_
 from tools.config_builder import build_config_data
 from tools.config_io import load_json_config
 from tools.config_model import ConfigData, DeviceProfile, RouterDef
+from tools.country_domains import refresh_country_domains
 from tools.default import (
     AWG_PACKAGE_NAMES,
     AWG_RELEASE_BASE_URL,
@@ -262,7 +263,7 @@ def main() -> None:
         action="store_true",
         help=(
             "pass --skip-direct-downloads to tools/generate.py and avoid "
-            "downloading dynamic country/ASN direct-list IP sets"
+            "downloading dynamic country/ASN IP sets or national DNS zones"
         ),
     )
     ap.add_argument(
@@ -297,8 +298,13 @@ def main() -> None:
 
     args = ap.parse_args()
 
+    country_domains = (
+        {}
+        if args.clean or args.update_packages or args.skip_direct_downloads
+        else refresh_country_domains()
+    )
     cfg = load_json_config(Path(args.config))
-    cfg_data = build_config_data(cfg)
+    cfg_data = build_config_data(cfg, country_domains=country_domains)
     routers = cfg_data.routers
     if not (args.clean or args.update_packages):
         ensure_example_router_dir()
@@ -368,11 +374,11 @@ def main() -> None:
             if args.skip_direct_downloads:
                 generate_args.append("--skip-direct-downloads")
 
-            generate_main(generate_args)
+            generate_main(generate_args, country_domains=country_domains)
             print("OK: generation finished successfully")
 
             ensure_ssh_keys_main(["--config", config_arg])
-            validate_main(["--config", config_arg])
+            validate_main(["--config", config_arg], country_domains=country_domains)
     finally:
         # Also report partial changes if generation or validation fails.
         report_file_changes(previous_files, snapshot_files(roots))

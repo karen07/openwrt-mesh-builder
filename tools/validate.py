@@ -48,7 +48,11 @@ from .validate_tunnel_files import (
 )
 
 
-def main(argv: list[str] | None = None) -> None:
+def main(
+    argv: list[str] | None = None,
+    *,
+    country_domains: dict[str, list[str]] | None = None,
+) -> None:
 
     ap = argparse.ArgumentParser(
         description="Validation script for generated mesh/exit/access configs"
@@ -71,7 +75,7 @@ def main(argv: list[str] | None = None) -> None:
     raw_cfg = load_json_config(Path(args.config))
     validate_config_known_keys(raw_cfg)
     validate_encrypted_config_secrets(raw_cfg, "config", Path(args.config))
-    cfg = build_config_data(raw_cfg)
+    cfg = build_config_data(raw_cfg, country_domains=country_domains)
     validate_raw_router_package_policy(raw_cfg, cfg)
 
     need("wg", "openssl")
@@ -97,7 +101,7 @@ def main(argv: list[str] | None = None) -> None:
     validate_router_endpoints(cfg, existing)
     validate_exit_server_confs(cfg)
     validate_server_env(cfg)
-    validate_ipset_files(cfg)
+    validate_ipset_files(cfg, check_provider_domains=country_domains is not None)
     validate_mesh_pair_confs(cfg, existing)
     validate_exit_pair_confs(cfg, existing)
     validate_access_links(cfg, existing)

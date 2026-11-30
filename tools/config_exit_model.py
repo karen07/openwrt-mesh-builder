@@ -4,17 +4,18 @@ import re
 
 from .config_model import (
     ConfigData,
+    DeviceExitRoute,
     ExitDirectConfig,
     ExitHub,
+    ExitPolicy,
     RouterDef,
     RouterExitRoute,
-    RoutingRule,
 )
-from .config_schema import validate_exit_order_shape
+from .config_schema import validate_auto_exit_shape
+from .country_domains import domains_for_countries
 from .default import (
     CONFIG_KEY_EXIT,
     CONFIG_KEY_MODE,
-    CONFIG_KEY_SRC_IP,
     EXIT_DIRECT_ASNS,
     EXIT_DIRECT_COUNTRIES,
     EXIT_DIRECT_STATIC_IPSETS,
@@ -38,84 +39,28 @@ def router_exit_ipip_iface_name(hub_name: str) -> str:
     return f"ip{hub_name}"
 
 
-def load_exit_order_groups(
+def load_auto_exit(
     value: object,
     where: str,
     exit_hubs_by_name: dict[str, ExitHub],
     *,
-    require_all: bool,
-) -> list[list[str]]:
-    if value is None:
-        return []
-
-    validate_exit_order_shape(value, where)
+    require_all: bool = False,
+) -> tuple[str, ...]:
+    validate_auto_exit_shape(value, where)
     assert isinstance(value, list)
-
-    groups: list[list[str]] = []
-    seen: set[str] = set()
-    for idx, name in enumerate(value, start=1):
-        assert isinstance(name, str)
+    for name in value:
         if name not in exit_hubs_by_name:
             die(f"{where}: unknown exit hub name: {name}")
-        if name in seen:
-            die(f"{where}: duplicate exit hub name: {name}")
-        seen.add(name)
-        groups.append([name])
-
     if require_all:
-        missing = [name for name in sorted(exit_hubs_by_name) if name not in seen]
+        missing = sorted(set(exit_hubs_by_name) - set(value))
         if missing:
-            die(
-                f"{where} must list every exit_hubs name exactly once; "
-                f"missing: {', '.join(missing)}"
-            )
-
-    return groups
+            die(f"{where} must list every exit hub; missing: {', '.join(missing)}")
+    return tuple(value)
 
 
-def load_exit_order_names(
-    value: object,
-    where: str,
-    exit_hubs_by_name: dict[str, ExitHub],
-    *,
-    require_all: bool,
-) -> list[str]:
-    groups = load_exit_order_groups(
-        value,
-        where,
-        exit_hubs_by_name,
-        require_all=require_all,
-    )
-    return [name for group in groups for name in group]
-
-
-def assign_generated_exit_announces(
-    hubs: list[ExitHub],
-    order_groups: list[list[str]],
-) -> list[ExitHub]:
-    # exit_order still controls user-facing preference order, but marker
-    # prefixes are now stable hash-selected by exit name so reordering exits
-    # does not move 10.254.0.0/24 announcements.
+def assign_generated_exit_announces(hubs: list[ExitHub]) -> list[ExitHub]:
+    # Addresses depend only on EXIT names, not AUTO preference.
     hubs_by_name = {hub.name: hub for hub in hubs}
-    if not order_groups:
-        order_groups = [[hub.name] for hub in sorted(hubs, key=lambda h: h.name)]
-
-    seen: set[str] = set()
-    for group in order_groups:
-        for name in group:
-            if name not in hubs_by_name:
-                die(f"config.exit_order references unknown exit hub: {name}")
-            if name in seen:
-                die(f"config.exit_order contains duplicate exit hub name: {name}")
-            seen.add(name)
-
-    missing = [name for name in sorted(hubs_by_name) if name not in seen]
-    if missing:
-        die(
-            "config.exit_order must list every exit_hubs name exactly once; "
-            f"missing: {', '.join(missing)}"
-        )
-
     all_names = sorted(hubs_by_name)
     out: list[ExitHub] = []
     for hub in hubs:
@@ -133,138 +78,78 @@ def assign_generated_exit_announces(
     return sorted(out, key=lambda h: h.name)
 
 
-def router_exit_order_hubs(
-    cfg: ConfigData, router_name: str | None = None
-) -> list[ExitHub]:
-    order: list[str] = []
-    if router_name is not None:
-        if router_name not in cfg.router_by_name:
-            die(f"unknown router for exit route targets: {router_name}")
-        order = cfg.exit_order_by_router.get(router_name, [])
-    if not order:
-        order = cfg.exit_order
-    if not order:
-        order = [hub.name for hub in cfg.exit_hubs]
-    return [cfg.exit_hubs_by_name[name] for name in order]
+def load_exit_policy(
+    raw: dict[str, object],
+    where: str,
+    exit_hubs_by_name: dict[str, ExitHub],
+    *,
+    parent: ExitPolicy | None = None,
+    device: bool = False,
+    require_all: bool = False,
+) -> ExitPolicy:
+    modes = ROUTING_MODES | ({"DEFAULT"} if device else set())
+    mode = raw.get(CONFIG_KEY_MODE, parent.mode if parent else None)
+    if not isinstance(mode, str) or mode not in modes:
+        die(f"{where}.mode must be one of: {', '.join(sorted(modes))}")
+
+    exit_name = None
+    if mode in {ROUTING_MODE_DIRECT, ROUTING_MODE_AUTO, "DEFAULT"}:
+        if CONFIG_KEY_EXIT in raw:
+            die(f"{where}.exit is not allowed for mode {mode}")
+    else:
+        inherited_exit = parent.exit_name if parent and mode == parent.mode else None
+        exit_name = raw.get(CONFIG_KEY_EXIT, inherited_exit)
+        if not isinstance(exit_name, str) or exit_name not in exit_hubs_by_name:
+            die(f"{where}.exit must name a configured EXIT for mode {mode}")
+
+    # An omitted device list stays absent in UCI: LuCI changes to main.auto_exit
+    # then take effect for that device without regenerating the configuration.
+    auto_exit = parent.auto_exit if parent else ()
+    if "auto_exit" in raw:
+        auto_exit = load_auto_exit(
+            raw["auto_exit"],
+            f"{where}.auto_exit",
+            exit_hubs_by_name,
+            require_all=require_all,
+        )
+    return ExitPolicy(mode, exit_name, auto_exit)
 
 
-def load_router_routing_rules(
-    value: object,
+def load_router_exit_route(
+    value: dict[str, object],
     where: str,
     *,
     router: RouterDef,
     exit_hubs_by_name: dict[str, ExitHub],
-) -> list[RoutingRule]:
-    if value is None:
-        return []
-    if not isinstance(value, list):
-        die(f"{where} must be a list")
-
-    router_net = ipaddress.IPv4Network(router.subnet, strict=True)
-    rules: list[RoutingRule] = []
-    seen_sources: set[str] = set()
-
-    for idx, raw in enumerate(value, start=1):
-        rule_where = f"{where}[{idx}]"
-        if not isinstance(raw, dict):
-            die(f"{rule_where} must be an object")
-
-        src_value = raw.get(CONFIG_KEY_SRC_IP)
-        if not isinstance(src_value, str) or not src_value.strip():
-            die(f"{rule_where}.src_ip must be a non-empty IPv4 address or /32")
-        try:
-            src_net = ipaddress.IPv4Network(src_value.strip(), strict=True)
-        except ValueError as e:
-            die(f"{rule_where}.src_ip must be an IPv4 address or strict /32: {e}")
-        if src_net.prefixlen != 32:
-            die(
-                f"{rule_where}.src_ip must identify exactly one device (/32): "
-                f"{src_net}"
-            )
-        if not src_net.subnet_of(router_net):
-            die(
-                f"{rule_where}.src_ip {src_net} is outside router subnet "
-                f"{router_net}"
-            )
-        src_ip = str(src_net)
-        if src_ip in seen_sources:
-            die(f"{where}: duplicate src_ip: {src_ip}")
-        seen_sources.add(src_ip)
-
-        mode = raw.get(CONFIG_KEY_MODE)
-        if not isinstance(mode, str) or mode not in ROUTING_MODES:
-            die(
-                f"{rule_where}.mode must be one of: "
-                f"{', '.join(sorted(ROUTING_MODES))}"
-            )
-
-        exit_name: str | None = None
-        if mode in {ROUTING_MODE_DIRECT, ROUTING_MODE_AUTO}:
-            if CONFIG_KEY_EXIT in raw:
-                die(f"{rule_where}.exit is not allowed for mode {mode}")
-        else:
-            exit_value = raw.get(CONFIG_KEY_EXIT)
-            if not isinstance(exit_value, str) or not exit_value:
-                die(f"{rule_where}.exit must be a non-empty exit hub name")
-            if exit_value not in exit_hubs_by_name:
-                die(f"{rule_where}.exit references unknown exit hub: {exit_value}")
-            exit_name = exit_value
-
-        rules.append(RoutingRule(src_ip=src_ip, mode=mode, exit_name=exit_name))
-
-    return rules
-
-
-def load_router_exit_route(
-    value: object,
-    where: str,
-    *,
-    exit_hubs_by_name: dict[str, ExitHub],
+    parent: ExitPolicy,
 ) -> RouterExitRoute:
-    """Read the global EXIT policy only from the declarative router config."""
-    if value is None:
-        return RouterExitRoute("AUTO", None, ())
-    if not isinstance(value, dict):
-        die(f"{where} must be an object")
-    allowed = {CONFIG_KEY_MODE, CONFIG_KEY_EXIT, "auto_exit"}
-    extra = sorted(set(value) - allowed)
-    if extra:
-        die(f"{where}: unknown config key(s): {', '.join(extra)}")
-    mode = value.get(CONFIG_KEY_MODE)
-    modes = {
-        "DIRECT",
-        "AUTO",
-        "SPLIT_FAIL_OPEN",
-        "SPLIT_FAIL_CLOSED",
-        "EXIT_FAIL_OPEN",
-        "EXIT_FAIL_CLOSED",
-    }
-    if not isinstance(mode, str) or mode not in modes:
-        die(f"{where}.mode must be one of: {', '.join(sorted(modes))}")
-    fixed = {
-        "SPLIT_FAIL_OPEN",
-        "SPLIT_FAIL_CLOSED",
-        "EXIT_FAIL_OPEN",
-        "EXIT_FAIL_CLOSED",
-    }
-    exit_name = value.get(CONFIG_KEY_EXIT)
-    if mode in fixed:
-        if not isinstance(exit_name, str) or exit_name not in exit_hubs_by_name:
-            die(f"{where}.exit must name a configured EXIT for mode {mode}")
-    elif CONFIG_KEY_EXIT in value:
-        die(f"{where}.exit is not allowed for mode {mode}")
-    else:
-        exit_name = None
-    auto_exit = value.get("auto_exit", [])
-    if not isinstance(auto_exit, list):
-        die(f"{where}.auto_exit must be a list of EXIT names")
-    if any(
-        not isinstance(name, str) or name not in exit_hubs_by_name for name in auto_exit
-    ):
-        die(f"{where}.auto_exit contains an unknown EXIT name")
-    if len(set(auto_exit)) != len(auto_exit):
-        die(f"{where}.auto_exit contains duplicate EXIT names")
-    return RouterExitRoute(mode, exit_name, tuple(auto_exit))
+    policy = load_exit_policy(value, where, exit_hubs_by_name, parent=parent)
+    router_net = ipaddress.IPv4Network(router.subnet, strict=True)
+    devices = []
+    seen_ips: set[str] = set()
+    for idx, raw in enumerate(value.get("devices", []), start=1):
+        device_where = f"{where}.devices[{idx}]"
+        ip_value = raw.get("ip")
+        try:
+            if not isinstance(ip_value, str):
+                raise ValueError("expected a string")
+            address = ipaddress.IPv4Address(ip_value)
+        except ValueError as exc:
+            die(f"{device_where}.ip must be an IPv4 address without a mask: {exc}")
+        ip = str(address)
+        if address not in router_net:
+            die(f"{device_where}.ip {ip} is outside router subnet {router_net}")
+        if ip in seen_ips:
+            die(f"{where}.devices: duplicate ip: {ip}")
+        seen_ips.add(ip)
+        disabled = raw.get("disabled")
+        if "disabled" in raw and not isinstance(disabled, bool):
+            die(f"{device_where}.disabled must be a boolean")
+        device_policy = load_exit_policy(
+            raw, device_where, exit_hubs_by_name, device=True
+        )
+        devices.append(DeviceExitRoute(ip, device_policy, disabled))
+    return RouterExitRoute(policy, tuple(devices))
 
 
 def routing_exit_policy_ids(cfg: ConfigData) -> dict[str, int]:
@@ -276,7 +161,7 @@ def routing_exit_policy_ids(cfg: ConfigData) -> dict[str, int]:
 
 def router_required_exit_hubs(cfg: ConfigData, router_name: str) -> list[ExitHub]:
     # Every router must have an IPIP interface and a policy table for every exit.
-    # A router-specific exit_order only controls AUTO preference, not which exits
+    # A router-specific auto_exit only controls AUTO preference, not which exits
     # are available to manual/global or per-device routing rules in LuCI.
     if router_name not in cfg.router_by_name:
         die(f"unknown router for exit route targets: {router_name}")
@@ -354,7 +239,9 @@ def normalize_exit_direct_asn(value: object, where: str) -> str:
     return str(asn)
 
 
-def load_exit_direct_config() -> ExitDirectConfig:
+def load_exit_direct_config(
+    country_domains: dict[str, list[str]] | None = None,
+) -> ExitDirectConfig:
     subnets = unique_preserve_order(
         [
             normalize_exit_direct_subnet(
@@ -386,7 +273,12 @@ def load_exit_direct_config() -> ExitDirectConfig:
         "default.EXIT_DIRECT_ASNS",
     )
 
-    return ExitDirectConfig(subnets=subnets, countries=countries, asns=asns)
+    return ExitDirectConfig(
+        subnets=subnets,
+        countries=countries,
+        asns=asns,
+        domains=domains_for_countries(countries, country_domains),
+    )
 
 
 def router_or_die(cfg: ConfigData, name: str) -> RouterDef:

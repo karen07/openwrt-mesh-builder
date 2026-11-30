@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
+import re
 from pathlib import Path
 
 from .awg_model import awg_for_infra_direction, peer_endpoint
 from .config_exit_model import server_exit_subnets
 from .config_model import ConfigData
+from .country_domains import IDN
 from .default import (
     DEFAULT_ALLOWED_IPS_TEXT,
     DIRECT_CIDR_OVER_COVERAGE,
@@ -368,13 +370,41 @@ def validate_exact_file_set(path: Path, expected: set[str]) -> None:
             die(f"{path}: expected regular file: {name}")
 
 
-def validate_ipset_files(cfg: ConfigData) -> None:
+def provider_domain_lines(content: str, countries: list[str]) -> tuple[str, list[str]]:
+    """Check generated provider suffix syntax without fetching the registries."""
+    kept = []
+    domains = []
+    allowed = set(countries)
+    if "gb" in allowed:
+        allowed.add("uk")
+    for line in content.splitlines(keepends=True):
+        if line.lstrip().startswith("list provider_domain"):
+            match = re.fullmatch(r"    list provider_domain '([^']+)'\n", line)
+            if not match:
+                raise ValueError("invalid provider_domain line")
+            domain = match[1]
+            if (
+                domain not in allowed and not IDN.fullmatch(domain)
+            ) or domain in domains:
+                raise ValueError(f"invalid or duplicate provider_domain: {domain}")
+            if not countries:
+                raise ValueError("provider_domain without direct countries")
+            domains.append(domain)
+        else:
+            kept.append(line)
+    return "".join(kept), domains
+
+
+def validate_ipset_files(
+    cfg: ConfigData, *, check_provider_domains: bool = True
+) -> None:
     ipset_filenames = {
         REL_DIRECT_STATIC_IPSET.name,
         REL_DIRECT_IPSET.name,
     }
 
     router_paths: list[Path] = []
+    previous_domains = None
     for router_name in cfg.router_names:
         root = router_dir(cfg, router_name)
         validate_exact_file_set(root / REL_IPSETS_ROOT, ipset_filenames)
@@ -389,7 +419,20 @@ def validate_ipset_files(cfg: ConfigData) -> None:
 
         for name, content in build_router_runtime_configs(cfg, router_name).items():
             path = root / "files/etc/config" / name
-            if not path.is_file() or path.read_text(encoding="utf-8") != content:
+            if not path.is_file():
+                die(f"missing generated UCI config: {path}")
+            actual = path.read_text(encoding="utf-8")
+            if name == "dns_failover" and not check_provider_domains:
+                try:
+                    actual, domains = provider_domain_lines(
+                        actual, cfg.exit_direct.countries
+                    )
+                except ValueError as exc:
+                    die(f"{path}: {exc}")
+                if previous_domains is not None and domains != previous_domains:
+                    die(f"{path}: inconsistent provider_domain list across routers")
+                previous_domains = domains
+            if actual != content:
                 die(f"bad generated UCI config: {path}")
         user_path = root / "files/etc/config/exit_route"
         from .generate_runtime import build_exit_route_config

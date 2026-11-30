@@ -603,7 +603,7 @@ def build_firewall_blocks(
     if transit_access_ifaces:
         present_zones.add(ZONE_TRANSIT_ACCESS)
 
-    initial_mode = cfg.exit_routes_by_router[router_name].mode
+    initial_mode = cfg.exit_routes_by_router[router_name].policy.mode
     blocks.extend(
         build_common_firewall_blocks(
             present_zones,

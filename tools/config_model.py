@@ -116,17 +116,23 @@ class ExitHub:
 
 
 @dataclass(frozen=True)
-class RoutingRule:
-    src_ip: str
+class ExitPolicy:
     mode: str
     exit_name: str | None
+    auto_exit: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class DeviceExitRoute:
+    ip: str
+    policy: ExitPolicy
+    disabled: bool | None = None
 
 
 @dataclass(frozen=True)
 class RouterExitRoute:
-    mode: str
-    exit_name: str | None
-    auto_exit: tuple[str, ...]
+    policy: ExitPolicy
+    devices: tuple[DeviceExitRoute, ...]
 
 
 @dataclass(frozen=True)
@@ -134,6 +140,7 @@ class ExitDirectConfig:
     subnets: list[str]
     countries: list[str]
     asns: list[str]
+    domains: list[str]
 
 
 @dataclass(frozen=True)
@@ -275,9 +282,7 @@ class ConfigData:
     access_endpoints: dict[str, str]
     exit_hubs: list[ExitHub]
     exit_hubs_by_name: dict[str, ExitHub]
-    exit_order: list[str]
-    exit_order_by_router: dict[str, list[str]]
-    routing_rules_by_router: dict[str, list[RoutingRule]]
+    default_exit_route: ExitPolicy
     exit_routes_by_router: dict[str, RouterExitRoute]
     exit_direct: ExitDirectConfig
     access: dict[str, list[AccessGroup]]

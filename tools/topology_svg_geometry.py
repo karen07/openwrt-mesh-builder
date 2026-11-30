@@ -87,7 +87,13 @@ def build_overview_layout(
         "top",
     )
 
-    if exits:
+    spine_ring_envelope = overview_ring_wrap_envelope(
+        spines,
+        spine_pos,
+        "top",
+    )
+    if exits and spine_ring_envelope is not None:
+        spine_left, spine_right, _spine_wrap_y = spine_ring_envelope
         exit_xs = [x for x, _y in exit_pos.values()]
         if all_exit_envelope is not None:
             exit_left, exit_right, _wrap_y = all_exit_envelope
@@ -102,12 +108,10 @@ def build_overview_layout(
             spine_wrap_y = exit_y - NODE_R - 30
 
         spine_ring_envelope = (
-            exit_left - 36,
-            exit_right + 36,
+            min(spine_left, exit_left - 36),
+            max(spine_right, exit_right + 36),
             spine_wrap_y,
         )
-    else:
-        spine_ring_envelope = None
 
     return OverviewLayout(
         width=width,
