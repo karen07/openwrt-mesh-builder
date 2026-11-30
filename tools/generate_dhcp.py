@@ -6,12 +6,10 @@ sys.dont_write_bytecode = True
 from .config_firewall_model import expand_firewall_targets
 from .config_model import ConfigData
 from .config_schema import FIREWALL_ALLOW_KIND_ROUTER
+from .default import MESH_DNS_DOMAIN
 from .file_ops import rm, write
 from .layout import router_path
 from .uci import render_uci_block
-
-MESH_DNS_SUFFIX = ".mesh"
-MESH_DNS_HOST_PREFIX = "router-"
 
 
 def router_mesh_dns_label(name: str) -> str:
@@ -19,7 +17,7 @@ def router_mesh_dns_label(name: str) -> str:
 
 
 def router_mesh_dns_name(name: str) -> str:
-    return f"{MESH_DNS_HOST_PREFIX}{router_mesh_dns_label(name)}{MESH_DNS_SUFFIX}"
+    return f"{router_mesh_dns_label(name)}.{MESH_DNS_DOMAIN}"
 
 
 def router_allow_to_router_targets(cfg: ConfigData, router_name: str) -> list[str]:
@@ -34,7 +32,15 @@ def router_allow_to_router_targets(cfg: ConfigData, router_name: str) -> list[st
 
 
 def build_mesh_dns_text(cfg: ConfigData, router_name: str) -> str:
-    blocks: list[str] = []
+    blocks = [
+        render_uci_block(
+            "hostrecord",
+            options={
+                "name": MESH_DNS_DOMAIN,
+                "ip": cfg.router_by_name[router_name].lan_ipaddr.split("/", 1)[0],
+            },
+        )
+    ]
     for target_name in router_allow_to_router_targets(cfg, router_name):
         target = cfg.router_by_name[target_name]
         blocks.append(
@@ -46,7 +52,7 @@ def build_mesh_dns_text(cfg: ConfigData, router_name: str) -> str:
                 },
             )
         )
-    return "\n\n".join(blocks).rstrip() + "\n" if blocks else ""
+    return "\n\n".join(blocks) + "\n"
 
 
 def build_dhcp_text(cfg: ConfigData, router_name: str) -> str:

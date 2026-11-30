@@ -370,14 +370,16 @@ Dynamic direct-list sources из `tools/default.py` должны быть дос
 Независимые `main.txt` и оптимизированный `direct.txt` затем одинаково
 записываются во все generated router и server каталоги.
 
-Для локальной проверки без скачивания country/ASN direct-list IP sets можно
-использовать `--skip-direct-downloads`:
+Для локальной проверки без скачивания country/ASN direct-list IP sets и
+обновления справочника национальных DNS-зон можно использовать
+`--skip-direct-downloads`:
 
 ```sh
 ./generate_configs.py --skip-direct-downloads
 ```
 
-В этом режиме generated `direct.txt` будет содержать только static direct entries:
+В этом режиме список `provider_domain` не генерируется,
+а generated `direct.txt` будет содержать только static direct entries:
 
 - `LOCAL_DIRECT_IPSETS`
 - `EXIT_DIRECT_STATIC_IPSETS`
@@ -461,7 +463,7 @@ Firewall model остается явной:
 
 За выбор активного egress отвечает `exit-route.sh`.
 
-Он раз в 5 секунд проверяет, какой exit marker prefix виден через Babel, выбирает первый reachable exit из `exit_order` и синхронизирует с ним default route в table `10000`.
+Он раз в 5 секунд проверяет, какой exit marker prefix виден через Babel, выбирает первый reachable exit из UCI `auto_exit` и синхронизирует с ним default route в table `10000`.
 
 Если ни один exit не анонсируется через Babel, служба отключает созданную генератором секцию `network.exit10000`:
 
@@ -599,7 +601,7 @@ packages           дополнительные глобальные пакет�
 routers            все OpenWrt роутеры проекта
 mesh_hubs          публичные router узлы со spine ролью или access endpoint
 exit_hubs          Linux серверы выхода в интернет
-exit_order         глобальный приоритет exit серверов
+exit_route         общий порядок AUTO (`auto_exit`)
 routers[].access   пользовательские WG/AWG/OpenVPN входы на конкретном роутере
 ```
 
@@ -618,9 +620,7 @@ routers[].access   пользовательские WG/AWG/OpenVPN входы н
 - `pppoe` - необязательные WAN PPPoE credentials и MTU
 - `allow_to_router` - к каким target роутерам разрешен INPUT на сам роутер
 - `allow_to_lan` - к каким target роутерам разрешен FORWARD в их LAN
-- `exit_order` - индивидуальный порядок выбора exit серверов
-- `exit_route` - глобальный режим маршрутизации и фиксированный EXIT или порядок AUTO
-- `routing_rules` - выбор маршрутизации для отдельного IPv4-устройства
+- `exit_route` - политика роутера и индивидуальные политики устройств в `devices`
 - `access` - пользовательские WG/AWG/OpenVPN входы этого роутера
 
 `allow_to_router` и `allow_to_lan` описывают исходящее разрешение от source сети текущего роутера или access группы к удаленным target роутерам.
@@ -913,7 +913,7 @@ link key -> stable hash -> /31 из 10.255.0.0/16
 - доступа к reverse exit без белого IP
 - доступа к public exit, если SSH по public IP закрыт
 
-Node IP выбирается стабильно по имени exit, а не по позиции в `exit_order`.
+Node IP выбирается стабильно по имени exit, а не по позиции в `auto_exit`.
 
 ## Выбор выхода и плоскость данных IPIP
 
@@ -981,18 +981,21 @@ TransitAccess используется глобальный режим. `DROP` �
 
 На каждом OpenWrt-роутере генерируются IPIP-интерфейсы и отдельные таблицы
 маршрутизации для **всех** exit-серверов из `exit_hubs`, независимо от того,
-какие выходы перечислены в `routing_rules` или локальном `exit_order`.
+какие выходы перечислены в `exit_route.devices` или локальном `exit_route.auto_exit`.
 
 Порядок автоматического выбора выхода определяется так:
 
-1. `routers[].exit_order`, если задан.
-1. Глобальный `exit_order` из `config.json`.
+1. `routers[].exit_route.auto_exit`, если задан.
+1. Общий `exit_route.auto_exit` из `config.json`.
+1. Если общий блок отсутствует, все EXIT в порядке имён.
 
-`exit_order` влияет на приоритет выбора выхода, но не меняет сгенерированные announce/node prefixes.
+`auto_exit` влияет на приоритет выбора выхода, но не меняет сгенерированные announce/node prefixes. Общий список также определяет порядок кольца публичных EXIT.
 
-Глобальный `exit_order` должен содержать все exit серверы.
+Общий `exit_route` задаёт `mode`, `exit` и `auto_exit`.
+Если общий `auto_exit` задан, он должен содержать все EXIT ровно по одному разу.
+Глобальные `devices` запрещены.
 
-Per-router `exit_order` может содержать только часть exit-серверов. AUTO выбирает
+Per-router `exit_route.auto_exit` может содержать только часть exit-серверов. AUTO выбирает
 только из этого списка, не дополняя его глобальным порядком. Ручной выбор
 общего выхода и правила отдельных устройств могут использовать любой exit.
 
@@ -1035,45 +1038,48 @@ Per-router `exit_order` может содержать только часть ex
 Служба требует полного согласованного комплекта текущей
 конфигурации, включая `ExitRouteWanGuard*` в `firewall_part`.
 
-Глобальная политика каждого роутера задаётся через `routers[].exit_route`
-в `config.json` (режимы здесь прописными буквами). Например:
+Политика всей сети задаётся через общий `exit_route` в `config.json`.
+Локальный `routers[].exit_route` наследует её и может переопределять поля.
+При отсутствии общего режима используется `AUTO`. При отсутствии общего
+`auto_exit` используется порядок имён всех EXIT.
+В режимах `DIRECT` и `AUTO` поле `exit` запрещено; в четырёх фиксированных
+режимах оно обязательно (может наследоваться при неизменном режиме).
+При смене фиксированного режима требуется явно указать новый `exit`.
+Явно заданный `auto_exit` не может быть пустым или `null`.
+
+Device routing задаётся в `routers[].exit_route.devices`:
 
 ```json
-"exit_route": {"mode": "EXIT_FAIL_CLOSED", "exit": "EGR02"}
+"exit_route": {
+    "mode": "AUTO",
+    "auto_exit": ["EGR02", "EGR01"],
+    "devices": [
+        {"ip": "10.101.1.50", "mode": "DIRECT"},
+        {"ip": "10.101.1.51", "mode": "AUTO", "auto_exit": ["PUB01"]},
+        {"ip": "10.101.1.52", "mode": "EXIT_FAIL_CLOSED", "exit": "EGR02"},
+        {"ip": "10.101.1.53", "mode": "DEFAULT", "disabled": true}
+    ]
+}
 ```
 
-При отсутствии `exit_route` используется `AUTO`. В режимах `DIRECT` и
-`AUTO` поле `exit` запрещено; в четырёх фиксированных режимах оно
-обязательно. Необязательный массив `auto_exit` задаёт порядок AUTO для
-данного роутера, если необходим приоритет, отличный от `exit_order`.
-Неизвестные поля и значения приводят к ошибке. UCI `exit_route`
-полностью создаётся из JSON при каждой генерации.
-Изменения в LuCI действуют на работающем роутере, но не переносятся
-автоматически в локальный `config.json`.
+`devices` допустим только у конкретного роутера. `ip` - IPv4 без маски
+в LAN этого роутера; повторяющиеся адреса запрещены. Режим устройства
+обязателен. `DEFAULT` доступен только для устройств и следует основной
+политике; `disabled: true` отключает правило. При отсутствии `auto_exit`
+устройство в режиме AUTO динамически наследует `main.auto_exit` в UCI.
+Все режимы указываются прописными буквами, как в UCI.
 
-Начальные политики устройств задаются через `routing_rules` внутри
-нужного объекта `routers[]`, со строчными именами режимов:
-
-```json
-"routing_rules": [
-  {"src_ip": "10.101.1.50/32", "mode": "direct"},
-  {"src_ip": "10.101.1.51/32", "mode": "split_fail_closed", "exit": "EGR02"},
-  {"src_ip": "10.101.1.52/32", "mode": "exit_fail_closed", "exit": "EGR02"}
-]
-```
-
-Допустимые поля определяются текущей схемой JSON и UCI. Все прочие
-поля отвергаются.
-
-`src_ip` должен указывать ровно одно устройство: принимается IPv4-адрес без
-маски или строгий `/32`. Сети вроде `/24` для `routing_rules` запрещены. Один
-адрес нельзя указать более одного раза на одном роутере.
+При миграции удалите старые `exit_order` и `routing_rules`: порядок переносится
+в `exit_route.auto_exit`, а правила - в локальный `exit_route.devices`.
+Переименуйте `src_ip` в `ip`, уберите `/32`, переведите режимы в верхний регистр.
+Неизвестные поля отклоняются. UCI полностью пересоздаётся из JSON;
+изменения LuCI не переносятся автоматически обратно в JSON.
 
 Для общей exit-политики используется единый policy ID `10000`: он одновременно
 является firewall mark и номером routing table. Для каждого exit в `exit_hubs` всегда резервируется отдельный policy ID:
 `10001`, `10002` и далее. Эти таблицы, маршруты и правила создаются на
-каждом роутере, даже если exit не используется в исходных `routing_rules`.
-Номера определяются отсортированным списком `exit_hubs`, а не `exit_order`.
+каждом роутере, даже если exit не используется в исходных `exit_route.devices`.
+Номера определяются отсортированным списком `exit_hubs`, а не `auto_exit`.
 
 `firewall_part` полностью создаётся генератором, без template marker.
 Правила для TrustedAccess и TransitAccess создаются только на роутерах,
@@ -1209,8 +1215,8 @@ reload; следующий цикл повторяет commit и reload даже
 с адресами marker prefixes, policy ID и интерфейсами; секции `config device`
 с режимом каждого устройства, необязательными `auto_exit` и `disabled`.
 `auto_exit` первоначально формируется из `routers[].exit_route.auto_exit`,
-если он задан и непустой, иначе из `routers[].exit_order` или глобального
-`exit_order`. LuCI редактирует этот список напрямую. Удалять весь список
+если он задан, иначе из общего `exit_route.auto_exit` или порядка имён EXIT
+при отсутствии общего списка. LuCI редактирует этот список напрямую. Удалять весь список
 `auto_exit` нельзя: служба требует хотя бы один настроенный EXIT.
 Отдельной резервной копии исходного порядка в UCI нет. Для возврата к
 исходному порядку нужно восстановить его вручную или пересоздать конфиг.
@@ -1220,9 +1226,8 @@ reload; следующий цикл повторяет commit и reload даже
 только полный комплект файлов, созданных текущей версией генератора.
 
 При обычной генерации автоматический `--clean` удаляет ранее созданный
-`exit_route` целиком. Новый UCI строится из `routers[].exit_route`,
-`routers[].routing_rules` и описаний EXIT в `config.json`. Удаление правила
-из `routing_rules` удаляет и соответствующую секцию `config device` из
+`exit_route` целиком. Новый UCI строится из общего `exit_route`, `routers[].exit_route` (включая `devices`) и описаний EXIT в `config.json`. Удаление правила
+из `exit_route.devices` удаляет и соответствующую секцию `config device` из
 результата. Локальные изменения через LuCI и ручные изменения UCI
 не переносятся при повторной генерации: их нужно явно внести в `config.json`
 до пересоздания конфигураций. Секции `config device` анонимные, устройство
@@ -1234,7 +1239,7 @@ reload; следующий цикл повторяет commit и reload даже
 
 `sysupgrade -n` не сохраняет локальные изменения `/etc/config/exit_route`.
 Перед генерацией нового образа желаемые изменения режима и правил устройств
-нужно внести в `routers[].exit_route` и `routers[].routing_rules` в `config.json`.
+нужно внести в `routers[].exit_route` в `config.json`.
 Новая прошивка получит `exit_route`, сгенерированный из этой модели;
 восстановление содержимого UCI не предусмотрено.
 
@@ -1423,7 +1428,7 @@ EGR01 -> servers/egr01/
 `customization()` файла `99-firstboot-custom`. Перед генерацией
 сохраните существующие ручные секции, иначе они будут потеряны. При этом
 генератор читает сохранённый `network_part` только для повторного
-использования приватных ключей туннелей. `exit_route` генерируется из `routers[].exit_route` и `routing_rules`; вручную
+использования приватных ключей туннелей. `exit_route` генерируется из общего и локального `exit_route`; вручную
 изменённый локальный UCI будет перезаписан при повторной генерации.
 
 `99-firstboot-custom` содержит функцию:
@@ -1439,7 +1444,7 @@ customization() {
 
 - LAN IP
 - hostname
-- DoH source address
+- DoH source address и локальная DNS-зона `mesh.ru`
 - Wi-Fi
 - OpenVPN/Babel hotplug
 
@@ -1528,15 +1533,31 @@ Bootstrap скрипт на OpenWrt при первом запуске обра�
 ## DoH и резервирование DNS
 
 Для каждого роутера генератор ведёт managed DNS-записи в начале
-`files/etc/config/dhcp_part` по объединению всех его `allow_to_router`: как
+`files/etc/config/dhcp_part`. На каждом роутере всегда присутствует
+`mesh.ru`, указывающий на его собственный LAN IPv4 (`.1` его `/24`).
+Это имя разрешается локальным dnsmasq независимо от ACL, EXIT и upstream.
+Клиент должен использовать DNS своего роутера; внешний DNS, клиентский DoH
+и кэш после смены сети могут помешать этому.
+
+Зона `mesh.ru` используется локально (split DNS); необходимо владеть
+публичным доменом. Генератор задаёт
+её одной константой `MESH_DNS_DOMAIN` в `tools/default.py`. Bootstrap
+настраивает основной dnsmasq: `local='/mesh.ru/'` и `domain='mesh.ru'`.
+Неизвестные имена этой зоны не пересылаются upstream; локальный DHCP-домен
+также становится `mesh.ru`. DNS failover меняет только список `server`,
+поэтому локальная зона сохраняется при переключении резолверов. Правило
+`/mesh.ru/` более специфично, чем правило пересылки `/ru/` провайдеру.
+
+Удалённые записи формируются по объединению всех его `allow_to_router`: как
 router-level правила, так и `allow_to_router` внутри access-групп этого роутера.
 Если хотя бы одно правило содержит `allow_to_router: ["all"]`, создаются записи
 для всех остальных роутеров; иначе создаётся union всех явно указанных target
 routers. Например:
 
 ```text
-router-spine01.mesh -> 10.101.1.1
-router-leaf01.mesh  -> 10.101.11.1
+mesh.ru         -> 10.101.1.1  (на Spine01)
+spine02.mesh.ru -> 10.101.2.1
+leaf01.mesh.ru  -> 10.101.11.1
 ```
 
 Каждая запись указывает на LAN-адрес target роутера (`.1` его `/24`). Имя
@@ -1591,7 +1612,7 @@ router-leaf01.mesh  -> 10.101.11.1
 уникальность автоматически созданных тегов и принадлежность IP к LAN.
 Для DHCP-резерваций используются только поля `name`, `ip`, `mac` и `dhcp_options`.
 Порядок записей сохраняется. При отсутствии `dhcp_hosts` пользовательские
-DHCP-записи не создаются; внутренние `router-*.mesh` остаются.
+DHCP-записи не создаются; локальная `mesh.ru` и разрешённые `*.mesh.ru` остаются.
 
 В шаблоне `https-dns-proxy` настроены несколько DoH endpoints.
 
@@ -1634,10 +1655,14 @@ dhcp.@dnsmasq[0].server
 
 ```python
 DNS_FAILOVER_DOMAIN = "google.com"
-DNS_FAILOVER_PROVIDER_DOMAINS = ["ru", "xn--p1ai"]
+EXIT_DIRECT_COUNTRIES = ["ru", "cn", "by"]
 ```
 
-Генератор записывает эти значения в `/etc/config/dns_failover`:
+Из `EXIT_DIRECT_COUNTRIES` генератор вычисляет список национальных зон
+по справочнику IANA/ICANN (включая делегированные IDN). Справочник загружается
+в память при генерации, не сохраняется на диске; ошибка загрузки останавливает
+генерацию. С `--skip-direct-downloads` национальные зоны не добавляются.
+Генератор записывает результат в `/etc/config/dns_failover`:
 
 ```uci
 config settings 'main'
@@ -1647,19 +1672,22 @@ config settings 'main'
     option resolv_wait_max '300'
     list provider_domain 'ru'
     list provider_domain 'xn--p1ai'
+    list provider_domain 'cn'
+    list provider_domain 'xn--fiqs8s'
+    list provider_domain 'xn--fiqz9s'
+    list provider_domain 'by'
+    list provider_domain 'xn--90ais'
 ```
 
 `dns_failover.main.resolv_wait_max` задаёт, сколько секунд `dns-failover.sh` ждет появления `nameserver` в `dns_failover.main.resolv` при старте службы.
 
 `dns_failover.main.provider_domain` задаёт доменные зоны, которые dnsmasq резолвит через провайдерские DNS из `dns_failover.main.resolv`.
 
-Значения пишутся без начальной точки.
-
-Для IDN зон нужно указывать punycode. Для `.рф` используется:
-
-```text
-xn--p1ai
-```
+Значения генерируются без начальной точки, IDN - в ASCII (punycode).
+Правило для TLD охватывает все его поддомены. Отдельно управлять DNS-списком
+не нужно. `update_ipsets` и `dns_failover` используют разные UCI-конфигурации
+и не зависят друг от друга на роутере. Подробности источников, офлайн-снимка и границ
+политики: [DNS](docs/architecture/DNS.md).
 
 Если провайдер выдал DNS `192.168.8.1` и `192.168.8.2`, а активный DoH endpoint слушает `127.0.0.1#5060`, то dnsmasq получит примерно такой порядок серверов:
 
@@ -1668,13 +1696,17 @@ xn--p1ai
 /ru/192.168.8.2#53
 /xn--p1ai/192.168.8.1#53
 /xn--p1ai/192.168.8.2#53
+/cn/192.168.8.1#53
+/cn/192.168.8.2#53
+# аналогично для остальных национальных зон
 127.0.0.1#5060
 ```
 
 Итоговая логика:
 
 ```text
-*.ru, *.рф        -> DNS провайдера из resolv.conf.auto
+*.ru, *.рф, *.cn, *.xn--fiqs8s, *.xn--fiqz9s, *.by, *.бел
+                  -> DNS провайдера из resolv.conf.auto
 остальное         -> первый отвечающий endpoint из приоритетного списка
 полный DNS outage -> последний endpoint из списка, обычно DNS провайдера
 ```
@@ -1878,17 +1910,14 @@ Server tools по умолчанию используют `auto`: сначала
 ## config.json
 
 Ниже приведён пример топологии для `config.json`. В этом демонстрационном архиве
-сам файл `config.json` уже включён и покрывает все режимы текущей JSON-схемы.
-Подробная матрица возможностей и ограничения:
-[`docs/CONFIG-MODE-COVERAGE.md`](docs/CONFIG-MODE-COVERAGE.md). Проверки:
+сам файл `config.json` уже включён. Вместе с тестовыми вариантами он покрывает
+проверяемые ключи и режимы текущей JSON-схемы.
+Подробная матрица возможностей и ограничения: раздел покрытия режимов
+в [`docs/architecture/PROVISIONING.md`](docs/architecture/PROVISIONING.md). Проверка:
 
 ```sh
 ./tools/check_config_coverage.py
-python3 tests/test-current-layout.py
 ```
-
-Вторая команда проверяет, что некорректные структуры UCI и отсутствующие
-обязательные поля вызывают ошибку вместо автоматической замены.
 
 ```text
 main_router: Spine01
@@ -1896,7 +1925,7 @@ routers: Spine01, Spine02, Spine03, AccessOnly01, AccessOnly02, Leaf01, Leaf02, 
 mesh_hubs: Spine01, Spine02, Spine03
 access_only mesh_hubs: AccessOnly01, AccessOnly02
 exit_hubs: EGR01, EGR02, PUB01, REV01, REV02
-exit_order: EGR01, EGR02, PUB01, REV01, REV02
+exit_route.auto_exit: EGR01, EGR02, PUB01, REV01, REV02
 access endpoints: Spine01, Spine02, AccessOnly01, AccessOnly02
 ```
 
@@ -1909,7 +1938,7 @@ access endpoints: Spine01, Spine02, AccessOnly01, AccessOnly02
   "secrets_key_path": "~/.ssh/router-autoinstall-demo/secrets.key",
   "materials_key_path": "~/.ssh/router-autoinstall-demo/materials.key",
   "main_router": "Spine01",
-  "exit_order": ["EGR01", "EGR02", "PUB01", "REV01", "REV02"],
+  "exit_route": {"auto_exit": ["EGR01", "EGR02", "PUB01", "REV01", "REV02"]},
   "packages": [
     "block-mount",
     "htop",
@@ -2034,7 +2063,7 @@ main_router
 routers
 mesh_hubs
 exit_hubs
-exit_order
+exit_route
 ```
 
 ### Профили устройств
@@ -2086,11 +2115,11 @@ Profile name является безопасным ASCII identifier.
 - `mesh_hubs[].name` ссылается на существующий router
 - `listen_ip` и `exit_ip` являются canonical usable unicast IPv4 адресами
 - router/access subnets записаны canonical и не пересекаются между собой и служебными пулами
-- global `exit_order` перечисляет все exit hubs ровно по одному разу
-- per-router `exit_order`, если задан, перечисляет непустое подмножество exit hubs без дублей и неизвестных имен
+- общий `exit_route.auto_exit`, если задан, перечисляет все exit hubs ровно по одному разу
+- per-router `exit_route.auto_exit`, если задан, перечисляет непустое подмножество exit hubs без дублей и неизвестных имен
 - `routers[].exit_route`, если задан, имеет только `mode`, `exit`, `auto_exit`;
   `mode` принадлежит текущим шести режимам, `exit` требуется для фиксированных режимов
-- отсутствующие exit для этого router не используются
+- EXIT вне локального списка не используются в AUTO, но доступны для фиксированных режимов
 - access ports не попадают в generated infra AWG port range
 - package names и router package overrides имеют безопасный формат
 - `routers[].dhcp_hosts` проверяется на допустимые MAC, LAN IPv4,
@@ -2247,8 +2276,8 @@ APK для актуальных роутеров. Оставшиеся паке�
 архивировать или явно удалить, чтобы случайно не потерять ключи.
 При ошибке чтения защищаемых файлов очистка не начинается.
 
-**EXIT Route:** глобальная политика берётся из `routers[].exit_route`,
-индивидуальные политики - из `routers[].routing_rules`. Если глобальная
+**EXIT Route:** глобальная политика берётся из `routers[].exit_route` с наследованием общего `exit_route`,
+индивидуальные политики - из `routers[].exit_route.devices`. Если общесетевая
 политика не задана, используется `AUTO`. `--clean` удаляет прежний
 генерируемый UCI и не сохраняет локальные изменения, сделанные только в LuCI.
 
@@ -2537,7 +2566,7 @@ SVG всегда содержит только topology view. Отдельные
 полностью отсутствующий результат).
 
 Порядок узлов в кольцах одинаков для 2D и 3D. Public exit идут в порядке
-`exit_order`, а spine - в порядке `mesh_hubs`, который после загрузки
+общего `exit_route.auto_exit` (или имён EXIT), а spine - в порядке `mesh_hubs`, который после загрузки
 конфигурации является стабильным. Направление замыкающего ребра сохраняет
 тот же обход кольца.
 
@@ -2655,7 +2684,7 @@ Failed systemd units на exit:
 - Server directories всегда lowercase: `servers/egr01`, `servers/rev01`.
 - `allow_to_router` разрешает INPUT на target роутер.
 - `allow_to_lan` разрешает FORWARD в LAN target роутера.
-- `exit_order` задаёт приоритет выхода, но не адресацию.
+- `exit_route.auto_exit` задаёт приоритет выхода, но не адресацию.
 - Если все EXIT недоступны, `AUTO`, `SPLIT_FAIL_OPEN` и нестрогий `EXIT_FAIL_OPEN` допускают WAN
   для соответствующего трафика; `SPLIT_FAIL_CLOSED` и `EXIT_FAIL_CLOSED` блокируют
   обходные пути, сохраняя исключения по своей политике.

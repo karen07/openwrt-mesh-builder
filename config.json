@@ -48,43 +48,6 @@
                 "password": "Example-PPPoE-Password",
                 "mtu": 1492
             },
-            "exit_order": [
-                "EGR02",
-                "EGR01",
-                "PUB01",
-                "REV01",
-                "REV02"
-            ],
-            "routing_rules": [
-                {
-                    "src_ip": "10.101.1.50/32",
-                    "mode": "direct"
-                },
-                {
-                    "src_ip": "10.101.1.51/32",
-                    "mode": "auto"
-                },
-                {
-                    "src_ip": "10.101.1.52/32",
-                    "mode": "split_fail_open",
-                    "exit": "EGR01"
-                },
-                {
-                    "src_ip": "10.101.1.53/32",
-                    "mode": "split_fail_closed",
-                    "exit": "EGR02"
-                },
-                {
-                    "src_ip": "10.101.1.54/32",
-                    "mode": "exit_fail_open",
-                    "exit": "PUB01"
-                },
-                {
-                    "src_ip": "10.101.1.55/32",
-                    "mode": "exit_fail_closed",
-                    "exit": "EGR02"
-                }
-            ],
             "wifi_2g": {
                 "ssid": "Example-Spine01-2G",
                 "key": "Example-Spine01-2G"
@@ -135,6 +98,36 @@
                     "EGR02",
                     "EGR01",
                     "PUB01"
+                ],
+                "devices": [
+                    {
+                        "ip": "10.101.1.50",
+                        "mode": "DIRECT"
+                    },
+                    {
+                        "ip": "10.101.1.51",
+                        "mode": "AUTO"
+                    },
+                    {
+                        "ip": "10.101.1.52",
+                        "mode": "SPLIT_FAIL_OPEN",
+                        "exit": "EGR01"
+                    },
+                    {
+                        "ip": "10.101.1.53",
+                        "mode": "SPLIT_FAIL_CLOSED",
+                        "exit": "EGR02"
+                    },
+                    {
+                        "ip": "10.101.1.54",
+                        "mode": "EXIT_FAIL_OPEN",
+                        "exit": "PUB01"
+                    },
+                    {
+                        "ip": "10.101.1.55",
+                        "mode": "EXIT_FAIL_CLOSED",
+                        "exit": "EGR02"
+                    }
                 ]
             },
             "dhcp_hosts": [
@@ -212,17 +205,17 @@
             },
             "exit_route": {
                 "mode": "SPLIT_FAIL_OPEN",
-                "exit": "EGR01"
+                "exit": "EGR01",
+                "auto_exit": [
+                    "REV02",
+                    "EGR02",
+                    "PUB01"
+                ]
             },
             "wifi_6g": {
                 "ssid": "Example-Spine03-6G",
                 "key": "Example-Spine03-6G"
-            },
-            "exit_order": [
-                "REV02",
-                "EGR02",
-                "PUB01"
-            ]
+            }
         },
         {
             "name": "AccessOnly01",
@@ -406,13 +399,16 @@
             "name": "Leaf03",
             "device_profile": "asus_rt-ax53u",
             "subnet": "10.101.13.0/24",
-            "exit_order": [
-                "PUB01",
-                "EGR02"
-            ],
             "wifi_5g": {
                 "ssid": "Example-Leaf03-5G",
                 "key": "Example-Leaf03-5G"
+            },
+            "exit_route": {
+                "mode": "AUTO",
+                "auto_exit": [
+                    "PUB01",
+                    "EGR02"
+                ]
             }
         },
         {
@@ -476,11 +472,14 @@
             "name": "REV02"
         }
     ],
-    "exit_order": [
-        "EGR01",
-        "EGR02",
-        "PUB01",
-        "REV01",
-        "REV02"
-    ]
+    "exit_route": {
+        "mode": "AUTO",
+        "auto_exit": [
+            "EGR01",
+            "EGR02",
+            "PUB01",
+            "REV01",
+            "REV02"
+        ]
+    }
 }

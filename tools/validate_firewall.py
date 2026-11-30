@@ -322,7 +322,7 @@ def validate_firewall(cfg: ConfigData) -> None:
         ):
             if zones:
                 present_zones.add(name)
-        initial_mode = cfg.exit_routes_by_router[router_name].mode
+        initial_mode = cfg.exit_routes_by_router[router_name].policy.mode
         require_shared_exit_mark_rules(
             parsed,
             path,

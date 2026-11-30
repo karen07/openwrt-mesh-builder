@@ -8,7 +8,6 @@ from pathlib import Path
 
 from .config_exit_model import (
     router_exit_ipip_iface_name,
-    router_exit_order_hubs,
     router_required_exit_hubs,
     routing_exit_policy_ids,
 )
@@ -17,7 +16,6 @@ from .default import (
     DIRECT_CIDR_OVER_COVERAGE,
     DNS_FAILOVER_DOMAIN,
     DNS_FAILOVER_INTERVAL,
-    DNS_FAILOVER_PROVIDER_DOMAINS,
     DNS_FAILOVER_RESOLV,
     DNS_FAILOVER_RESOLV_WAIT_MAX,
     EXIT_POLICY_BASE,
@@ -174,26 +172,11 @@ def _uci_list(key: str, values) -> list[str]:
     return [f"    list {key} {shell_quote(str(value))}" for value in values]
 
 
-EXIT_ROUTE_MODES = frozenset(
-    {
-        "DIRECT",
-        "AUTO",
-        "SPLIT_FAIL_OPEN",
-        "SPLIT_FAIL_CLOSED",
-        "EXIT_FAIL_OPEN",
-        "EXIT_FAIL_CLOSED",
-    }
-)
-FIXED_EXIT_MODES = frozenset(
-    {"SPLIT_FAIL_OPEN", "SPLIT_FAIL_CLOSED", "EXIT_FAIL_OPEN", "EXIT_FAIL_CLOSED"}
-)
-
-
 def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
-    hubs = router_exit_order_hubs(cfg, router_name)
     all_hubs = router_required_exit_hubs(cfg, router_name)
     policy_ids = routing_exit_policy_ids(cfg)
-    global_policy = cfg.exit_routes_by_router[router_name]
+    route = cfg.exit_routes_by_router[router_name]
+    global_policy = route.policy
 
     lines = [
         "",
@@ -204,11 +187,8 @@ def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
     ]
     if global_policy.exit_name is not None:
         lines.append(_uci_option("exit", global_policy.exit_name))
-    # The generated AUTO order is always explicit in UCI. An explicit
-    # exit_route.auto_exit overrides the router/topology exit_order.
-    # Runtime LuCI edits this same list; there is no shadow default.
-    auto_order = global_policy.auto_exit or tuple(hub.name for hub in hubs)
-    lines.extend(_uci_list("auto_exit", auto_order))
+    # The model already resolves inheritance; UCI always contains the effective list.
+    lines.extend(_uci_list("auto_exit", global_policy.auto_exit))
 
     for hub in all_hubs:
         lines.extend(
@@ -221,30 +201,27 @@ def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
             ]
         )
 
-    # Device policies are generated only from config.json routing_rules.
-    devices = {
-        rule.src_ip.split("/", 1)[0]: rule
-        for rule in cfg.routing_rules_by_router.get(router_name, [])
-    }
-    for ip in sorted(devices, key=ipaddress.IPv4Address):
-        rule = devices[ip]
+    for device in sorted(
+        route.devices, key=lambda item: ipaddress.IPv4Address(item.ip)
+    ):
+        rule = device.policy
         lines.extend(
             [
                 "",
                 "config device",
-                _uci_option("ip", ip),
-                _uci_option("mode", rule.mode.upper()),
+                _uci_option("ip", device.ip),
+                _uci_option("mode", rule.mode),
             ]
         )
         if rule.exit_name is not None:
             lines.append(_uci_option("exit", rule.exit_name))
+        lines.extend(_uci_list("auto_exit", rule.auto_exit))
+        if device.disabled is not None:
+            lines.append(_uci_option("disabled", int(device.disabled)))
     return "\n".join(lines) + "\n"
 
 
 def build_router_runtime_configs(cfg: ConfigData, router_name: str) -> dict[str, str]:
-    hubs = router_exit_order_hubs(cfg, router_name)
-    all_hubs = router_required_exit_hubs(cfg, router_name)
-    policy_ids = routing_exit_policy_ids(cfg)
     ipsets = [
         "config settings 'main'",
         *_uci_list("country", cfg.exit_direct.countries),
@@ -265,7 +242,7 @@ def build_router_runtime_configs(cfg: ConfigData, router_name: str) -> dict[str,
         _uci_option("interval", DNS_FAILOVER_INTERVAL),
         _uci_option("resolv", DNS_FAILOVER_RESOLV),
         _uci_option("resolv_wait_max", DNS_FAILOVER_RESOLV_WAIT_MAX),
-        *_uci_list("provider_domain", DNS_FAILOVER_PROVIDER_DOMAINS),
+        *_uci_list("provider_domain", cfg.exit_direct.domains),
     ]
     ping = [
         "config settings 'main'",

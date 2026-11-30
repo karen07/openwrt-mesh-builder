@@ -123,7 +123,7 @@ def exit_reverse_link_keys(cfg: ConfigData) -> list[str]:
 
 def public_exit_hub_names(cfg: ConfigData) -> list[str]:
     hubs_by_name = cfg.exit_hubs_by_name
-    order = cfg.exit_order or [hub.name for hub in cfg.exit_hubs]
+    order = cfg.default_exit_route.auto_exit
     return [name for name in order if hubs_by_name[name].listen_ip]
 
 

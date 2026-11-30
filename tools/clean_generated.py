@@ -140,8 +140,10 @@ def custom_bootstrap(root: Path, result: dict[Path, PreservedFile]) -> None:
         body,
     )
     body = re.sub(
-        r"(?m)^[ \t]*# Set DoH source address[ \t]*\n"
-        r"(?:[ \t]*uci -q set https-dns-proxy\.config\.source_addr='[^'\n]*'\n)?",
+        r"(?m)^[ \t]*# Set (?:DNS zone and )?DoH source address[ \t]*\n"
+        r"(?:[ \t]*uci -q set https-dns-proxy\.config\.source_addr='[^'\n]*'\n)?"
+        r"(?:[ \t]*uci -q set dhcp\.@dnsmasq\[0\]\.local='[^'\n]*'\n)?"
+        r"(?:[ \t]*uci -q set dhcp\.@dnsmasq\[0\]\.domain='[^'\n]*'\n)?",
         "",
         body,
     )

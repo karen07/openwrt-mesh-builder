@@ -18,7 +18,6 @@ from .default import (
     CONFIG_KEY_EXIT,
     CONFIG_KEY_EXIT_HUBS,
     CONFIG_KEY_EXIT_IP,
-    CONFIG_KEY_EXIT_ORDER,
     CONFIG_KEY_EXIT_ROUTE,
     CONFIG_KEY_KEY,
     CONFIG_KEY_LISTEN_IP,
@@ -36,9 +35,7 @@ from .default import (
     CONFIG_KEY_PPPOE,
     CONFIG_KEY_PROTOCOL,
     CONFIG_KEY_ROUTERS,
-    CONFIG_KEY_ROUTING_RULES,
     CONFIG_KEY_SECRETS_KEY_PATH,
-    CONFIG_KEY_SRC_IP,
     CONFIG_KEY_SSH_KEY_DIR,
     CONFIG_KEY_SSID,
     CONFIG_KEY_SUBNET,
@@ -72,7 +69,7 @@ CONFIG_KEYS = {
     CONFIG_KEY_ROUTERS,
     CONFIG_KEY_MESH_HUBS,
     CONFIG_KEY_EXIT_HUBS,
-    CONFIG_KEY_EXIT_ORDER,
+    CONFIG_KEY_EXIT_ROUTE,
 }
 
 DEVICE_PROFILE_KEYS = {CONFIG_KEY_BOARD, CONFIG_KEY_ARCH}
@@ -83,8 +80,6 @@ ROUTER_KEYS = {
     CONFIG_KEY_DEVICE_PROFILE,
     CONFIG_KEY_SUBNET,
     CONFIG_KEY_PACKAGES,
-    CONFIG_KEY_EXIT_ORDER,
-    CONFIG_KEY_ROUTING_RULES,
     CONFIG_KEY_EXIT_ROUTE,
     CONFIG_KEY_ALLOW_TO_LAN,
     CONFIG_KEY_ALLOW_TO_ROUTER,
@@ -119,8 +114,9 @@ ACCESS_POLICIES = {ACCESS_POLICY_TRUSTED, ACCESS_POLICY_TRANSIT}
 FIREWALL_ALLOW_KIND_ROUTER = "router"
 FIREWALL_ALLOW_KIND_LAN = "lan"
 
-ROUTING_RULE_KEYS = {CONFIG_KEY_SRC_IP, CONFIG_KEY_MODE, CONFIG_KEY_EXIT}
-EXIT_ROUTE_KEYS = {CONFIG_KEY_MODE, CONFIG_KEY_EXIT, "auto_exit"}
+DEFAULT_EXIT_ROUTE_KEYS = {CONFIG_KEY_MODE, CONFIG_KEY_EXIT, "auto_exit"}
+EXIT_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"devices"}
+DEVICE_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"ip", "disabled"}
 
 ACCESS_KEYS = {
     CONFIG_KEY_NAME,
@@ -168,9 +164,7 @@ def normalize_openwrt_version(value: object, where: str) -> str:
     return version
 
 
-def validate_exit_order_shape(value: object, where: str) -> None:
-    if value is None:
-        return
+def validate_auto_exit_shape(value: object, where: str) -> None:
     if not isinstance(value, list) or not value:
         die(f"{where} must be a non-empty list of exit hub names")
 
@@ -191,7 +185,15 @@ def validate_exit_order_shape(value: object, where: str) -> None:
 def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
     require_known_keys(raw_cfg, "config", CONFIG_KEYS)
 
-    validate_exit_order_shape(raw_cfg.get(CONFIG_KEY_EXIT_ORDER), "config.exit_order")
+    if CONFIG_KEY_EXIT_ROUTE in raw_cfg:
+        default_route = raw_cfg[CONFIG_KEY_EXIT_ROUTE]
+        if not isinstance(default_route, dict):
+            die("config.exit_route must be an object")
+        require_known_keys(default_route, "config.exit_route", DEFAULT_EXIT_ROUTE_KEYS)
+        if "auto_exit" in default_route:
+            validate_auto_exit_shape(
+                default_route["auto_exit"], "config.exit_route.auto_exit"
+            )
 
     raw_ssh_key_dir = raw_cfg.get(CONFIG_KEY_SSH_KEY_DIR)
     if raw_ssh_key_dir is None:
@@ -253,11 +255,6 @@ def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
             where = f"routers[{name}]"
             require_known_keys(raw, where, ROUTER_KEYS)
 
-            validate_exit_order_shape(
-                raw.get(CONFIG_KEY_EXIT_ORDER),
-                f"{where}.exit_order",
-            )
-
             groups = raw.get(CONFIG_KEY_ACCESS)
             if groups is not None:
                 if not isinstance(groups, list):
@@ -289,16 +286,20 @@ def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
                 if not isinstance(exit_route, dict):
                     die(f"{where}.exit_route must be an object")
                 require_known_keys(exit_route, f"{where}.exit_route", EXIT_ROUTE_KEYS)
+                if "auto_exit" in exit_route:
+                    validate_auto_exit_shape(
+                        exit_route["auto_exit"], f"{where}.exit_route.auto_exit"
+                    )
 
-            routing_rules = raw.get(CONFIG_KEY_ROUTING_RULES)
-            if routing_rules is not None:
-                if not isinstance(routing_rules, list):
-                    die(f"{where}.routing_rules must be a list")
-                for rule_idx, rule in enumerate(routing_rules, start=1):
-                    rule_where = f"{where}.routing_rules[{rule_idx}]"
-                    if not isinstance(rule, dict):
-                        die(f"{rule_where} must be an object")
-                    require_known_keys(rule, rule_where, ROUTING_RULE_KEYS)
+                if "devices" in exit_route:
+                    devices = exit_route["devices"]
+                    if not isinstance(devices, list):
+                        die(f"{where}.exit_route.devices must be a list")
+                    for idx, device in enumerate(devices, start=1):
+                        device_where = f"{where}.exit_route.devices[{idx}]"
+                        if not isinstance(device, dict):
+                            die(f"{device_where} must be an object")
+                        require_known_keys(device, device_where, DEVICE_ROUTE_KEYS)
 
             packages = raw.get(CONFIG_KEY_PACKAGES)
             if packages is not None:

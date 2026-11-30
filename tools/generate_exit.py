@@ -264,7 +264,7 @@ def build_exit_ipip_interface_block(
 
 def build_exit_rule_network_blocks(cfg: ConfigData, router_name: str) -> str:
     # Provision a policy route for every exit on every router, irrespective of
-    # exit_order and the initial per-device routing rules.
+    # AUTO preference and the initial per-device routing rules.
     policy_ids = routing_exit_policy_ids(cfg)
     blocks: list[str] = []
 
@@ -272,7 +272,7 @@ def build_exit_rule_network_blocks(cfg: ConfigData, router_name: str) -> str:
         # UID 4453 is the DoH service user. Normal LAN packets use fwmark 10000.
         # A terminal guard prevents missing exit routes from falling to main.
         # For DoH the guard is active only while global mode is EXIT_FAIL_CLOSED.
-        initial_mode = cfg.exit_routes_by_router[router_name].mode
+        initial_mode = cfg.exit_routes_by_router[router_name].policy.mode
         blocks.extend(
             [
                 uci_block(
