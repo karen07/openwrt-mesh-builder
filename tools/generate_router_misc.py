@@ -7,6 +7,7 @@ import re
 from .config_exit_model import router_or_die
 from .config_model import ConfigData, RouterDef, WifiConfig
 from .default import (
+    DHCP_DNS_DOMAIN,
     MESH_DNS_DOMAIN,
     OWMB_ENC_SECRET_MARKER,
     OWMB_PLAIN_SECRET_MARKER,
@@ -77,7 +78,7 @@ def build_doh_source_addr_block(router: RouterDef) -> str:
         "    # Set DNS zone and DoH source address\n"
         f"    uci -q set https-dns-proxy.config.source_addr='{source_addr}'\n"
         f"    uci -q set dhcp.@dnsmasq[0].local='/{MESH_DNS_DOMAIN}/'\n"
-        f"    uci -q set dhcp.@dnsmasq[0].domain='{MESH_DNS_DOMAIN}'\n"
+        f"    uci -q set dhcp.@dnsmasq[0].domain='{DHCP_DNS_DOMAIN}'\n"
         "\n"
     )
 
