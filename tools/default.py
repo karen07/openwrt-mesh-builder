@@ -432,6 +432,7 @@ EXIT_DIRECT_ASNS = [
 # ============================================================
 
 MESH_DNS_DOMAIN = "mesh.ru"
+DHCP_DNS_DOMAIN = f"lan.{MESH_DNS_DOMAIN}"
 
 DNS_FAILOVER_DOMAIN = "google.com"
 DNS_FAILOVER_INTERVAL = 5

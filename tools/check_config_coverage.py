@@ -296,20 +296,21 @@ def main():
             updated != managed + custom
             or update_doh_source_addr_block(updated, node) != updated
             or "uci -q set dhcp.@dnsmasq[0].local='/mesh.ru/'" not in managed
-            or "uci -q set dhcp.@dnsmasq[0].domain='mesh.ru'" not in managed
+            or "uci -q set dhcp.@dnsmasq[0].domain='lan.mesh.ru'" not in managed
         ):
             problems.append(f"{name}: DNS bootstrap migration or regeneration failed")
-        previous_zone = (
-            "    # Set DNS zone and DoH source address\n"
-            f"    uci -q set https-dns-proxy.config.source_addr='{local_ip}'\n"
-            "    uci -q set dhcp.@dnsmasq[0].local='/internal/'\n"
-            "    uci -q set dhcp.@dnsmasq[0].domain='internal'\n\n"
-        )
-        if (
-            update_doh_source_addr_block(previous_zone + custom, node)
-            != managed + custom
-        ):
-            problems.append(f"{name}: previous DNS zone migration failed")
+        for domain in ("internal", "mesh.ru"):
+            previous_zone = (
+                "    # Set DNS zone and DoH source address\n"
+                f"    uci -q set https-dns-proxy.config.source_addr='{local_ip}'\n"
+                f"    uci -q set dhcp.@dnsmasq[0].local='/{domain}/'\n"
+                f"    uci -q set dhcp.@dnsmasq[0].domain='{domain}'\n\n"
+            )
+            if (
+                update_doh_source_addr_block(previous_zone + custom, node)
+                != managed + custom
+            ):
+                problems.append(f"{name}: previous DNS zone migration failed: {domain}")
         with TemporaryDirectory() as temp:
             root = Path(temp)
             path = root / BOOTSTRAP
