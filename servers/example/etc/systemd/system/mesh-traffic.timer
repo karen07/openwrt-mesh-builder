@@ -1,0 +1,11 @@
+[Unit]
+Description=Sample EXIT traffic every minute
+PartOf=owmb-mesh.target
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+Unit=mesh-traffic.service
+
+[Install]
+WantedBy=timers.target

@@ -11,17 +11,20 @@ from .config_model import (
     RouterDef,
     RouterExitRoute,
 )
-from .config_schema import validate_auto_exit_shape
+from .config_schema import (
+    DEVICE_ROUTING_MODES,
+    EXIT_MODES_WITHOUT_EXIT,
+    validate_auto_exit_shape,
+)
 from .country_domains import domains_for_countries
 from .default import (
+    ACCESS_SUBNET_CIDR,
     CONFIG_KEY_EXIT,
     CONFIG_KEY_MODE,
     EXIT_DIRECT_ASNS,
     EXIT_DIRECT_COUNTRIES,
     EXIT_DIRECT_STATIC_IPSETS,
     EXIT_POLICY_BASE,
-    ROUTING_MODE_AUTO,
-    ROUTING_MODE_DIRECT,
     ROUTING_MODES,
 )
 from .net_model import (
@@ -87,13 +90,13 @@ def load_exit_policy(
     device: bool = False,
     require_all: bool = False,
 ) -> ExitPolicy:
-    modes = ROUTING_MODES | ({"DEFAULT"} if device else set())
+    modes = DEVICE_ROUTING_MODES if device else ROUTING_MODES
     mode = raw.get(CONFIG_KEY_MODE, parent.mode if parent else None)
     if not isinstance(mode, str) or mode not in modes:
         die(f"{where}.mode must be one of: {', '.join(sorted(modes))}")
 
     exit_name = None
-    if mode in {ROUTING_MODE_DIRECT, ROUTING_MODE_AUTO, "DEFAULT"}:
+    if mode in EXIT_MODES_WITHOUT_EXIT:
         if CONFIG_KEY_EXIT in raw:
             die(f"{where}.exit is not allowed for mode {mode}")
     else:
@@ -292,28 +295,18 @@ def lan_subnet_prefix(cfg: ConfigData, router_name: str) -> str:
     return router_or_die(cfg, router_name).lan_prefix
 
 
-def server_exit_subnet(cfg: ConfigData) -> str:
-    router_nets = [
-        ipaddress.ip_network(router.subnet, strict=True) for router in cfg.routers
-    ]
-    if not router_nets:
-        die("cannot build server EXIT_SUBNETS: no routers configured")
-
-    for private_net_text in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"):
-        private_net = ipaddress.ip_network(private_net_text)
-        if all(net.subnet_of(private_net) for net in router_nets):
-            return str(private_net)
-
-    supernet = router_nets[0]
-    while not all(net.subnet_of(supernet) for net in router_nets):
-        if supernet.prefixlen == 0:
-            break
-        supernet = supernet.supernet()
-
-    return str(supernet)
+def server_client_networks(cfg: ConfigData) -> list[ipaddress.IPv4Network]:
+    networks = [ipaddress.IPv4Network(router.subnet) for router in cfg.routers]
+    networks.extend(
+        ipaddress.IPv4Network(f"{group.subnet}.0/{ACCESS_SUBNET_CIDR}")
+        for groups in cfg.access.values()
+        for group in groups
+    )
+    return networks
 
 
 def server_exit_subnets(cfg: ConfigData) -> str:
-    # NAT/guard only real routed client/source prefixes. 10.255.0.0/16 is
-    # underlay infrastructure and must not be NATed by exit servers anymore.
-    return server_exit_subnet(cfg)
+    # Do not claim unused RFC1918 space on a shared VPS.
+    return " ".join(
+        str(net) for net in ipaddress.collapse_addresses(server_client_networks(cfg))
+    )

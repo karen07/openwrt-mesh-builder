@@ -27,6 +27,11 @@ from .default import (
     URL_IPVERSE_ASN,
 )
 from .file_ops import read
+from .generate_server_runtime import (
+    build_server_firewall,
+    build_server_network_files,
+    traffic_ranges,
+)
 from .generated_files import exit_server_aliases_for_hub
 from .layout import (
     router_dir,
@@ -58,7 +63,6 @@ from .net_model import exit_ipip_endpoint_addr4, exit_node_addr4
 from .process import die
 from .tunnel_model import (
     exit_hub_is_public,
-    ipip_mtu_value,
     router_is_public_mesh_hub,
 )
 from .validate_awg_helpers import (
@@ -317,22 +321,27 @@ def validate_server_env(cfg: ConfigData) -> None:
             "SERVER_NAME": hub.name,
             "NODE_ADDR4": exit_node_addr4(hub),
             "NODE_IFACE": NODE_SERVER_IFACE,
-            "LISTEN_IP": hub.listen_ip,
-            "EXIT_IP": hub.exit_ip,
             "IPIP_IFACE": IPIP_SERVER_IFACE,
             "IPIP_ADDR4": exit_ipip_endpoint_addr4(hub),
-            **(
-                {"IPIP_MTU": str(ipip_mtu_value())}
-                if ipip_mtu_value() is not None
-                else {}
-            ),
             "EXIT_SUBNETS": server_exit_subnets(cfg),
+            "TRAFFIC_RANGES": traffic_ranges(cfg),
             "IPSET_NAME": SERVER_ENV_IPSET_NAME,
             "ROUTE_PROBE_IP": SERVER_ROUTE_PROBE_IP,
             "AWG_SERVICES": awg_services,
             "BABELD_CONF": server_babeld_conf_remote_path(hub.name),
         }
         validate_exact_env_values(path, expected)
+        for filename, content in build_server_firewall(
+            cfg, hub, set(exit_server_aliases_for_hub(cfg, hub))
+        ).items():
+            rules_path = server_path(hub.name, "etc", "openwrt-mesh", filename)
+            if rules_path.read_text() != content:
+                die(f"{rules_path}: firewall configuration differs from model")
+        aliases = set(exit_server_aliases_for_hub(cfg, hub))
+        for filename, content in build_server_network_files(hub, aliases).items():
+            path = server_path(hub.name, "etc", filename)
+            if path.read_text() != content:
+                die(f"{path}: network configuration differs from model")
         ipsets_expected = {
             "COUNTRIES": " ".join(cfg.exit_direct.countries),
             "ASNS": " ".join(cfg.exit_direct.asns),

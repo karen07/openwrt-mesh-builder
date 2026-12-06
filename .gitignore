@@ -9,3 +9,9 @@ openwrt-imagebuilder-*
 .server-deploy-*
 .validate-cert-*
 .validate-key-*
+
+# Local EXIT traffic database
+traffic/
+
+# Local Grafana state
+.grafana-data/

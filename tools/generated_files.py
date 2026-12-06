@@ -23,6 +23,7 @@ from .default import (
     SYNC_COPY_FILES,
     SYNC_MERGE_FILES,
 )
+from .generate_server_runtime import SERVER_FIREWALL_FILES, server_network_paths
 from .layout import (
     router_dir,
     router_openvpn_ca_dir,
@@ -152,9 +153,18 @@ def expected_server_exact_paths(cfg: ConfigData) -> set[Path]:
         for rel in template_rel_files:
             expected.add(exit_root / rel)
 
+        aliases = exit_server_aliases_for_hub(cfg, hub)
         expected |= {
             server_babeld_conf_path(hub.name),
             exit_root / "etc/awg-server.env",
+            *(
+                exit_root / "etc/openwrt-mesh" / filename
+                for filename in SERVER_FIREWALL_FILES
+            ),
+            *(
+                exit_root / "etc" / filename
+                for filename in server_network_paths(aliases)
+            ),
             exit_root / "etc/update-ipsets.env",
             exit_root / "etc/scripts/update-ipsets.sh",
             exit_root / RUNTIME_IPSETS_DIR.lstrip("/") / RUNTIME_DIRECT_STATIC_NAME,
@@ -258,9 +268,18 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
                 f"{server_exit_dir(hub.name) / 'root'}"
             )
 
+        aliases = exit_server_aliases_for_hub(cfg, hub)
         for path in (
             server_babeld_conf_path(hub.name),
             server_path(hub.name, "etc", "awg-server.env"),
+            *(
+                server_path(hub.name, "etc", "openwrt-mesh", filename)
+                for filename in SERVER_FIREWALL_FILES
+            ),
+            *(
+                server_path(hub.name, "etc", filename)
+                for filename in server_network_paths(aliases)
+            ),
             server_path(hub.name, "etc", "update-ipsets.env"),
             server_exit_dir(hub.name)
             / RUNTIME_IPSETS_DIR.lstrip("/")

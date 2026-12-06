@@ -1,0 +1,10 @@
+[Unit]
+Description=Sample EXIT traffic counters
+PartOf=owmb-mesh.target
+Requisite=owmb-mesh.target
+After=owmb-mesh.target
+
+[Service]
+Type=oneshot
+ExecStart=/etc/traffic-monitor.sh sample
+TimeoutStartSec=45

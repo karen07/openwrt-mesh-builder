@@ -1,5 +1,6 @@
 [Unit]
 Description=Refresh AWG exit direct guard daily
+PartOf=owmb-mesh.target
 
 [Timer]
 OnCalendar=*-*-* 04:00:00 Europe/Moscow

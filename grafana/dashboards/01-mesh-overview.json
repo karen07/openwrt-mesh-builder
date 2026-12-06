@@ -1,0 +1,887 @@
+{
+    "id": null,
+    "uid": "owmb-mesh-overview",
+    "title": "Mesh | 01 Overview",
+    "tags": [
+        "OpenWrt Mesh",
+        "EXIT",
+        "SQLite"
+    ],
+    "timezone": "browser",
+    "schemaVersion": 39,
+    "version": 1,
+    "refresh": "1m",
+    "time": {
+        "from": "now-6h",
+        "to": "now"
+    },
+    "timepicker": {
+        "refresh_intervals": [
+            "1m",
+            "5m",
+            "15m"
+        ]
+    },
+    "templating": {
+        "list": [
+            {
+                "name": "exit",
+                "label": "EXIT",
+                "type": "query",
+                "datasource": {
+                    "type": "frser-sqlite-datasource",
+                    "uid": "owmb-mesh-sqlite"
+                },
+                "query": "SELECT DISTINCT exit FROM samples ORDER BY exit",
+                "definition": "SELECT DISTINCT exit FROM samples ORDER BY exit",
+                "refresh": 1,
+                "sort": 1,
+                "multi": true,
+                "includeAll": true,
+                "current": {
+                    "text": "All",
+                    "value": "$__all",
+                    "selected": true
+                },
+                "options": [],
+                "hide": 0,
+                "skipUrlSync": false
+            }
+        ]
+    },
+    "panels": [
+        {
+            "id": 1,
+            "title": "Downloaded",
+            "description": "",
+            "type": "stat",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 0,
+                "w": 6,
+                "h": 4
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT SUM(bytes) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND direction='rx'",
+                    "queryText": "SELECT SUM(bytes) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND direction='rx'",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "decbytes",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "fixed",
+                        "fixedColor": "green"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto",
+                "justifyMode": "auto"
+            }
+        },
+        {
+            "id": 2,
+            "title": "Uploaded",
+            "description": "",
+            "type": "stat",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 6,
+                "y": 0,
+                "w": 6,
+                "h": 4
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT SUM(bytes) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND direction='tx'",
+                    "queryText": "SELECT SUM(bytes) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND direction='tx'",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "decbytes",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "fixed",
+                        "fixedColor": "blue"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto",
+                "justifyMode": "auto"
+            }
+        },
+        {
+            "id": 3,
+            "title": "Reporting EXITs",
+            "description": "",
+            "type": "stat",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 0,
+                "w": 6,
+                "h": 4
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT COUNT(DISTINCT exit) AS value FROM samples WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0",
+                    "queryText": "SELECT COUNT(DISTINCT exit) AS value FROM samples WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "fixed",
+                        "fixedColor": "gray"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto",
+                "justifyMode": "auto"
+            }
+        },
+        {
+            "id": 4,
+            "title": "Active IPs in period",
+            "description": "",
+            "type": "stat",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 18,
+                "y": 0,
+                "w": 6,
+                "h": 4
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT COUNT(DISTINCT ip) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND packets>0",
+                    "queryText": "SELECT COUNT(DISTINCT ip) AS value FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 AND packets>0",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "short",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "fixed",
+                        "fixedColor": "gray"
+                    }
+                },
+                "overrides": []
+            },
+            "options": {
+                "reduceOptions": {
+                    "calcs": [
+                        "lastNotNull"
+                    ],
+                    "fields": "",
+                    "values": false
+                },
+                "colorMode": "value",
+                "graphMode": "none",
+                "textMode": "auto",
+                "justifyMode": "auto"
+            }
+        },
+        {
+            "id": 5,
+            "title": "Traffic by EXIT",
+            "description": "",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 4,
+                "w": 12,
+                "h": 8
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT exit, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY exit ORDER BY SUM(bytes) DESC",
+                    "queryText": "SELECT exit, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY exit ORDER BY SUM(bytes) DESC",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Upload"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Packets"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "short"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "exit"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open EXIT details",
+                                        "url": "/d/owmb-exit-details?${__url_time_range}&var-exit=${__value.raw}",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            }
+        },
+        {
+            "id": 6,
+            "title": "Top subnets",
+            "description": "",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 4,
+                "w": 12,
+                "h": 8
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT subnet, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY subnet ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "queryText": "SELECT subnet, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY subnet ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Upload"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Packets"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "short"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            }
+        },
+        {
+            "id": 7,
+            "title": "Top devices",
+            "description": "",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 12,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "queryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Upload"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "decbytes"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Packets"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "short"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "ip"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open device history",
+                                        "url": "/d/owmb-device-traffic?${__url_time_range}&var-ip=${__value.raw}",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            }
+        },
+        {
+            "id": 8,
+            "title": "EXIT sample status",
+            "description": "Latest stored sample, independent of dashboard time range. Age is seconds since sample, not SSH health.",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 12,
+                "y": 12,
+                "w": 12,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "SELECT exit,datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
+                    "queryText": "SELECT exit,datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Age"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "s"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Samples"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "short"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "exit"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open EXIT details",
+                                        "url": "/d/owmb-exit-details?${__url_time_range}&var-exit=${__value.raw}",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            }
+        },
+        {
+            "id": 9,
+            "title": "Bandwidth | $exit",
+            "description": "One panel per selected EXIT; independent sample timestamps.",
+            "type": "timeseries",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 21,
+                "w": 24,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "WITH v AS (SELECT exit,ts,boot=prev_boot AND epoch=prev_epoch AND seconds>0 AS valid FROM intervals WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0),\nr AS (SELECT exit,ts,SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx,SUM(CASE WHEN direction='tx' THEN bps ELSE 0 END) AS tx FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 GROUP BY exit,ts)\nSELECT v.ts AS time,CASE WHEN v.valid THEN COALESCE(r.rx,0) END AS \"Download\",CASE WHEN v.valid THEN COALESCE(r.tx,0) END AS \"Upload\" FROM v LEFT JOIN r USING(exit,ts) ORDER BY time",
+                    "queryText": "WITH v AS (SELECT exit,ts,boot=prev_boot AND epoch=prev_epoch AND seconds>0 AS valid FROM intervals WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0),\nr AS (SELECT exit,ts,SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx,SUM(CASE WHEN direction='tx' THEN bps ELSE 0 END) AS tx FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 GROUP BY exit,ts)\nSELECT v.ts AS time,CASE WHEN v.valid THEN COALESCE(r.rx,0) END AS \"Download\",CASE WHEN v.valid THEN COALESCE(r.tx,0) END AS \"Upload\" FROM v LEFT JOIN r USING(exit,ts) ORDER BY time",
+                    "timeColumns": [
+                        "time"
+                    ]
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "bps",
+                    "decimals": 2,
+                    "color": {
+                        "mode": "palette-classic"
+                    },
+                    "custom": {
+                        "drawStyle": "line",
+                        "lineInterpolation": "linear",
+                        "lineWidth": 2,
+                        "fillOpacity": 15,
+                        "showPoints": "auto",
+                        "pointSize": 4,
+                        "spanNulls": false,
+                        "axisPlacement": "auto",
+                        "scaleDistribution": {
+                            "type": "linear"
+                        },
+                        "stacking": {
+                            "mode": "none",
+                            "group": "A"
+                        },
+                        "hideFrom": {
+                            "tooltip": false,
+                            "viz": false,
+                            "legend": false
+                        },
+                        "insertNulls": 90000
+                    },
+                    "min": 0,
+                    "noValue": "No data"
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Download"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Upload"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "blue"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "CPU"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "SoftIRQ"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "orange"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "RAM"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "blue"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Conntrack"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "purple"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "RX"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "TX"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "blue"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "RX packets"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "green"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "TX packets"
+                        },
+                        "properties": [
+                            {
+                                "id": "color",
+                                "value": {
+                                    "mode": "fixed",
+                                    "fixedColor": "blue"
+                                }
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "legend": {
+                    "displayMode": "table",
+                    "placement": "bottom",
+                    "calcs": [
+                        "lastNotNull",
+                        "max"
+                    ]
+                },
+                "tooltip": {
+                    "mode": "multi",
+                    "sort": "desc"
+                }
+            },
+            "repeat": "exit",
+            "repeatDirection": "h",
+            "maxPerRow": 2
+        }
+    ],
+    "editable": false,
+    "graphTooltip": 1,
+    "description": "All selected EXITs. Volume totals include fully contained valid intervals. Rates are per EXIT, not summed across independent clocks.",
+    "links": [
+        {
+            "title": "Overview",
+            "type": "link",
+            "url": "/d/owmb-mesh-overview",
+            "includeVars": false,
+            "keepTime": true,
+            "targetBlank": false
+        },
+        {
+            "title": "EXIT details",
+            "type": "link",
+            "url": "/d/owmb-exit-details",
+            "includeVars": false,
+            "keepTime": true,
+            "targetBlank": false
+        },
+        {
+            "title": "Device traffic",
+            "type": "link",
+            "url": "/d/owmb-device-traffic",
+            "includeVars": false,
+            "keepTime": true,
+            "targetBlank": false
+        }
+    ]
+}

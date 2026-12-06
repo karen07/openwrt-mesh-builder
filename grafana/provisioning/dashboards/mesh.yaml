@@ -1,0 +1,10 @@
+apiVersion: 1
+providers:
+  - name: OpenWrt Mesh
+    folder: OpenWrt Mesh
+    type: file
+    disableDeletion: false
+    allowUiUpdates: false
+    updateIntervalSeconds: 60
+    options:
+      path: /mesh-dashboards
