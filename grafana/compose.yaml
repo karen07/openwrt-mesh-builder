@@ -1,0 +1,18 @@
+name: owmb-grafana
+services:
+  grafana:
+    image: ${OWMB_GRAFANA_IMAGE:-grafana/grafana:13.3.0}
+    user: "${OWMB_UID:?run start-grafana.sh}:${OWMB_GID:?run start-grafana.sh}"
+    restart: unless-stopped
+    ports:
+      - "${OWMB_GRAFANA_BIND:-0.0.0.0}:${OWMB_GRAFANA_PORT:-3000}:3000"
+    environment:
+      GF_PLUGINS_PREINSTALL_SYNC: frser-sqlite-datasource@4.0.6
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /mesh-dashboards/01-mesh-overview.json
+    volumes:
+      - ../traffic:/mesh:ro
+      - ../.grafana-data:/var/lib/grafana
+      - ./provisioning:/etc/grafana/provisioning:ro
+      - ./dashboards:/mesh-dashboards:ro

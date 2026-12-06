@@ -269,6 +269,85 @@ apply_once() {
     return 0
 }
 
+# Recovery runs after upstream selection; procd owns process lifetime.
+doh_probe() {
+    # shellcheck disable=SC3043
+    local response
+    response="$(nslookup -type=A -timeout=3 -retry=1 "$DOMAIN" "$1" 2>/dev/null)" || return 1
+    printf '%s\n' "$response" | awk '
+        /^Name:/ { answer=1 }
+        answer && /^Address:/ { found=1 }
+        END { exit !found }
+    '
+}
+
+doh_restart_instance() {
+    # shellcheck disable=SC3043
+    local snapshot request
+    snapshot="$(ubus -t 3 call service list '{"name":"https-dns-proxy"}')" || return 1
+    request="$(printf '%s\n' "$snapshot" | jq -ce --arg port "${1##*:}" '
+        [(."https-dns-proxy".instances // {}) | to_entries[]
+         | select(.value.command[0] == "/usr/sbin/https-dns-proxy")
+         | select(.value.command as $c | ($c | index("-p")) as $i
+                  | $i != null and ($c[$i+1] | tostring) == $port)]
+        | select(length == 1) | .[0]
+        | select(.key != "" and .value.running == true and .value.respawn.retry == 0)
+        | {name:"https-dns-proxy", instance:.key, signal:9}' 2>/dev/null)" || return 1
+    ubus -t 3 call service signal "$request" >/dev/null
+}
+
+monotonic_seconds() {
+    cut -d. -f1 /proc/uptime
+}
+
+recovery_tick() {
+    # shellcheck disable=SC3043
+    local ep failed='' twice='' eligible='' candidate=''
+    for ep in $(get_doh_endpoints_from_uci); do
+        doh_probe "$ep" && continue
+        failed="$failed $ep"
+        case " $failed_once " in
+            *" $ep "*) twice="$twice $ep" ;;
+            *) continue ;;
+        esac
+        case " $failed_twice " in
+            *" $ep "*) eligible="$eligible $ep" ;;
+            *) : ;;
+        esac
+    done
+    failed_once="$failed"
+    failed_twice="$twice"
+    [ -n "$failed" ] || tried=''
+    [ "$(monotonic_seconds)" -ge "$next_restart" ] || return 0
+    [ -n "$eligible" ] || return 0
+    # Try each eligible endpoint once before retrying the first one.
+    for ep in $eligible; do
+        case " $tried " in
+            *" $ep "*) continue ;;
+            *) : ;;
+        esac
+        candidate="$ep"
+        break
+    done
+    if [ -z "$candidate" ]; then
+        tried=''
+        for candidate in $eligible; do break; done
+    fi
+    if doh_probe "$candidate"; then
+        # A recovered candidate breaks the failure streak; start a fresh window.
+        failed_once=''
+        failed_twice=''
+        return 0
+    fi
+    tried="$tried $candidate"
+    next_restart=$(($(monotonic_seconds) + 300))
+    if doh_restart_instance "$candidate"; then
+        log_warn "DoH recovery: requested respawn of $candidate"
+    else
+        log_debug "DoH recovery: $candidate not signalled (procd state or ubus error)"
+    fi
+}
+
 case "${1:-run}" in
     once)
         apply_once
@@ -284,8 +363,17 @@ case "${1:-run}" in
         log_notice "started: domain=$DOMAIN interval=${INTERVAL}s resolv=$RESOLV" \
             "provider_domains=[$PROVIDER_DOMAINS]"
         trap 'log_notice "service stopped"; exit 0' TERM INT
+        failed_once=''
+        failed_twice=''
+        tried=''
+        next_restart=0
+        next_recovery=0
         while true; do
             apply_once || log_debug "DNS apply attempt failed"
+            if [ "$(monotonic_seconds)" -ge "$next_recovery" ]; then
+                recovery_tick
+                next_recovery=$(($(monotonic_seconds) + 60))
+            fi
             sleep "$INTERVAL"
         done
         ;;

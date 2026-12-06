@@ -1,11 +1,12 @@
 [Unit]
 Description=AWG exit direct guard refresh
-Requires=awg-server-network.service
-After=awg-server-network.service
+PartOf=owmb-mesh.target
+Requisite=owmb-mesh.target
+After=owmb-mesh.target
 
 [Service]
 Type=oneshot
 Environment=RELOAD_FIREWALL=0
-ExecStart=/usr/bin/env ENV_FILE=/etc/update-ipsets.env /etc/scripts/update-ipsets.sh
+ExecStart=-/usr/bin/env ENV_FILE=/etc/update-ipsets.env /etc/scripts/update-ipsets.sh
 ExecStart=/etc/awg-server.sh guard
 TimeoutStartSec=300

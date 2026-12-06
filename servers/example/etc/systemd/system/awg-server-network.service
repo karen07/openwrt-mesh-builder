@@ -1,15 +1,14 @@
 [Unit]
-Description=AWG server network
+Description=AWG server firewall and network activation
+BindsTo=systemd-networkd.service
 Wants=network-online.target
-After=network-online.target
+After=network-online.target systemd-networkd.service
+PartOf=owmb-mesh.target
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
 ExecStart=/etc/awg-server.sh network-up
-ExecStop=/etc/awg-server.sh network-down
+ExecStopPost=/etc/awg-server.sh network-down
 TimeoutStartSec=300
-TimeoutStopSec=30
-
-[Install]
-WantedBy=multi-user.target
+TimeoutStopSec=240

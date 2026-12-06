@@ -12,7 +12,7 @@ from .config_io import load_json_config
 from .config_model import RouterExitState
 from .country_domains import refresh_country_domains
 from .default import CONFIG_PATH
-from .file_ops import write
+from .file_ops import rm, write
 from .generate_access import build_access_state
 from .generate_clients import (
     generate_openvpn_access,
@@ -45,7 +45,9 @@ from .generate_runtime import (
 from .generate_server_runtime import (
     build_server_babeld_conf,
     build_server_env,
+    build_server_firewall,
     build_server_ipsets_env,
+    build_server_network_files,
     ensure_server_layout,
     reconcile_server_dirs,
     remove_stale_server_amneziawg_confs,
@@ -329,6 +331,21 @@ def main(
             for mesh_hub in cfg.mesh_hubs
         }
         remove_stale_server_amneziawg_confs(hub.name, keep_server_aliases)
+        for filename, content in build_server_firewall(
+            cfg, hub, keep_server_aliases
+        ).items():
+            write(server_path(hub.name, "etc", "openwrt-mesh", filename), content)
+        network_files = build_server_network_files(hub, keep_server_aliases)
+        for filename in ("create-node.batch", "create-ipip.batch", "network-up.batch"):
+            rm(server_path(hub.name, "etc", "openwrt-mesh", filename))
+        systemd_dir = server_path(hub.name, "etc", "systemd", "system")
+        for path in systemd_dir.glob("awg-quick@*.service.d/owmb-mesh.conf"):
+            if str(path.relative_to(server_path(hub.name, "etc"))) not in network_files:
+                rm(path)
+                if not any(path.parent.iterdir()):
+                    path.parent.rmdir()
+        for filename, content in network_files.items():
+            write(server_path(hub.name, "etc", filename), content)
 
         write(
             server_babeld_conf_path(hub.name),

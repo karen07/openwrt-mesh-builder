@@ -127,6 +127,24 @@
                         "ip": "10.101.1.55",
                         "mode": "EXIT_FAIL_CLOSED",
                         "exit": "EGR02"
+                    },
+                    {
+                        "ip": "10.101.1.56",
+                        "mode": "AUTO",
+                        "auto_exit": [
+                            "PUB01",
+                            "EGR02"
+                        ]
+                    },
+                    {
+                        "ip": "10.101.1.57",
+                        "mode": "DEFAULT",
+                        "disabled": false
+                    },
+                    {
+                        "ip": "10.101.1.58",
+                        "mode": "DIRECT",
+                        "disabled": true
                     }
                 ]
             },

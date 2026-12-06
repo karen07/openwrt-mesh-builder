@@ -49,6 +49,9 @@ from .default import (
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
     PROTOCOL_WIREGUARD,
+    ROUTING_MODE_AUTO,
+    ROUTING_MODE_DIRECT,
+    ROUTING_MODES,
 )
 from .identifiers import (
     require_device_profile_arch,
@@ -128,6 +131,48 @@ ACCESS_KEYS = {
     CONFIG_KEY_ALLOW_TO_LAN,
     CONFIG_KEY_ALLOW_TO_ROUTER,
     CONFIG_KEY_AWG,
+}
+
+
+DEVICE_ROUTING_MODES = ROUTING_MODES | {"DEFAULT"}
+EXIT_MODES_WITHOUT_EXIT = {ROUTING_MODE_AUTO, ROUTING_MODE_DIRECT, "DEFAULT"}
+
+# JSON object locations for coverage. [] selects array items; {} selects
+# values of a map with user-defined keys. Reuse the actual validator key sets.
+CONFIG_OBJECT_KEYS = {
+    "": CONFIG_KEYS,
+    "device_profiles{}": DEVICE_PROFILE_KEYS,
+    "routers[]": ROUTER_KEYS,
+    **{f"routers[].{key}": WIFI_KEYS for key in WIFI_CONFIG_KEYS},
+    "routers[].pppoe": PPPOE_KEYS,
+    "routers[].dhcp_hosts[]": DHCP_HOST_KEYS,
+    "routers[].access[]": ACCESS_KEYS,
+    "routers[].access[].awg": AWG_KEYS,
+    "mesh_hubs[]": MESH_HUB_KEYS,
+    "exit_hubs[]": EXIT_HUB_KEYS,
+    "exit_route": DEFAULT_EXIT_ROUTE_KEYS,
+    "routers[].exit_route": EXIT_ROUTE_KEYS,
+    "routers[].exit_route.devices[]": DEVICE_ROUTE_KEYS,
+}
+
+# A singleton cannot demonstrate mutually exclusive values in one config.
+# Conditional fields are applicable only if at least one supplied object needs them.
+CONFIG_FIELD_CONDITIONS = {
+    "exit_route": {"exit": ("mode", ROUTING_MODES - EXIT_MODES_WITHOUT_EXIT)},
+}
+
+# Finite choices, not arbitrary strings/numbers or combinations of fields.
+# Protocol and policy are case-insensitive in the actual config loaders.
+CONFIG_FIELD_CHOICES = {
+    "exit_route.mode": (ROUTING_MODES, None),
+    "routers[].exit_route.mode": (ROUTING_MODES, None),
+    "routers[].exit_route.devices[].mode": (DEVICE_ROUTING_MODES, None),
+    "routers[].access[].protocol": (ACCESS_PROTOCOLS, str.lower),
+    "routers[].access[].policy": (ACCESS_POLICIES, str.lower),
+    "mesh_hubs[].access_only": ({True, False}, None),
+    "routers[].exit_route.devices[].disabled": ({True, False}, None),
+    "routers[].access[].awg.random_trailers": ({True, False}, None),
+    "routers[].access[].awg.disable_cookies": ({True, False}, None),
 }
 
 

@@ -1,0 +1,12 @@
+apiVersion: 1
+datasources:
+  - name: Mesh Traffic
+    uid: owmb-mesh-sqlite
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    editable: false
+    jsonData:
+      path: /mesh/traffic.sqlite
+      pathOptions: mode=ro
+      attachLimit: 0
