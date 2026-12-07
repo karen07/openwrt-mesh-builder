@@ -375,6 +375,7 @@ def check_interfaces(new, old):
                 existing[iface] in kinds,
                 f"unexpected type of existing mesh interface: {iface}",
             )
+    return existing
 
 
 def write_json(path, data):
@@ -529,6 +530,20 @@ def check_unit_dropins(unit, owned):
             require(str(path) in owned, f"foreign systemd unit drop-in: {path}")
 
 
+def check_awg_unit(alias, owned):
+    unit = f"awg-quick@{alias}.service"
+    fragment = command(
+        "systemctl", "show", "-p", "FragmentPath", "--value", unit
+    ).strip()
+    require(
+        not fragment
+        or Path(fragment).name == "awg-quick@.service"
+        or fragment in owned,
+        f"foreign AWG instance unit: {unit}",
+    )
+    check_unit_dropins(unit, owned)
+
+
 def check(stage, name):
     check_environment()
     new, files = planned(stage)
@@ -546,17 +561,7 @@ def check(stage, name):
             not fragment or fragment in owned, f"foreign systemd unit collision: {unit}"
         )
     for alias in awg_names(new) | awg_names(old):
-        unit = f"awg-quick@{alias}.service"
-        fragment = command(
-            "systemctl", "show", "-p", "FragmentPath", "--value", unit
-        ).strip()
-        require(
-            not fragment
-            or Path(fragment).name == "awg-quick@.service"
-            or fragment in owned,
-            f"foreign AWG instance unit: {unit}",
-        )
-        check_unit_dropins(unit, owned)
+        check_awg_unit(alias, owned)
     check_old_pid(old)
     check_interfaces(new, old)
     check_auth_path()
@@ -607,8 +612,47 @@ def stop_mesh(old, owned):
     check_old_pid(old)
     check_interfaces({}, old)
     managed_target = "/etc/systemd/system/" + TARGET in owned
-    units = (*TIMERS, *WORKERS, *((TARGET,) if managed_target else ()), NETWORK)
-    for unit in units:
+    # Stop own AWG instances before the target can tear down the firewall.
+    # This also serializes the first stop of an installation without AWG locks.
+    aliases = sorted(awg_names(old))
+    for alias in aliases:
+        check_awg_unit(alias, owned)
+        require(str(AWG / (alias + ".conf")) in owned, f"unowned AWG config: {alias}")
+    for unit in (*TIMERS, *WORKERS):
+        if (
+            command("systemctl", "show", "-p", "LoadState", "--value", unit).strip()
+            != "not-found"
+        ):
+            run("systemctl", "stop", unit)
+    for alias in aliases:
+        unit = f"awg-quick@{alias}.service"
+        if (
+            command("systemctl", "show", "-p", "LoadState", "--value", unit).strip()
+            != "not-found"
+        ):
+            subprocess.run(["systemctl", "stop", unit], check=False)
+            state = command(
+                "systemctl", "show", "-p", "ActiveState", "--value", unit
+            ).strip()
+            require(state in ("inactive", "failed"), f"AWG unit did not stop: {unit}")
+        if alias in check_interfaces({}, old):
+            print(
+                f"NOTICE: retrying shutdown of owned AWG interface {alias}", flush=True
+            )
+            run(
+                "flock",
+                "-w",
+                "180",
+                "/run/lock/owmb-awg.lock",
+                "awg-quick",
+                "down",
+                alias,
+            )
+        require(
+            alias not in check_interfaces({}, old),
+            f"AWG interface still exists: {alias}",
+        )
+    for unit in (*((TARGET,) if managed_target else ()), NETWORK):
         if (
             command("systemctl", "show", "-p", "LoadState", "--value", unit).strip()
             != "not-found"
@@ -690,10 +734,15 @@ def apply(stage, name):
         run("sh", "/root/deploy.sh", "activate")
         for unit in (NETWORK, BABELD, TARGET):
             run("systemctl", "is-active", "--quiet", unit)
-        for alias in sorted(awg_names(new)):
+        aliases = sorted(awg_names(new))
+        active = 0
+        for alias in aliases:
             unit = f"awg-quick@{alias}.service"
             if subprocess.run(["systemctl", "is-active", "--quiet", unit]).returncode:
                 print(f"WARNING: AWG service not active: {unit}", file=sys.stderr)
+            else:
+                active += 1
+        require(not aliases or active, "no configured AWG services are active")
         print("OK: mandatory mesh services active", flush=True)
 
 

@@ -384,7 +384,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Current owner source hashes; targeted static consistency review, not exhaustive semantic or runtime acceptance.",
+            "freshness": "Current owner source hashes; targeted AWG serialization and redeploy recovery review, not exhaustive semantic or runtime acceptance.",
             "evidence_baseline": {
                 "source_hashes": {
                     "deploy_servers.py": "f2c9b7e3149d8ebf5ae055df69d97d3cb3b6776dfbe85e1dccfbc961af16e0d6",
@@ -393,8 +393,8 @@
                     "servers/example/etc/systemd/system/awg-server-network.service": "25d066eafe648e0b7100af148dbfdf19f822a41ae45612d7bf191619f8e65aa4",
                     "servers/example/root/deploy.sh": "07ce124a046b086f8b583670648e0f0ec5a24209252053a8ab3576992872a230",
                     "servers/example/root/prepare-server.sh": "17d56296b6bf671792256eb49afec03f6bff1208131d87ee1e2d5efaaae53538",
-                    "tools/generate_server_runtime.py": "1560c91df4ea2926db71d7657046dad2df74b4eaa6df6dc8d2b98950a31902cc",
-                    "tools/server_deploy_guard.py": "d5628a825404b048c8a9d1d3fee4bed0d7ea2893e1c5b04e06a6ae4497a4785b"
+                    "tools/generate_server_runtime.py": "3cc8f134560a19eee58b4b05f28e7215678e842a77b267678ff81c19836a8bae",
+                    "tools/server_deploy_guard.py": "ce5194295410960a1a68cc645c82772c62b23aef5ab5722b2c63858ad58bd668"
                 },
                 "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
             }
@@ -581,7 +581,7 @@
             }
         }
     ],
-    "fingerprint": "876047eeb6b83f97995432a18e341952f88ead52732466563afa2ba0e6e01718",
+    "fingerprint": "0943a008c4b6bbf438ae9f8e1f528733d3bf852207738abbed3dafb575670f4d",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
@@ -656,7 +656,7 @@
         "tools/generate_network.py": "91aac75f563c2098f5b7947f0980706ee4d193971993743152bcbfe16a3db489",
         "tools/generate_router_misc.py": "fd98a097bae43ae2295503e9ba81591d54f619ab3f8efbd8a82a5c6ebcb23bfe",
         "tools/generate_runtime.py": "2f332dbaeb27da7fe1c01ce85c67b76031ef8014d45b9467e92a4c90022df846",
-        "tools/generate_server_runtime.py": "1560c91df4ea2926db71d7657046dad2df74b4eaa6df6dc8d2b98950a31902cc",
+        "tools/generate_server_runtime.py": "3cc8f134560a19eee58b4b05f28e7215678e842a77b267678ff81c19836a8bae",
         "tools/generated_files.py": "0f83a6d213bd42b9d8ce559a7cf65dd8663c6cf4989b48aea54e9497cc1443ca",
         "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
         "tools/identifiers.py": "a97c8383e8be96310f43894e6ac3526b0855a9899397cdfe39eb2a1a67bb5a31",
@@ -678,7 +678,7 @@
         "tools/router_order.py": "eaa1e0e2a3be036f7ec9a0f97db14105eba4790a2d94e3aa89844c0859854399",
         "tools/secrets.py": "1b09508742c18a625eb764febf7514f1f1994ae239919e58ea75931de1860059",
         "tools/secrets_cli.py": "33b2eb5a42541999004e0c8007d47f99a7adc259b11be57e2c3d733af68966f1",
-        "tools/server_deploy_guard.py": "d5628a825404b048c8a9d1d3fee4bed0d7ea2893e1c5b04e06a6ae4497a4785b",
+        "tools/server_deploy_guard.py": "ce5194295410960a1a68cc645c82772c62b23aef5ab5722b2c63858ad58bd668",
         "tools/show_unmanaged.py": "16e48274e5a5505195eb88d707ec521541ef6e5ea17082c66b235f3718ac9e2a",
         "tools/show_unmanaged_collect.py": "86d897ed169c3320e5d2d350723b93870dcbfd4c8c330b19b8e55f885ebcc635",
         "tools/ssh_keys.py": "77323dbf731c3c9fbcc7dd58c7429bdc267950e8b2200a7f544e324787e86251",

@@ -43,7 +43,38 @@ topology/topology-3d.html are retained demonstrations; their generator is
 in scope. No device-specific generated trees, firmware, package cache,
 runtime history, real keys or live hosts supplied. Never copy secret values.
 
-## Current verification: snapshot synchronization
+## Current verification: redeploy recovery
+
+- Scoped change: `server_deploy_guard.py` stops owned AWG services sequentially
+  before stopping the target/network service, checks stopped state and retries
+  remaining owned interfaces under the common AWG lock. All configured AWG
+  units inactive is now an apply error; partial activation remains a warning.
+- Mocked stop_mesh scenarios passed: normal stop, two failed stops with
+  leftover links, failed retry, foreign interface type, unit still active.
+  Failure cases never reach network-down; unrelated interfaces survive.
+- Mocked apply passed: empty aliases, all active, partially active, none active
+  (expected failure). No real host commands executed in these tests.
+- Python AST parse and config example coverage 119/119 passed. Live systemd,
+  redeploy, reboot and undeploy remain unverified. No transactional recovery,
+  key rotation, NAT guard or ipset ownership changes in this scope.
+
+## Prior verification: AWG lifecycle serialization
+
+- Scoped change: `generate_server_runtime.py#build_server_network_files` wraps
+  owned instance ExecStart and ExecStop with a common flock. Existing
+  `validate_server_env` compares all generated network files exactly;
+  prepare-server.sh already checks flock. No dependency or ownership changes.
+- Demo generation in memory: all 48 AWG drop-ins on five EXITs contain both
+  reset directives, the same lock path and unchanged unit dependencies;
+  empty alias sets produce no AWG drop-ins. No full generation/deploy.
+- Twelve concurrent local flock workers serialized without overlap; child
+  exit status 17 propagated. Synthetic workers, not actual AWG/systemd.
+- `python -B tools/check_config_coverage.py`: 119/119, missing 0.
+- `ast.parse`: 98 Python files. Source snapshot and affected owner hash
+  refreshed; unrelated owner baselines retained. Shared-host redeploy,
+  shutdown/reboot and external interface churn remain live checks.
+
+## Prior verification: snapshot synchronization
 
 - Recomputed all 133 SHA-256 hashes and fingerprint; 13 changed paths in exit
   (1), firewall (1), provisioning (4), deployment (4), monitoring (3).
