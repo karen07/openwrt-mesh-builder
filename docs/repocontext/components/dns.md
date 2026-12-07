@@ -1,98 +1,138 @@
-# DNS, national domains and DoH recovery
+# Local DNS, upstream policy and DoH recovery
 
-`dnsmasq` serves local names and selected upstream; `https-dns-proxy` exposes
-local DoH endpoints. `generate_dhcp.py` always maps `mesh.ru` to the serving
-router LAN .1 and `<router>.mesh.ru` to permitted routers. `MESH_DNS_DOMAIN`
-and `DHCP_DNS_DOMAIN` in `default.py` select local `mesh.ru` and DHCP
-`lan.mesh.ru` so client and router names cannot collide. Bootstrap sets local
-zone `/mesh.ru/` and DHCP domain; unknown names are not forwarded, including
-`lan.mesh.ru`. Only use a public zone if owned. Local zone is more specific
-than provider `ru` rule. Client must use its router DNS; external DNS/DoH or
-stale cache can bypass the intended local result. `routers[].dhcp_hosts`
-contains IP/MAC reservations and optional DHCP options; dnsmasq tags generated;
-`dhcp_part` fully owned by generator.
+## Local namespaces
 
-## Upstream selection
+Required: router and DHCP names must not collide; DNS must not grant network
+access. `generate_dhcp.py` maps mesh.ru to serving LAN .1, permitted remote
+routers to <router>.mesh.ru. Records derive from router and Access
+allow_to_router (union across groups, not per-query ACL); lower-case names
+with underscores converted to hyphens, anonymous hostrecord sections.
+`default.py` owns MESH_DNS_DOMAIN and DHCP_DNS_DOMAIN;
+DHCP clients use lan.mesh.ru. Bootstrap declares /mesh.ru/ local, including
+unknown names and subdomains; it overrides less-specific provider ru rule.
+Only use a public zone if owned. Client must use its router DNS; independent
+DNS/DoH or caches may bypass intended behavior. DHCP reservations are in
+[access](access.md).
 
-`dns-failover.sh#build_endpoints`, `#best_available_endpoint`, `#apply_once`
-read local DoH UCI and provider DNS, probe candidates in priority order, select
-first responding endpoint, fall back to last configured candidate if none
-respond (not guaranteed usable). Periodic re-evaluation (default 5 s; probe domain google.com) allows failback.
-Provider resolv file default `/tmp/resolv.conf.d/resolv.conf.auto`; initial wait
-up to 300 s.
-Rebuild the managed dnsmasq UCI `server` list only as needed; retain local
-domain settings. This replaces manually added entries in that list.
-DoH process has separate global EXIT policy; DNS can fall back to provider
-according to its own policy, not an atomic transaction with EXIT routing.
+## Generation-time country mapping
 
-## Recovery
+Single source EXIT_DIRECT_COUNTRIES; `ExitDirectConfig.countries` drives IP
+lists and `.domains` drives dns_failover.main.provider_domain. `country_domains.py`
+fetches IANA TLD list and ICANN IDN ccTLD Fast Track once during normal generation.
+`parse_sources` expands table rowspan/colspan, reads Primary String and Desired
+Variant String(s), filters IDN against IANA delegation. Match two-letter codes
+(gb also uk); no inferred historical/regional aliases (su not ru, hk not cn).
+`_validate` requires >=200 country entries and >=30 IDN countries, unique valid
+domains. ru/cn/by example: ru, xn--p1ai, cn, xn--fiqs8s, xn--fiqz9s, by, xn--90ais.
+Suffix matches include subdomains. ASN/static IP inputs do not define domains.
+No delegated domain means no DNS rule, not deletion of country IP policy.
 
-Same existing single procd `dns-failover` worker, no extra daemon or package.
-`recovery_tick` visits all configured DoH endpoints every 60 s using monotonic
-`/proc/uptime`; sequential probes can delay ordinary failover. Three consecutive
-failed A probes (3 s timeout) make a candidate; success resets streak. Recheck
-candidate and recover at most one instance per router per five minutes;
-round-robin over persistent failures, initial UCI order. `doh_restart_instance`
-uses `ubus service signal` SIGKILL only for a running uniquely matched `-p`
-instance with unlimited respawn. Failed ubus, ambiguous match or inactive
-respawn prevents signal. Missing process is procd responsibility
-(`respawn 3600 30 0` from bootstrap). No full DoH stop/start, PID files or
-recovery changes to dnsmasq. A common network failure may cause an unnecessary
-single restart request, not mass restart. Signal success is not DNS recovery.
+`refresh_country_domains` uses curl 5 s connect/15 s max/20 s wrapper; no
+persistent cache or fallback guessing. Missing/invalid registry stops generation.
+Skip-direct-downloads skips both dynamic country/ASN IP and national DNS data;
+clean, package update and standalone validation do not fetch registries.
+Normal generator passes same registry mapping to model and UCI validation;
+standalone validation checks syntax, uniqueness, cross-router equality, not
+registry membership. National TLD is not IP geography. `update-ipsets.sh` and
+`dns-failover.sh` remain independent at runtime.
 
-## Shared country policy
+## Registry parser failure and input contract
 
-`EXIT_DIRECT_COUNTRIES` is the single generation-time country list.
-`ExitDirectConfig.countries` drives IP list generation; `.domains` drives
-`dns_failover.main.provider_domain`. `country_domains.py` fetches IANA TLD list
-and ICANN IDN ccTLD Fast Track once for normal generation. Two-letter delegated
-TLDs match codes (gb also uk); IDNs are parsed from Primary String and Desired
-Variant String(s), filtered against IANA delegation. No historical/regional
-aliases (su not ru, hk not cn). Example ru/cn/by yield ru, xn--p1ai, cn,
-xn--fiqs8s, xn--fiqz9s, by, xn--90ais. Match suffix and all subdomains.
-ASN/static IP inputs do not determine DNS domains. No local cache or fallback;
-fetch/parse/incomplete registry failure stops generation. `--skip-direct-downloads`
-skips national zones as well as dynamic prefixes. Clean, package update and
-standalone validation do not fetch registries. Generation passes same registry
-data to model and UCI validation; standalone validation checks syntax,
-deduplication and cross-router equality, not registry membership. No runtime
-coupling between `update-ipsets` and `dns-failover`; each reads its generated
-config. National TLD does not establish IP geography. No delegated TLD means
-no DNS rule, not deletion of country IP policy.
+`country_domains.py#parse_sources` lowercases the root labels, adds exact
+ASCII two-letter TLDs, maps gb to uk if delegated, and expands logical columns
+of outer HTML tables with rowspan/colspan. Only rows after a matching header
+are read; desired variants column is required by lookup even if absent from
+an altered header, so that malformed table raises ValueError. Nested table
+contents are ignored. IDNs are extracted from primary and variant text and
+accepted only when present in IANA root. Output orders the matching ASCII
+country label first, then other labels lexically. Validation checks minimum
+mapping size and IDN country count, syntax and duplicates, not completeness
+against every country. `domains_for_countries` preserves requested country
+order, de-duplicates domains, returns empty for unknown countries/missing
+mapping. Registry changes can require a parser update, not runtime download.
+`refresh_country_domains` handles OSError/ValueError/TypeError and exits;
+other unexpected exceptions are not a supported recovery mechanism.
 
-Anchors: `tools/country_domains.py`, `config_exit_model.py`, `generate_dhcp.py`,
-`generate_router_misc.py`, `generate_runtime.py`, `validate_uci.py`,
-`routers/example/files/etc/scripts/dns-failover.sh`, `etc/init.d/dns-failover`,
-`etc/config/https-dns-proxy` under router template. Acceptance: local names,
-unknown local names, provider suffix, upstream failure/failback, hung and
-missing DoH, simultaneous failures, and monotonic cooldown on real OpenWrt.
+## Upstream selection (observed)
 
-## Configuration and failure distinctions (observed)
+Owner: `routers/example/files/etc/scripts/dns-failover.sh`, existing single
+procd init script, https-dns-proxy UCI and generated bootstrap. Startup reads
+probe domain, interval, resolv path, wait limit, provider domains; waits up to
+300 s for provider resolv entries (`/tmp/resolv.conf.d/resolv.conf.auto`).
+`build_endpoints` reads DoH loopback ports in UCI order and provider DNS
+addresses at port 53 on each iteration. Startup waits even if DoH exists;
+once does not wait. `nslookup_ok` checks exit status only, unlike doh_probe.
+`best_available_endpoint` probes
+candidates; first responding wins, else last configured candidate. Default
+probe domain google.com, pause 5 s. Selection can fail back. This is DNS
+reachability, not verification of the full internet path.
 
-`dns-failover.sh` reads probe domain, interval, resolv path, wait limit and
-provider domains at process start; DoH and provider endpoint lists are read
-again each cycle. `build_endpoints` concatenates DoH loopback ports in UCI
-order, then provider addresses from resolv with port 53. `nslookup_ok` uses
-exit status only; `doh_probe` uses explicit A query and verifies an answer.
-They are distinct checks. On startup the run mode waits for a provider
-nameserver even if a DoH endpoint exists; once does not perform that wait.
+`apply_once` checks current dnsmasq server value and provider suffix settings,
+`set_dnsmasq_server_endpoint` replaces the server list with the cross-product
+of provider domains and provider DNS, then selected default; commits dhcp
+and restarts dnsmasq. No independent pending restart file as in EXIT apply.
+Manually appended server list values are replaced; local domain settings are
+retained. A failed restart after successful commit can leave UCI matching
+while live daemon does not. Next cycle can skip restart; inspect actual
+process and queries. DoH routing policy is separate ([exit](exit.md)); DNS
+fallback and routing change are not an atomic transaction.
 
-`set_dnsmasq_server_endpoint` removes existing server entries, adds the
-cross-product of configured provider domains and current provider DNS,
-adds the selected default, commits dhcp and restarts dnsmasq. No independent
-pending restart file exists here (unlike EXIT reconciliation). If commit
-succeeds but restart fails, the next cycle can see matching UCI and skip
-restart; matching UCI is not proof of actual DNS process state. Record this
-as an observed recovery limitation; inspect service state and actual queries.
+## DNS worker lifecycle and stale rules
 
-`recovery_tick` intersects two preceding failure windows with current failed
-probes. Recheck success clears both failure windows; a failed recheck advances
-cooldown even if the ubus signal is refused. Cooldown and rotation are in
-process memory, not persisted across restart. The worker does not make an
-EXIT choice or restart dnsmasq as part of DoH process recovery.
+The example DoH UCI order is Cloudflare port 5060, Google 5061, OpenDNS 5062;
+force_dns=0 and dnsmasq_config_update=- leave policy with this worker. The
+worker reads its own UCI at process start; DoH port list and provider resolv
+contents are read each iteration. `dns-failover` init registers a procd
+command with stdout/stderr, START=99, but does not register respawn or config
+reload triggers. Startup exits with error if no nameserver record appears
+within the configured wait; once can work without that wait. There is no
+explicit worker lock. Do not infer the https-dns-proxy unlimited respawn
+policy applies to dns-failover itself.
 
-`country_domains.py#parse_sources` expands table rowspan/colspan and maps
-only IDNs present in IANA root; `_validate` requires >=200 country entries
-and >=30 with an IDN, valid unique domains. Missing registry coverage aborts,
-not a fallback to guessed zone names. `refresh_country_domains` uses curl
-5 s connect / 15 s max / 20 s wrapper; no local cache is written.
+`dnsmasq_provider_domains_configured` checks presence of every currently
+expected forward, not exact equality of the list. If the selected default
+endpoint stays the same and expected forwards are a subset of old entries
+(e.g. one provider DNS disappears), stale entries can remain. A changed target
+or missing forward triggers a full replacement. No endpoints logs warning and
+leaves previous config. The normal nslookup has no explicit timeout in this
+script; do not assume 5 s hard upper bound per cycle. Provider domain forwards
+are configured irrespective of the selected default DoH; lookup success is
+not a validation of every national suffix or provider endpoint.
+
+## Independent recovery of live but hung DoH
+
+Required: repair unresponsive instances, including inactive candidates,
+without adding a daemon or restarting all DoH. Keep existing service entry
+point (no explicit run argument needed) and rely on procd for process lifetime.
+`run` calls apply_once, then recovery_tick when monotonic next_recovery due,
+then sleeps interval. `once` only applies upstream selection. Recovery period
+60 s after completion of each sweep, not fixed wall clock. Sequential probes
+can lengthen normal failover cycle. Uses /proc/uptime.
+
+`doh_probe`: A query via nslookup, timeout 3 s, retry 1; success needs Name
+then Address in output, not merely a running PID. `recovery_tick` intersects
+current failures with two preceding windows; three consecutive failures make
+eligible. Success clears that endpoint's streak. Choose an eligible endpoint
+not yet tried in current rotation, reset rotation if all tried. Reprobe
+candidate; if recovered, clear both failure windows and do not signal.
+Otherwise advance per-router next_restart by 300 s, even if request fails.
+
+`doh_restart_instance`: ubus service list (3 s timeout) selects exactly one
+https-dns-proxy instance with executable /usr/sbin/https-dns-proxy and matching
+-p port, running=true, respawn.retry=0. Only then request service signal 9
+for that instance. Ambiguous/missing/not running/no unlimited respawn/ubus
+failure prevents signal. Missing process is procd responsibility; bootstrap
+sets respawn 3600 30 0. No whole-service stop/start, PID files or DNS/EXIT
+configuration changes as part of recovery. Cooldown/rotation in process
+memory; restart resets them. Common network failure may trigger one needless
+restart; signal success does not prove DNS recovery.
+
+## Acceptance and source anchors
+
+Generation: `country_domains.py`, `config_exit_model.py`, `generate_dhcp.py`,
+`generate_router_misc.py`, `generate_runtime.py`, `validate_uci.py`.
+Verify local names, unknown local names, national suffix and source failures,
+priority/failback, stale UCI/live process mismatch, hung vs missing instance,
+ambiguous match, simultaneous failures, cooldown after failed signal and
+clock changes. Actual OpenWrt ubus/procd/DoH behavior and exhaustive registry-format tests
+remain runtime/test evidence gaps, separate from the documented static contract.

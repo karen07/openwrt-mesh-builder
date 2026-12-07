@@ -1,51 +1,48 @@
-# Development instructions
+# Development entry point
 
-Use Documentation-Driven Development (DDD) and the simplest sufficient solution
-(KISS/YAGNI). Keep the project maintainable without speculative features,
-parallel implementations or unnecessary dependencies.
+Use Documentation-Driven Development (DDD). The simplest sufficient solution
+is the project rule: preserve correctness and necessary complexity; avoid
+speculative abstractions, dependencies and duplicate implementations.
 
-## Start here
+## Load the contract
 
-1. Read the local [RepoContext skill](.agents/skills/repocontext/SKILL.md) and its
+1. Read the local [RepoContext skill](.agents/skills/repocontext/SKILL.md) and
    [CORE](.agents/skills/repocontext/references/CORE.md).
-1. Load [INDEX](docs/repocontext/INDEX.md) and
-   [CONTEXT](docs/repocontext/CONTEXT.md), then the relevant component contracts.
-1. Check [COVERAGE](docs/repocontext/COVERAGE.md), the relevant entries in
-   [MANIFEST](docs/repocontext/MANIFEST.json), and actual source/dependencies.
-   Load only the context necessary for the task; expand when correctness needs it.
+1. Start with [INDEX](docs/repocontext/INDEX.md) and
+   [CONTEXT](docs/repocontext/CONTEXT.md). Select relevant component owners.
+1. Check [COVERAGE](docs/repocontext/COVERAGE.md), relevant
+   [MANIFEST](docs/repocontext/MANIFEST.json) entries and source at point of use.
+   Matching source hashes alone do not prove semantic correctness.
 
-## Changes
+## Change the source
 
-- Treat accepted documentation as intended behavior, source as implementation,
-  and actual checks as evidence. Resolve or report conflicts; do not silently
-  promote observed behavior to a requirement.
-- Document significant contract changes and acceptance criteria before changing
-  code. For minor behavior-preserving fixes, use the existing contract.
-- Keep `config.json`, schema, generators, runtime templates and validators
-  consistent. Change sources, not generated per-node files. Preserve user
-  customizations, keys and unrelated work. Never publish secrets.
-- Preserve the network and deployment invariants in CONTEXT and the affected
-  owners. Do not expand the task into unrelated runtime or architecture changes.
-- Verify positive, negative and cross-component cases as applicable. Run
-  `./tools/check_config_coverage.py` for configuration coverage; use
-  `python3 -m tools.validate` after generation for generated artifact checks.
-  Report unavailable tools, skipped checks and unverified target behavior.
-- Synchronize affected contracts and evidence with the local SYNC workflow.
-  Do not mark unrelated partial reviews complete or refresh unverified baselines.
+- Accepted contracts define intent; implementation is observed behavior; actual
+  tests are evidence. Report conflicts instead of silently redefining intent.
+- Describe significant contract changes and acceptance criteria before coding.
+  Minor behavior-preserving fixes need no new design artifact.
+- Maintain JSON schema, typed model, generators, runtime templates and validators
+  together. Do not edit generated node files as the source of truth.
+- Preserve key identity, customization and unrelated host resources. Never
+  publish secret material or expand a scoped task into unrelated refactoring.
+- Verify positive, negative and cross-component cases. Use
+  `./tools/check_config_coverage.py` for schema examples and
+  `python3 -m tools.validate` for generated artifacts. Target execution is
+  separate evidence. Report failed, skipped or unavailable checks.
+- Use the local SYNC workflow to update affected contracts and evidence. Keep
+  untouched review baselines unchanged and make unresolved gaps explicit.
 
-## Style and documentation
+## Repository conventions
 
-- Python: black and ruff; shell: POSIX sh/BusyBox ash, shfmt and ShellCheck.
-  Python and shell lines at most 100 characters; shell indentation four spaces.
-  Use underscores in Python filenames and hyphens in shell filenames.
-- Follow the applicable project formatter; do not introduce new suppressions
-  or reformat unrelated files. Prefer ASCII in technical contracts and scripts.
-- Keep README human-facing: English introduction, equivalent Russian summary,
-  Russian technical explanations, diagrams, configuration and usage examples.
-  Use ASCII punctuation and Cyrillic. Update public commands and descriptions
-  when behavior changes; keep internal development contracts in RepoContext.
-- No separate regression files unless explicitly requested; retain operational
-  validators and configuration coverage checks.
+Python: black/ruff, relative imports in tools, underscore filenames.
+Shell: POSIX sh/BusyBox ash, shfmt/ShellCheck, four spaces, hyphen filenames.
+Python and shell lines at most 100 characters. Follow the project formatter,
+without suppressions or unrelated formatting churn. No separate regression
+files unless requested; retain operational validators and coverage checks.
 
-The local skill is usable by reading these files, even when the external
-RepoContext plugin is not installed. Do not assume automatic skill registration.
+README is for people: short English introduction, equivalent Russian summary,
+Russian engineering explanations, diagrams and verified usage examples. ASCII
+punctuation and Cyrillic. RepoContext contracts use technical English ASCII.
+Update human-facing commands and behavior when public interfaces change.
+
+The local skill can be read without an installed plugin. Automatic skill
+registration depends on the agent host; do not assume it.

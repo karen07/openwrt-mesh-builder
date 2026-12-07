@@ -1,59 +1,120 @@
-# Coverage and verification
+# Coverage and evidence
 
-Status: PARTIAL semantic BUILD; documentation migration and source-path
-inventory complete for the supplied archive. The ten component contracts
-consolidate the accepted prior documentation and targeted source inspection.
-All material source paths are assigned a primary owner in MANIFEST. This is
-not a claim that every branch or every file has been semantically audited.
-The manifest SHA-256 values describe the current snapshot only, not a fully
-reviewed owner evidence baseline. Revalidate exact source and dependencies
-at point of use; unreviewed behavior and runtime remain unknown.
+Status: COMPLETE source snapshot hash synchronization; PARTIAL scoped semantic
+SYNC. The supplied archive has 13 changed source files relative to the old
+manifest (old source bytes unavailable). Changed-owner contracts received a
+targeted static consistency review, not a complete semantic rebuild. Known
+conflicts and limitations remain in their owners. Unchanged owner source
+baselines are retained; revalidate cross-owner dependencies at point of use.
+
+## Independent coverage dimensions
+
+- Inventory and primary source ownership: 133/133 paths, 10/10 owners.
+- Freshness: 133/133 current snapshot and owner-path hashes match; the sorted
+  path fingerprint was recomputed. Hash equality is not semantic completeness.
+- Static semantic review: five changed owners received targeted review;
+  unchanged owner paths retain prior evidence. Complete cross-owner semantic
+  revalidation remains outstanding.
+- Runtime verification: no target execution in this pass; all live acceptance
+  scenarios remain outstanding.
 
 ## Owner coverage
 
-| Owner | Paths | Reviewed behavior (partial) | Remaining checks |
-| --- | ---: | --- | --- |
-| [topology](components/topology.md) | 12 | graph, oriented identities, three allocation groups, ring order, AWG/Babel derivation and MTU | all allocator and option edge cases, live convergence |
-| [exit](components/exit.md) | 6 | policy inheritance, selection/availability, marks, reconciliation and guard boundaries | exhaustive policy combinations, actual fw4 reload and failover |
-| [access](components/access.md) | 10 | group validation, addresses, ACL generation, key reuse and OpenVPN identity lifecycle | all profile/ACL branches, real clients and certificate revocation |
-| [firewall](components/firewall.md) | 7 | generated chain order, exact subnet union, accounting, NAT, runtime hook/guard limits | restore error paths and live shared-host Docker/nDPI behavior |
-| [dns](components/dns.md) | 4 | domain normalization, selection and independent DoH recovery, restart failure boundary | parser edge cases, real ubus/DoH failures |
-| [provisioning](components/provisioning.md) | 36 | config parsing/schema timing, generation phases, cleanup/material ownership | all sync/validator/build paths, full generation and firmware |
-| [server-deployment](components/server-deployment.md) | 8 | SSH bootstrap, collision checks, staged apply, ownership and failure limits | real repeat deploy, reboot, shared host and partial apply failures |
-| [materials](components/materials.md) | 9 | marker/authentication, reuse/cache, force and temp-file boundaries | full cryptographic/SSH tools and key lifecycle execution |
-| [monitoring](components/monitoring.md) | 13 | sample protocol, epoch/cursor, transaction, rates, collector and dashboard boundaries | live counters, SSH interruptions, Docker/Grafana |
-| [operations](components/operations.md) | 29 | target selection, SSH retry, watchdog and link measurement contracts | all renderer, remote command and scheduling paths, real timing |
+| Owner | Paths | Static status | Material behavior covered | Remaining static review |
+| --- | ---: | --- | --- | --- |
+| [topology](components/topology.md) | 12 | reviewed | graph, oriented identities, allocation groups/reservations, ring, AWG/Babel, MTU and correspondence | none identified in scoped contract |
+| [exit](components/exit.md) | 6 | partial (targeted SYNC) | inheritance, selection, marks, UCI validation, pending reload, DoH policy, guard boundaries | full dependency revalidation pending |
+| [access](components/access.md) | 10 | reviewed | groups, address/identity, ACL expansion, WG/AWG and TCP OpenVPN validators, firstboot Wi-Fi | none identified in scoped contract |
+| [firewall](components/firewall.md) | 7 | partial (targeted SYNC) | chain order, exact subnet union, restore/cleanup failures, generator/validator correspondence | full dependency revalidation pending |
+| [dns](components/dns.md) | 4 | reviewed | registry parser, provider suffixes, upstream selection, stale rules, DoH recovery/lifecycle | none identified in scoped contract |
+| [provisioning](components/provisioning.md) | 36 | partial (targeted SYNC) | schema, clean, sync/managed blocks, APK, firmware, upgrade, validator boundaries | full dependency revalidation pending |
+| [server-deployment](components/server-deployment.md) | 8 | partial (targeted SYNC) | preflight, dependency reuse/install, apply/remove, shared-host ownership and partial failure | full dependency revalidation pending |
+| [materials](components/materials.md) | 9 | reviewed | crypto markers, reuse/cache, PKI/SSH tooling, transforms, validator and trust limits | none identified in scoped contract |
+| [monitoring](components/monitoring.md) | 12 | partial (targeted SYNC) | producer failure, history, epoch/cursor, SQL imports/views, Grafana queries and deployment | full dependency revalidation pending |
+| [operations](components/operations.md) | 29 | reviewed | SSH/command failures, scheduler, measured/plan data, 2D/3D render and watchdog | none identified in scoped contract |
 
-Inventory: 134 material paths mapped to ten owners (includes LICENSE,
-.gitignore, templates, config and first-party assets). README and RepoContext
-are documents, not implementation paths. AGENTS.md and .agents/ are local
-workflow instructions, also excluded from the runtime source snapshot. Generated `topology/topology-2d.html`,
-`topology/topology-2d.svg`, `topology/topology-3d.html` retained for demonstration;
-excluded from source fingerprints/semantic ownership, produced by operations.
-No device-specific generated trees, firmware, package cache, runtime history,
-real keys or live hosts supplied. Do not copy secret values into the pack.
+## Exclusions
 
-## Checks executed on the previous source-identical candidate
+Inventory includes LICENSE, .gitignore, templates, config and first-party
+assets. README and RepoContext are documents, not implementation paths.
+AGENTS.md and .agents/ are local workflow instructions excluded from runtime
+fingerprint. Generated topology/topology-2d.html, topology/topology-2d.svg and
+topology/topology-3d.html are retained demonstrations; their generator is
+in scope. No device-specific generated trees, firmware, package cache,
+runtime history, real keys or live hosts supplied. Never copy secret values.
 
-- `./tools/check_config_coverage.py`: 119/119, no missing entries.
-- Python `ast.parse`: 99 files; BusyBox `ash -n`: 14 public shell files.
-- JSON parsing: config and three Grafana dashboards, pass.
-- `collect_traffic.main()` mocked SSH, real demo config and temporary SQLite:
-  `--watch` without selection (5 EXITs), one EXIT, comma-separated two EXITs;
-  all selected exactly as expected and imported a complete mock frame.
-  The test stopped at the first sleep, no network/target execution.
-- Old bug: `selected_servers(cfg, [""])` selected no EXIT; omitted option now
-  passes `[]`. No other runtime source edits. Demo model loading in the test
-  generated a local disposable master key, not included in the repository.
-- Markdown local links, ASCII pack, snapshot hashes and archive inventory
-  checked during packaging. No claims of remote build or deployment success.
+## Current verification: snapshot synchronization
 
-## Focused contract review (source-identical documentation update)
+- Recomputed all 133 SHA-256 hashes and fingerprint; 13 changed paths in exit
+  (1), firewall (1), provisioning (4), deployment (4), monitoring (3).
+- Exact source inventory and non-overlapping owner partition verified.
+- Reviewed changed-source contract anchors for policy, schema, generation and
+  generated paths, shared-host deployment, accounting and SQLite ingestion.
+  Old source content is not available for a semantic diff. No full dependency
+  closure or live acceptance claimed.
+- `python -B tools/check_config_coverage.py`: 119/119, missing 0.
+- `ast.parse`: 98 Python files; BusyBox `ash -n`: 14 shell entrypoints;
+  JSON parsing: 5 files.
+- Companion router-autoinstall archive: all four scripts passed `ash -n`.
+  Isolated import/export preserved shared source bytes and config.json.
+  Real demo `sanitize.sh` removed generated images and ImageBuilder cache
+  while retaining config, monitoring and link-speed data. A failed cleanup
+  preserved images. No real private keys or live nodes tested.
 
-The ten owners were expanded from source inspection, with additional algorithm,
-error-path and producer/consumer anchors. The review does not certify every
-material path. No new runtime or dependency changes; source hashes remain a
-snapshot, not a fully reviewed evidence baseline.
+## Prior verification: semantic review completion
+
+- Source snapshot: 133/133 SHA-256, exact non-overlapping owner partition,
+  unchanged sorted-path fingerprint; no source changes.
+- `python -B tools/check_config_coverage.py`: 119/119, missing 0.
+- `ast.parse`: 98 Python files; BusyBox `ash -n`: 14 shell entrypoints;
+  JSON parsing: 5 files.
+- `tools.traffic` synthetic in-memory SQLite: two EXITs, four samples each;
+  duplicate imports ignored, 1200 bytes / 60 s -> 160 bit/s, epoch change
+  excludes rate, CPU ratio checked. Executed all 38 dashboard SQL statements
+  (including template queries) with explicit synthetic replacements for
+  Grafana variables: Overview 10, EXIT Details 17, Device Traffic 11. All
+  executed successfully. This is SQL/schema verification, not plugin UI test.
+- Static owner/dependency navigation: Access change -> Access/firewall/
+  materials/provisioning; failed restore -> firewall/deployment/monitoring;
+  failed firmware build -> provisioning/materials/operations; missing rates
+  -> monitoring/firewall/operations. Owners now describe failure boundaries
+  and relevant source anchors. Same-session review, not independent cold start.
+- No OpenWrt, EXIT, external package build, browser or Grafana execution.
+  No changes to code or previous source fingerprint.
+
+## Prior scoped verification: reporting CLI removal
+
+- Retired the standalone CSV reporting CLI and its documentation. Grafana
+  remains the reporting interface; no changes to collection, SQL schema/views,
+  dashboards, provisioning or existing history.
+- Revalidated 133 retained source hashes, ownership and current fingerprint.
+- No remaining references to the retired entrypoint in the repository.
+- `python -B tools/check_config_coverage.py`: 119/119, missing 0.
+- `ast.parse`: 98 Python files; BusyBox `ash -n`: 14 shell entrypoints;
+  JSON parsing: 5 files.
+- In-memory SQLite: 1200-byte delta in 60 s gives 160 bit/s and 0.2 packet/s;
+  duplicate history import adds no samples; active IP view returns one IP.
+- No target execution or Grafana container startup.
+- Monitoring was partial at removal; its remaining contract gaps are addressed
+  in the subsequent semantic review.
+
+## Prior offline verification (before reporting CLI removal)
+
+- `python -B tools/check_config_coverage.py`: 119/119, missing 0.
+- `ast.parse`: 99 Python files; BusyBox `ash -n`: 14 shell entrypoints.
+- JSON parsing: 5 files (config, three dashboards and manifest).
+- Recomputed 134 source SHA-256 hashes and sorted-path fingerprint.
+- Synthetic country registry checks: delegated IDN filtering and ordering,
+  gb/uk mapping, duplicate requested country/unknown country handling,
+  missing variant header and incomplete registry rejection (5 assertions
+  or exception checks). No registry network access or real target execution.
+- Local document links and archive scope checked; only documentation changes.
+
+## Prior evidence on retained implementation
+
+The following checks were recorded in the supplied baseline's COVERAGE.
+They were not rerun in this rebuild, except schema coverage above. They
+remain historical evidence on retained source, not a new test result.
 
 Executed offline against the supplied demo configuration and implementation:
 
@@ -78,24 +139,25 @@ Executed offline against the supplied demo configuration and implementation:
   rolls back earlier new frame in same response; epoch/boot change excludes
   rate interval. No Grafana or remote execution.
 
-These are temporary checks, not a persistent regression test suite. The
-self-contained workflow remains RepoContext 0.6.1 and AGENTS.md; its source
-references and runtime snapshot were retained unchanged.
+The earlier baseline also recorded mocked SSH collection for omitted, single
+and comma-separated server selection. No actual target execution in that test.
 
-## Review navigation (same-session checks, not independent cold starts)
+## Retrieval and acceptance
 
-- Change EXIT mode: INDEX -> exit -> firewall/provisioning; compare schema,
-  loader, generated UCI and runtime mode handling. Acceptance must include
-  unavailable target and strict WAN guard behavior on target OpenWrt.
-- Add Access /24: INDEX -> access -> firewall/monitoring -> server deployment;
-  use server_client_networks, server_exit_subnets and traffic_ranges, verify
-  exact union and both directions, plus collision preflight.
-- Diagnose a missing Grafana graph: INDEX -> monitoring -> operations;
-  inspect sample history/epoch and collector cursor, two complete samples,
-  SQLite view, dashboard variable filters and datasource permissions.
+For an EXIT mode change load exit, topology, firewall and provisioning;
+trace schema to generated UCI and policy reconciliation, then test unavailable
+EXIT and strict WAN protection. For Access subnet changes load access,
+firewall, monitoring and deployment; check exact network union and collision
+preflight. For missing Grafana data load monitoring and operations; follow
+sample history, epoch, cursor, SQLite rates and datasource access.
+These are same-session navigation checks, not independent cold starts.
 
-No new standalone regression files added. Remaining verification: full runtime,
-formatter suite (black, ruff, ShellCheck, shfmt), firmware generation,
-Docker startup and target tests were not run in this review. A complete
-semantic BUILD still needs the remaining checks above, especially high-risk
-firewall, deployment, configuration validation and generated output contracts.
+The prior scoped review closed the seven earlier targeted gaps. Retain the
+observed limitations in owner docs; no source changes or runtime certification.
+Reopen the relevant owner and source for each subsequent implementation task.
+
+Live acceptance remains independent: allocator execution and Babel convergence,
+PMTU, EXIT combinations and fw4 transitions, real VPN clients, shared host
+netfilter/nDPI, ubus/procd/DoH, firmware/build and remote deploy, cryptographic
+and key lifecycle, SSH/counters/Docker/Grafana, watchdog timing and link speed.
+Neither static review nor 119/119 schema coverage establishes these results.
