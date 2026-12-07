@@ -1,129 +1,174 @@
-# EXIT traffic accounting
+# EXIT accounting, history and visualization
 
-Required: local per-IP upload/download bytes and packets, /24 and per-EXIT
-aggregation, time series, offline collection on EXIT and SSH pull to Arch.
-No router changes, new EXIT listening ports or DPI for accounting. Monitor only
-accepted IPv4 client traffic that passes through EXIT; DIRECT is invisible.
+## Scope and invariants
 
-Each /16 containing configured LAN or Access subnets has two `bitmap:ip` sets
-(`mesh_tx_A_B`, `mesh_rx_A_B`).
-Sets stay alive across guard refreshes and are populated only when created.
-`traffic-monitor.sh` samples nonzero cumulative counters and host metrics every
-minute into compressed snapshots, retains seven days and exposes read-only
-history over existing SSH. Snapshot generation and boot ID identify resets;
-never calculate deltas across a changed generation or boot. A missing sample
-means a gap, not zero. A missing previous counter in a complete snapshot means zero for a newly
-appearing counter; missing current rows are not materialized by the view.
-Arch imports snapshots idempotently into SQLite; differences use the actual
-elapsed seconds. Subnet and EXIT aggregation happens on Arch. No payloads,
-URLs or destinations are recorded. History is root-readable on EXIT.
+Required: count accepted IPv4 client traffic traversing EXIT, by IP and
+client upload/download direction; aggregate by /24, EXIT and time on host.
+No router agent, additional EXIT port, payload inspection for accounting or
+mandatory host collector service. DIRECT and ordinary internal mesh traffic
+are invisible. No logs, live link-state or BitTorrent block-count series yet.
+WAN counters include foreign traffic; active IP means packets in interval,
+not presence or reachability. Store data on EXIT during collector absence.
 
-Acceptance: preserve guard and foreign rules, count upload before SNAT and
-established replies after DNAT, preserve sets across repeat deployment, retain
-samples while Arch is offline, import without duplicate rows, avoid negative
-rates on resets, and report gaps. Runtime netfilter and real-server verification
-are required before production rollout; host-side tests do not establish this.
+## Producer: netfilter and counter sets
 
-CLI: `collect_traffic.py [--servers EGR01,EGR02] [--watch]`, `show_traffic.py --group-by ip|subnet|exit`,
-`--series`, `--health`, `--metrics`, `--active`. The `traffic_rates` view retains exit,
-interval duration and direction; totals aggregate across exits. For charting
-multiple exits align/resample intervals explicitly. `active_ips` counts IPs
-with packets during each interval per subnet; `host_health` calculates CPU,
-softirq, RAM, conntrack and WAN rates. WAN counters are interface totals, not
-client accounting. Raw metrics also include WAN PPS/errors/drops and uptime.
-No actual BitTorrent/direct/main drop time series yet. The first snapshot of
-each epoch is a baseline; volume before it and across reset intervals is
-unknown. Clock rollback and external set manipulation are not automatically
-reconciled. Counts include IP headers, not Ethernet or AWG/IPIP overhead.
-Snapshot work scans the full bitmap; only nonzero counters are persisted.
+`generate_server_runtime.py#traffic_ranges` derives each /16 from exact
+LAN+Access union in config_exit_model; no assumed 192.168/16. Two bitmap:ip
+sets per range (mesh_tx_A_B, mesh_rx_A_B), packet/byte counters by client IP.
+TX before SNAT and after guard, RX established reply after reverse NAT;
+see [firewall](firewall.md). Counters include IP headers, not Ethernet or
+AWG/IPIP overhead. /16 set storage does not widen allowed client subnets.
 
-Historical verification used host-side mocks and local SQLite checks. The
-standalone regression test files have since been removed; schema coverage is
-not a traffic verification tool. Live netfilter/iptables-restore, nDPI
-performance, AWG/Babel connectivity and SSH deployment were not executed.
+`servers/example/etc/traffic-monitor.sh#prepare` clears ready, creates new
+sets in temporary names, populates entire bitmap, then renames; never re-add
+live entries (may reset counters). /run/mesh-traffic/{ready,epoch,ranges}
+gates sampling. Epoch changes if ready absent, sets created or ranges change.
+Network-down removes ready; repeat deploy can begin a new epoch even when
+counter values survive. Accounting failure must not stop forwarding;
+filter can omit accounting and sampling skips without ready.
 
-Optional host-side visualization: `start-grafana.sh` runs Docker Compose with
-three provisioned dashboards and a read-only SQLite datasource. The collector
-runs manually on the host (`collect_traffic.py` or `--watch`); no local
-collector service is installed and no SSH credentials are mounted in Grafana.
-The HTTP port is bound to `0.0.0.0:3000` by default; restrict access to a
-trusted network or set `OWMB_GRAFANA_BIND`. Local state is ignored by Git
-and is not generated by `generate_configs.py`. See the README for usage.
+## Snapshot and history protocol (observed)
 
-## Source and data contracts
+mesh-traffic.timer OnCalendar=minutely, AccuracySec=1s, oneshot sample.
+`sample` purges history \*.tsv.gz older than 10080 minutes by mtime, obtains
+shared /run/awg-server.lock with 2 s timeout, skips if busy or not ready.
+Uses date +%s for timestamp/filename, boot_id and epoch. Scan full bitmap via
+ipset save; persist nonzero counters only. Metrics: CPU total/idle/softirq
+(proc/stat; idle includes iowait), RAM total/available bytes, conntrack
+count/max if present, WAN RX/TX bytes/packets/drops/errors via route probe
+and sysfs, uptime_seconds. No payload or destination addresses.
 
-`generate_server_runtime.py#traffic_ranges` derives each /16 from the exact
-LAN+Access union; no hardcoded 192.168/16. `traffic-monitor.sh#prepare` stages
-and populates new bitmap sets; never re-add live entries (may reset counters).
-`/run/mesh-traffic/{ready,epoch,ranges}` gates sampling; range/set changes
-invalidate epoch. `sample` obtains shared awg-server lock (2 s timeout),
-skips if not ready, writes gzip via same-directory temporary file and rename.
-History `/var/lib/mesh-traffic/<epoch-seconds>.tsv.gz`, retention 10080 minutes.
-`history <since>` emits complete snapshots with timestamp greater than cursor;
-concurrent cleanup may fail and is retried by later pull. Wire format tab TSV:
-S timestamp boot epoch; T IP direction bytes packets; M metric value; E end.
-`tools/traffic.py#snapshots` validates framing, IPv4, directions, nonnegative
-traffic counters and header; `import_history` inserts whole response in a
-transaction, dedup by (exit,ts). `samples`, `counters`, `metrics` are primary
-storage, views `intervals`, `traffic_rates`, `metric_rates`, `active_ips`,
-`host_health`. Traffic rates use same boot and epoch, positive time delta,
-nonnegative counter differences; host rate counters require same boot.
-Timestamp rollback can omit snapshots; no automatic correction. A missing
-previous counter in a complete snapshot is treated as zero by the SQL view;
-missing current rows are not materialized. Missing samples are not zeros.
+Frame is tab-separated records: S timestamp boot epoch; T IP direction
+bytes packets; M metric integer value; E end. Direction tx/rx from client
+perspective. gzip in temporary same-directory location then rename to
+/var/lib/mesh-traffic/<timestamp>.tsv.gz, root-readable history. Sampling
+does not reset counters. `history <since>` emits complete files strictly
+newer than integer cursor, no destructive read. Concurrent retention cleanup
+can fail a response; retry later. Equal timestamps can replace file; clock
+rollback can skip samples, no independent monotonic cursor. Reboot/epoch
+protect rate computation, not recovery of older skipped frames.
 
-`collect_traffic.py#main` selects all EXIT when `--servers` omitted, one or
-comma-separated names otherwise (case-insensitive via `tools/targets.py`).
-Cursor max(ts) per EXIT, bounded pool up to 8, SSH timeout 90 s, serial SQLite
-imports; errors reported per EXIT. `--watch` sleeps 60 s after each cycle,
-not a fixed calendar cadence; single run returns failure if a pull fails.
-`--config`, `--db`, `--server-ssh-mode auto|node|public` supported. No local
-service. `show_traffic.py` supports hours/top/group/ip/exit filters and
-series/active/health/metrics. Client RX download, TX upload; WAN totals include
-foreign traffic. Do not aggregate unrelated unsynchronized interval rates.
+## Consumer: SSH and SQLite
 
-Grafana `start-grafana.sh [start|stop|status|logs]` requires regular rootful
-Docker Compose V2 and non-root database owner, sets OWMB_UID/GID, creates
-empty standard DB if missing, checks permissions; Compose restart unless-stopped.
-Default Grafana image and pinned SQLite plugin in `grafana/compose.yaml`;
-`OWMB_GRAFANA_IMAGE`, `OWMB_GRAFANA_BIND`, `OWMB_GRAFANA_PORT` override.
-No firewall changes. Default admin/admin, change password; anonymous/sign-up
-disabled, do not expose port publicly. `.grafana-data` persistent; `traffic/`
-read-only mount, datasource mode=ro without immutable=1, rollback journal
-(not WAL). No SSH keys or config mounted. One Compose project per host,
-rootless/user namespace remap unverified. Dashboards Overview 9 panels,
-EXIT Details 16, Device Traffic 8; 6 h default, 1 min refresh; provisioned
-JSON/YAML are source. Requires two samples per epoch; page refresh for new
-variable values. Snapshot freshness does not establish server availability.
+`collect_traffic.py#main`: default config.json and traffic/traffic.sqlite,
+--servers omitted selects all; nonempty comma/space list selects configured
+names case-insensitively. --server-ssh-mode auto|node|public, --config, --db.
+Each cycle reads max(ts) per EXIT (0 if none), up to 8 concurrent history
+pulls with 90 s command timeout, then serial imports in selected order.
+`remote_exec.py#run_captured_remote` retries next alias on nonzero status;
+history is read-only. Report failure per EXIT; one-shot returns 1 for any
+handled remote/import error, including OverflowError and sqlite3.Error;
+watch continues and sleeps 60 s after cycle.
+No local service; no destructive synchronization between collectors.
 
-## Cursor, transaction and failure cases (observed)
+`tools/traffic.py#snapshots` validates S/T/M/E framing, positive timestamp,
+boot/epoch, IPv4, tx/rx, nonnegative counters; incomplete frame rejected.
+`import_history` inserts whole response in one transaction. Duplicate sample
+(exit,ts) ignored, not corrected; duplicate new counter/metric PK or malformed
+later frame rolls back earlier new frames. No raw-table FK; importer maintains
+correspondence. Schema samples/counters/metrics with intervals, traffic_rates,
+metric_rates, active_ips, host_health views. /24 derived from IP, not hardcoded
+prefix. Snapshot is not an interval measurement.
 
-`traffic-monitor.sh#prepare` clears ready before changes and changes epoch
-when ready was absent, a set is created or the configured range list differs.
-Because network-down removes ready, repeat deployment can start a new epoch
-even when surviving counters retain values. No delta across epoch boundary.
-`sample` purges history older than 10080 minutes by file mtime before taking
-the shared lock; a busy lock or missing ready yields no sample, not a zero.
-`date +%s` is both filename and frame timestamp. Equal timestamps can replace
-a server file; `history` and the local max(ts) cursor omit older timestamps
-on rollback. No independent monotonic cursor. Reboot/epoch filtering protects
-rate calculations, not recovery of skipped samples. This is a known limitation.
+`traffic_rates`: same EXIT, adjacent ordered snapshots, same boot and epoch,
+positive seconds and nonnegative differences. Prior absent counter means
+zero; missing current rows not materialized. First snapshot baseline; missing
+samples not zero, reset interval volume unknown. bps=8\*bytes/seconds,
+pps=packets/seconds. `metric_rates` CPU/WAN counters require same boot (not
+epoch), nonnegative delta; RAM/conntrack gauges. `host_health` uses rate ratios
+for CPU/softirq and gauge ratios for RAM/conntrack, WAN bytes converted to bps.
+Do not equate WAN RX/TX with client RX/TX or sum unsynchronized rates blindly.
 
-`traffic.py#snapshots` permits only S/T/M/E record shapes and rejects an open
-frame at end. `import_history` wraps the entire response in one SQLite
-transaction; a malformed later frame or duplicate counter/metric PK can roll
-back newly inserted earlier frames. Already imported (exit,ts) is ignored,
-not overwritten; a corrected frame at the same timestamp is not imported.
-There is no FK between raw tables; normal importer is responsible for matching
-rows to a sample. `metric_rates` guards CPU/WAN counters by boot, not epoch;
-RAM and conntrack are gauges. CPU idle includes iowait. Client RX/TX and WAN
-RX/TX are separate perspectives; do not mix totals.
+## Import edge cases and schema evolution
 
-`collect_traffic.py#main` reads cursor once per cycle, submits up to eight
-pulls, imports serially in selected order. A remote nonzero exit, invalid
-frame, overflow or SQLite error is reported per EXIT; one-shot status is 1
-if any such failure, watch continues. `remote_exec.py#run_captured_remote`
-tries each SSH alias on nonzero status, including a failed remote command.
-History is read-only, so retry is safe for this consumer. `show_traffic.py`
-excludes intervals starting before the requested window for traffic totals
-and series; never invent partial-interval volume or zero for missing intervals.
+`tools/traffic.py#snapshots` accepts an empty response as zero new frames.
+S/E framing must be complete; malformed lines abort even for an already
+stored timestamp because parsing precedes INSERT OR IGNORE. A syntactically
+valid duplicate timestamp does skip subsequent row insertion/PK checks.
+Metrics accept an arbitrary metric name and integer value (including negative
+values); unlike traffic counters, the parser does not enforce nonnegative
+metrics or a metric allowlist. It does not verify EXIT membership or client
+subnet membership; collector/model and trusted SSH producer supply that context.
+Integer conversion and SQLite integer range remain input boundaries.
+
+`open_db` creates tables and views IF NOT EXISTS; it does not replace an
+existing view definition or implement migrations. When changing a view, plan
+how an existing DB receives the change without losing history. `intervals`
+uses lag partitioned by exit, ordered by ts; no expected fixed sample period.
+`active_ips` counts distinct IPs with positive packet deltas, per EXIT/ts/subnet.
+`host_health` uses NULLIF denominators, so absent or zero divisor yields NULL
+rather than fabricated zero utilization. First gauges may appear even when
+rate metrics have no predecessor. Counter reset exclusion applies per row;
+there is no blanket deletion of the entire interval when one counter resets.
+
+## Grafana deployment and access
+
+Required: Grafana is the supported reporting interface; no standalone CSV
+reporting CLI. Collection and SQLite storage remain independent of Grafana.
+
+`start-grafana.sh [start|stop|status|logs]`: standard rootful Docker Compose V2,
+non-root owner, dynamic OWMB_UID/GID, creates DB if absent with restrictive
+umask, checks read/write permissions. Compose restart unless-stopped.
+`grafana/compose.yaml`: image grafana/grafana:13.3.0, SQLite plugin
+frser-sqlite-datasource@4.0.6, override OWMB_GRAFANA_IMAGE, BIND/PORT via
+OWMB_GRAFANA_BIND and OWMB_GRAFANA_PORT. Default 0.0.0.0:3000 and admin/admin;
+change password, keep on trusted network. No automatic firewall changes.
+Anonymous and sign-up disabled. One Compose project per host; rootless/userns
+not verified. traffic/ read-only mount, .grafana-data/ persistent settings,
+no SSH credentials or config.json. Datasource mode=ro without immutable=1;
+rollback journal, not WAL. These local directories are Git-ignored and not
+part of generated node output. Dashboards provisioned from JSON/YAML:
+Overview (9), EXIT Details (16), Device Traffic (8), 6 h default, 1 min refresh.
+Two compatible samples needed for rates; refresh page for new variable values.
+
+## Producer failure and dashboard query correspondence (observed)
+
+`traffic-monitor.sh#prepare` checks existing set names, not their full type,
+range, flags or membership. Partial creation returns failure with ready absent;
+failed add/rename attempts staging cleanup. A later prepare can reuse already
+created sets, but epoch is refreshed on missing ready/new sets/range change.
+`sample` uses set -eu, shared lock and ready gate, private temp dir with EXIT
+cleanup. A failed ipset save/gzip/mv prevents final frame publication; retention
+runs before locking. There is no all-counter atomic snapshot across sets.
+Optional unreadable conntrack/WAN files are omitted. Route-probe pipeline has
+no pipefail; absent WAN dev can omit WAN metrics without aborting the frame.
+Timestamp filenames use wall time, so clock rollback and repeat second are
+not recoverable through max(ts) cursor. History streams glob order, accepts
+nonnegative digit-only cursor (invalid -> 2); absent or empty argument defaults
+to 0. Missing files return empty.
+Collector's 90-second command timeout is passed into run_ssh as connect timeout
+plus outer grace, not an exact end-to-end hard 90-second wall deadline. `pool.map`
+pulls in parallel but yields in selected order; imports and their transactions
+are serial. Handled error returns 1 for one-shot; watch does not exit for that
+error. Exceptions raised by pull itself outside result handling can abort cycle.
+No automatic pruning of host SQLite; seven-day retention is EXIT history only.
+
+All three dashboard JSONs use datasource uid owmb-mesh-sqlite, interpolated
+sqlstring EXIT filters and epoch seconds from Grafana milliseconds /1000.
+Volume/top/peak panels exclude intervals whose start is outside the chosen
+range; no partial-boundary prorating. Bandwidth/packet-rate time series select
+interval endpoints, join per-EXIT interval validity to traffic_rates sums,
+and show zero for missing matching rows in valid intervals, NULL for invalid
+boot/epoch intervals. This can hide a per-counter reset as zero if no other
+valid rows, not evidence of zero actual packets. Overview sample status uses
+all stored samples for selected EXITs, independent of dashboard time window.
+Device filters chain EXIT -> subnet -> IP from counters; averages divide
+selected bytes by total valid observed duration per EXIT (including idle),
+peak is maximum per-EXIT interval aggregate, not simultaneous network-wide peak.
+EXIT Details uses host_health/metric_rates for resource and WAN telemetry;
+CPU/RAM/conntrack are not client-only accounting. `start-grafana.sh` works from
+script dir, refuses root for start, creates traffic and .grafana-data, uses
+matching UID/GID and read-only SQLite mount with attachLimit=0. stop/status/logs
+operate the same Compose project; no automatic collector start. Grafana user
+permissions/SQL interpolation/plugin runtime require separate execution tests.
+
+## Acceptance and failure diagnosis
+
+Trace exact network union -> firewall order -> bitmap -> sample -> history
+-> cursor/import -> views -> dashboard variables. Test both directions for
+LAN and Access, resets/redeploy, duplicate and incomplete response, retention,
+clock rollback, missing samples, accounting failure, independent collectors.
+If graph empty check history, cursor, epochs, SQL views, datasource read
+permissions and filters; freshness not proof of Internet availability.
+Offline SQLite and mock tests in COVERAGE are not real netfilter, SSH or
+Docker/Grafana verification. No live execution in this documentation rewrite.

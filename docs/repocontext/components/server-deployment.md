@@ -1,101 +1,165 @@
-# Linux EXIT deployment and ownership
+# Linux EXIT deployment
 
-Required: shared Ubuntu VPS, no reboot, no replacement of unrelated firewall,
-SSH keys, files or network configuration. One normal deploy command, no
-separate prepare action. Python 3, root SSH/SCP, iproute2, systemd >=248 and
-already active/enabled systemd-networkd; do not enable networkd automatically.
-No fixed Ubuntu release. Kernel/module compatibility must be checked on host.
+## Required boundary
 
-`deploy_servers.py` selects EXIT names, `auto` prefers public for deploy and
-undeploy. Check environment, append own SSH keys without removing foreign
-ones, prove key-only access before uploading decrypted config to unique
-root-only staging. `tools/server_deploy_guard.py` checks ownership, symlinks,
-interfaces/type, overlapping LAN/Access/overlay routes, UDP sockets and
-explicit UDP DNAT/REDIRECT in iptables, chains/ipsets, networkd collisions.
-Conservative snapshot, not proof against future or all policy-routing/nftables
-conflicts. `--check` preflights and checks dependencies, removes staging,
-does not install keys/packages/configs. Independent SSH required for undeploy;
-recommended for cutover, especially reverse-only. Never retry activation
-on another endpoint after submission with uncertain result.
+Shared Ubuntu VPS; no reboot, automatic network manager switch, broad firewall
+flush, foreign key/file removal or automatic rollback. Single normal deploy
+command includes dependency preparation. Root SSH/SCP, Python 3, iproute2,
+systemd >=248, networkd active and enabled before deployment. No fixed Ubuntu
+release; verify kernel/module compatibility on host.
 
-Preparation: synchronous SSH output, lock, only missing/incompatible
-requirements handled without stopping mesh. `root/prepare-server.sh` uses
-`etc/openwrt-mesh/packages.txt`, `versions.env`, reuses installed AWG/module
-and cidr-squash; incomplete AWG or incompatible xt_ndpi requires manual
-resolution. No automatic AWG upgrade/unload. APT `NEEDRESTART_MODE=l`;
-package hooks remain system-wide. Temporary build directory unique, do not
-remove foreign checkouts. DKMS only in prepare; staging script not installed.
+## Entry points and state transitions
 
-Apply: independent transient systemd unit under lock, repeat preflight and
-runtime checks before stopping owned workers/timers/network with old env.
-Remove stale owned paths/sets, copy new artifacts, write
-`/etc/owmb-managed-files.json`, activate `owmb-mesh.target`; no apt/build or
-reboot in apply. Client polls result and journal, shows SSH errors, verifies
-mandatory services; failed individual AWG unit warns. No auto rollback;
-failed activation may leave mesh down. If SSH lost, transient unit continues;
-inspect `journalctl -u owmb-stage-...` before retry. `root/deploy.sh` activates.
+`deploy_servers.py`: selected server names or all, --check, --undeploy,
+--config, --server-ssh-mode auto|node|public, --ssh-connect-timeout
+(positive integer, default 5 s; interactive SSH/SCP connection timeout).
+Selected servers execute sequentially; per-server errors are reported and
+remaining servers are attempted. Any failed server yields exit status 1.
+Auto prefers public over node for deployment/removal. Reverse-only server
+needs independent first bootstrap. `bootstrap` sends public keys and helper
+via interactive SSH stdin, appends owned keys, then run_ssh("true") verifies
+BatchMode before decrypted staging. ConnectionFailed (initial SSH 255) permits
+fallback alias; other deploy/submission failures do not. Never resubmit
+uncertain activation on another alias. `deploy_one_to_host` uses one local
+and remote protected stage, synchronous preflight/prepare then activation.
+--check stages temporarily and removes stage after checks; no key/package/
+configuration install, not literally filesystem read-only.
 
-Runtime: `generate_server_runtime.py#build_server_network_files` emits
-`00-owmb-*` networkd files for dummy `awg-node`, IPIP `ipip-exit` and unmanaged
-AWG matching. Install networkd config 0644 (networkd reads as non-root), AWG
-private material 0600. `networkctl reload` may also apply pending foreign
-changes. `ActivationPolicy=manual`: install firewall and NAT before bringing
-interfaces up; local sysctl enables IPv4 forwarding. AWG via awg-quick, not
-networkd; target Wants individual AWG units, requires network/firewall.
-Babel foreground with restart on failure; AWG partial failure must not block
-Babel. Timers attached to target. Existing iperf3.service not managed; operator
-may enable listener separately. Legacy owned batch files recognized/removed
-by migration; explicit ip deletion of own netdevs on removal. See [firewall](firewall.md).
+`server_deploy_guard.py#check` examines planned files, ownership/symlinks,
+interfaces/type, all-table IPv4 routes, UDP sockets, explicit UDP DNAT/REDIRECT,
+chains/ipsets, unit fragments/drop-ins, networkd. Default/unrelated route
+not conflict; overlapping foreign route rejected. `check_networkd` conservatively
+rejects earlier foreign .network files, conflicting .netdev names and drop-ins;
+no heuristic first-match interpretation. Point-in-time snapshot, not guarantee
+against future changes or all policy-routing/nftables conflicts.
 
-Undeploy: stop/remove only owned resources identified in manifest; do not
-remove entire shared `/etc/amnezia/amneziawg`. Key ownership ledger
-`/etc/owmb-managed-keys.json` records only keys actually appended; remove
-only those, preserve legacy unknown and foreign keys. A failed first prepare
+Preparation and apply each hold nonblocking exclusive /run/owmb-deploy.lock.
+`prepare` does not stop existing mesh. root/prepare-server.sh uses
+etc/openwrt-mesh/packages.txt and versions.env, checks missing/incompatible
+requirements, reuses installed suitable AWG and cidr-squash. Incomplete AWG
+or incompatible xt_ndpi needs manual resolution; no automatic AWG unload or
+upgrade. APT NEEDRESTART_MODE=l; package hooks remain system-wide. Unique
+temporary build directories; never delete foreign checkouts. DKMS only in
+prepare; staging script not installed.
+
+## Preflight predicates and ownership limits
+
+`server_deploy_guard.py#check_files` accepts only /etc/ and /root/ targets,
+rejects .. path components and symlinks in path or ancestors, and rejects
+existing non-owned files. The staged tree permits etc/root/helper.py and
+requires generated firewall fragments, networkd definitions, dependency
+files and AWG systemd drop-ins. prepare-server.sh is a staging-only input.
+Existing interface names are accepted only in the old owned set with expected
+kind (dummy, ipip, amneziawg/wireguard). Old Babel PID, if still present,
+must identify the expected binary and config. Do not kill by PID alone.
+
+`check_routes` ignores default routes and routes whose every device is old
+owned; compares remaining prefixes against client, node/IPIP and tunnel
+networks. `check_ports` allows occupied planned UDP ports only when detected
+AWG holders are old owned; `check_nat_ports` looks for explicit UDP DNAT/
+REDIRECT dport lists or colon ranges, not arbitrary nftables expressions.
+Networkd checks lexical name ordering, foreign .netdev Name, masks of
+expected .network files and drop-in directories; unit fragment paths and
+instance drop-ins have separate ownership checks. These conservative checks
+can refuse harmless host configurations; do not relax them without explicit
+shared-host safety review.
+
+Observed failure boundary: after stop_mesh, copy/install operations may fail
+before new ownership manifest is written, so a failed copy can leave files
+not recognized on retry. The manifest is written before activation, not
+before all writes. Activation failure is better covered by existing ownership
+bookkeeping, but no general transactional recovery is implemented.
+
+## Apply and failure recovery
+
+`apply` repeats preflight and dependency verification before downtime.
+`stop_mesh` stops owned units, network-down with old environment, removes
+old managed netdev definitions before reload/deletion, verifies old links/
+chains gone. Destroy obsolete owned sets and files only. Copy new artifacts,
+AWG 0600 and networkd 0644. Write /etc/owmb-managed-files.json before activation
+for retry bookkeeping, not rollback. root/deploy.sh activates owmb-mesh.target.
+No apt/build/reboot during apply. Mandatory network/Babel/target active;
+failed individual AWG unit warning, not full activation failure.
+
+`submit_stage` runs independent Type=oneshot systemd unit TimeoutStartSec=45min.
+Client monotonic deadline 2700 s, polls result/ActiveState/Job every 5 s,
+reports SSH errors and reads journal. Lost SSH or absent result is uncertain;
+unit can continue independently. Failed activation may leave mesh down;
+no automatic restoration of prior config. Inspect journalctl -u owmb-stage-...
+and actual state before retrying. Do not conflate active target with handshakes.
+
+## Runtime ownership
+
+`generate_server_runtime.py#build_server_network_files` creates 00-owmb-\*
+networkd .netdev/.network for awg-node dummy, ipip-exit IPIP, unmanaged AWG
+match. ActivationPolicy=manual so firewall/NAT precedes bringing interfaces
+up; local sysctl enables IPv4 forwarding. networkctl reload can apply pending
+foreign changes. AWG via awg-quick (not networkd). Target Wants each AWG,
+Requires network/firewall; Babel foreground restart on failure and tolerates
+partial AWG failure. Timers attached to target. Existing iperf3.service not
+managed; operator may enable listener separately. Legacy owned batch files
+recognized/removed, explicit own netdev deletion. See [firewall](firewall.md)
+for packet boundary and [monitoring](monitoring.md) for timer/history.
+
+## Removal and keys
+
+`--undeploy` independent SSH required; --wait --pipe receives completion even
+after key removal. Remove only manifest-owned resources, not full
+/etc/amnezia/amneziawg. /etc/owmb-managed-keys.json tracks only keys actually
+appended; preserve preexisting/unknown/foreign keys. Failed first prepare
 can leave ledger keys removable with undeploy. Preserve packages/modules,
-forwarding, traffic history; no reboot. Legacy migration recognizes matching
+forwarding, traffic history; no reboot. Legacy migration requires matching
 SERVER_NAME and owned script signature, not arbitrary preexisting paths.
 
-Acceptance: check fresh and shared host, repeat apply, collision refusal
-before downtime, key-only SSH and foreign authorized_keys, reboot recovery,
-partial AWG failure, undeploy with independent SSH. Check actual DKMS,
-networkd permissions, netfilter and Docker interactions. Static source and
-schema checks do not prove these; no live deployment in this release review.
+## Dependency preparation and partial-state boundaries (observed)
 
-## Transaction boundaries and recovery (observed)
+`prepare-server.sh#prepare` installs only missing packages.txt entries and
+running-kernel headers via apt-get update/install -y --no-upgrade when needed;
+APT can still change dependencies/run hooks. Unique /var/tmp/owmb-build.\*
+removed on shell exit. Order: nDPI, AmneziaWG, cidr-squash. Existing nDPI must
+load, report configured commit prefix and pass an unattached temporary
+AWG_NDPI_TEST\_$$ rule insertion; otherwise refuse to replace any existing
+module. Fresh nDPI requires conntrack, labels and connlabel kernel options,
+and LIVEPATCH=y on kernels >=5.18. Clone configured branch, checkout exact
+commit detached, autogen/configure, build/install modules and extension,
+depmod/modprobe and match probe. nDPI is not installed through the AWG DKMS
+path. Probe cleanup suppresses flush/delete errors, so failure can leave a
+stray test chain. No general package or module rollback.
 
-`deploy_servers.py#bootstrap` sends only public SSH keys and the helper via
-interactive SSH stdin, then `run_ssh(..., "true")` verifies BatchMode access.
-`ConnectionFailed` (initial SSH return 255) permits trying a fallback alias;
-other deploy/submission errors do not. `deploy_one_to_host` uses one temporary
-local stage and one remote stage, checks dependencies synchronously, then
-submits activation. `--check` uploads a stage too (not a strictly read-only
-filesystem operation); removes it after preflight/dependency check and does
-not install managed configuration or dependencies.
+Existing AWG is reused if both commands are present, modprobe succeeds and
+awg --version works; this does not prove a specific feature/version family.
+An incomplete install aborts. Fresh AWG selects highest version-sorted tags
+matching vX.Y.YYYYMMDD (optional numeric suffix) independently for kernel/tools
+and requires matching major.minor families. Exact-tag checkout; stamp kernel
+Makefile/dkms.conf versions, refuse unknown preexisting DKMS source, register/
+build/install for running kernel as needed; verify selected module under
+updates/dkms. If already loaded, do not unload; notice that reboot would
+activate new build. Tools built with make, installed with wgquick/systemd.
+Existing cidr-squash is accepted by command presence; absent builds configured
+ref with CMake Release into /usr/local. `check` checks binaries, dry-run
+modprobe and nDPI commit extension; `verify` additionally loads AWG and probes
+nDPI. `--check` calls check-ready without package installation. Apply calls
+verify before stop_mesh; preparation and activation locks are separate.
 
-`server_deploy_guard.py#check_networkd` conservatively rejects earlier foreign
-`.network` files, conflicting `.netdev` names and foreign drop-ins; networkd
-first-match rules are not interpreted heuristically. `check` checks the
-planned file paths, systemd fragments/drop-ins, interface types, all-table IPv4
-routes, UDP sockets and port collisions. Existing unrelated default route is
-not a conflict. The check is a point-in-time snapshot. Preparation and apply
-use nonblocking exclusive `/run/owmb-deploy.lock` separately; apply repeats
-preflight and dependency verification before any old service is stopped.
+`server_deploy_guard.py#main` check-remove refuses SSH when the local session
+address is an owned interface address or the route to the peer uses an owned
+interface. Remove holds deployment lock, checks ownership and auth path,
+stops mesh, destroys only owned sets, disables owned target, removes files,
+reloads units/networkd and deletes only exact ledger-recorded auth lines.
+Legacy keys without ledger stay. Stage cleanup runs in finally and its failure
+sets status 1 even if actual apply/remove succeeded; result file written under
+/run. `deploy_servers.py#deploy_one_to_host` avoids removing remote stage after
+uncertain prepare and never retries a possibly submitted apply on another host.
+A local temp directory is still removed on exit; remote stage can need manual
+cleanup after inspection. --undeploy waits through systemd-run --wait --pipe;
+success is not proof of future network reachability. Preserve independent SSH.
 
-`stop_mesh` stops owned units, runs network-down with old environment, removes
-owned netdev definitions before reload/deletion, verifies old links and chains
-gone. `apply` destroys obsolete sets only, removes obsolete owned paths,
-installs files with AWG 0600 / networkd 0644, writes ownership manifest before
-activation (safe retry bookkeeping, not rollback). If activation fails, no
-automatic restoration of prior config. Mandatory network/Babel/target must
-be active; individual AWG failure is a warning.
+## Acceptance
 
-`submit_stage` runs apply as Type=oneshot with TimeoutStartSec=45min; local
-monotonic 2700 s deadline, polls result/ActiveState/Job every 5 s, reports SSH
-errors and reads journal. Lost SSH or absent result is uncertain, not proof
-of failure or permission to submit on another host. Undeploy uses `--wait --pipe` to receive completion on the existing connection even after key
-removal. Preserve independent management access for destructive operations.
-
-Diagnose failed deploy by stage and actual target: preflight/prepare must not
-stop old mesh, activation failure needs journal, `networkctl status` and file
-permissions, then mandatory units, actual links, routes and firewall. Never
-retry blindly or treat active target as proof of all AWG handshakes.
+Fresh and shared host, preflight refusal before downtime, suitable dependency
+reuse, key-only SSH and foreign authorized_keys, repeat apply, reboot recovery,
+partial AWG failure, uncertain submission, undeploy with independent SSH.
+Inspect actual DKMS, networkd permissions, netfilter and Docker interactions.
+Distinguish prepare vs activation error, check journal/networkctl/mandatory
+units/links/routes/firewall. Offline preflight checks do not certify live
+runtime; full shared-host and failure-path execution remains unverified.

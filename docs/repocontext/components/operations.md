@@ -1,81 +1,152 @@
-# Operations, watchdog, logs and topology measurements
+# Management, recovery and link measurements
 
-`run_routers.py`, `run_servers.py`, `remote_exec.py`, `remote_hosts.py`,
-`targets.py`, `cli_common.py`, `router_order.py` provide SSH execution and
-selection. Empty selection means all configured nodes; names case insensitive,
-unknown names rejected, comma/space lists deduplicated. Server SSH mode
-`auto|node|public`; deploy/undeploy prefer public in auto (see deployment).
-Version outputs, remote command results, UCI, routes and logs are different
-evidence; do not infer reachability from intended configuration.
+## Management command contract
 
-`collect_link_speeds.py#build_measurement_tasks`, `#collect_speeds_async`,
-`#collect_source_speeds` measure directional links via iperf3, not available
-capacity or Babel costs. Avoid concurrent measurements sharing endpoint;
-`--jobs` positive, default about half topology nodes. `--topology-source`
-`generated|config`; `--format table|tsv|json`, time/bitrate and progress options.
-Output model in `link_speed_model.py`; `topology_data.py`, `topology_metrics.py`
-feed `render_topology_2d.py`, `render_topology_3d.py`, HTML and SVG templates.
-Planned graph differs from generated graph, neither proves a live link.
-2D SVG and HTML share geometry; closing spine ring edge outside Spine/EXIT
-rows; two-node ring one straight edge. Geometry has no routing effect.
-No background router log collector, automated link-state monitoring or
-bandwidth-based routing in this release.
+`run_routers.py` defaults to OpenWrt version, executes all routers in leaf,
+mesh hub, main_router order. `run_servers.py` defaults to /etc/deploy_version,
+accepts --servers list. Commands run on selected SSH aliases, not a runtime
+controller. `targets.py#select_config_names` selects all only if values list
+empty; comma/space tokens normalized case-insensitively, duplicate ignored,
+unknown rejected. Values containing only empty strings/separators select
+none. Omitted collector --servers passes [] correctly.
+`remote_hosts.py#server_ssh_hosts` orders node then public in auto; deployment
+reverses that preference. `remote_exec.py#run_ssh` uses BatchMode, generated
+SSH config if present, connect timeout and outer timeout with grace.
+`run_captured_remote` retries next alias on any nonzero result, including
+remote command failure. Arbitrary command may already have side effects;
+history is safe read-only retry, deployment has a separate submission path.
+See [materials](materials.md) and [server-deployment](server-deployment.md).
 
-`ping-reboot.sh` separately monitors configured hosts; initial continuous
-reachability arms watchdog, loss must persist after arming before reboot.
-Default hosts 195.208.4.1 and 77.88.8.8; any response succeeds. Defaults:
-5 consecutive successes arm, 5 consecutive failures after arming reboot,
-10 s interval, 2 s ping timeout. Success resets failures; failed warmup
-resets successes. Unarmed hard fallback after 3600 s since start (0 disables).
-Uses `/proc/uptime` monotonic time, not wall clock. `once` checks without
-reboot; `run` is procd loop. Do not reboot after a single lost ping; reboot
-is coarse recovery, not Babel or EXIT selection.
-`dns-failover.sh` recovery is independent; see [dns](dns.md).
-OpenWrt procd services under `routers/example/files/etc/init.d/`; iperf3-server
-registers `iperf3 -s`, registration not proof listener works. Linux systemd
-units under server template plus generated units. Do not add a separate
-monitoring daemon on routers or local collector unit without requirement.
+## Link measurement and renderers
 
-Logs: standard logger tags and daemon.notice/warning/err/crit, optional
-LOG_DEBUG=1 where supported. No separate history or extra network probes
-for logging; repeated failures may log every retry, normal unchanged cycles
-quiet. `logread -e exit-route`, `dns-failover`, `ping-reboot`, `update-ipsets`,
-`iperf3-server`. EXIT `journalctl -t awg-server`, `-t update-ipsets`,
-`-u awg-server-network.service`, `-u owmb-babeld.service`,
-`-u exit-direct-guard.service`. A successful reload or signal does not prove
-kernel/data plane or service recovery. `exit-route.sh status` shows UCI ACTIVE,
-APPLY and HOP first hop (see [exit](exit.md)); use `ip route`, actual nft rules,
-AWG handshakes, service status and end-to-end tests independently.
+`collect_link_speeds.py#build_measurement_tasks` produces directional
+iperf3 jobs from generated AWG/UCI (default) or config graph. `--list-targets`
+prints plan without measurements; --topology-source generated|config.
+--jobs positive, default max(1, distinct endpoints // 2). Async scheduler
+`pop_schedulable_task` requires endpoint disjointness; this limits endpoint
+contention, not shared path contention. `build_iperf_command` checks iperf3
+and jq, uses 1 s connect timeout; JSON selects received, then sent, then sum
+bps. Default --iperf-time 1 s, --iperf-bitrate empty. Positive throughput,
+zero, missing tools and failures have distinct status. --format table|tsv|json,
+--out, --json-out, --progress/--no-progress, --verbose supported. Report text
+and JSON under link-speeds/ by default. These are measured directional speeds,
+not guaranteed available capacity, latency/loss or routing weights.
 
-Acceptance: verify negative/positive SSH paths, endpoint-disjoint scheduling,
-plan/generated/measured visualization inputs, watchdog arming/recovery and
-logs. Real network timing and speed are not verified by static checks.
+`link_speed_model.py` defines result model; `topology_data.py`,
+`topology_metrics.py`, `topology_index.py` feed render_topology_2d.py and
+render_topology_3d.py. 2D HTML Canvas and static SVG share layout geometry;
+spine ring closing edge outside Spine/EXIT rows, two-node ring straight edge.
+3D aligns node/edge identity. Direction modes from/to/topology, link group
+and speed filtering; missing/failed/down not speed scale. --topology-only
+with --topology-source config|generated does not need measurements.
+--speeds-json, --title, --out, 2D --svg-out and --only all|topology|from|to;
+3D --three-url and --orbit-url. Outputs topology/topology-2d.html,
+topology-2d.svg and topology-3d.html. Rendering cannot change routing.
+No live topology monitor or bandwidth-aware Babel in current release.
 
-## SSH, measurement and recovery contracts (observed)
+## Renderer input identity and metric selection
 
-`targets.py#select_config_names` selects all only for an empty values list;
-comma/space tokens are normalized case-insensitively, duplicate names ignored
-and unknown names fail. A list containing an empty string is different from
-an empty list. `remote_hosts.py#server_ssh_hosts` orders node then public in
-auto; deployment reverses the order for cutover. `remote_exec.py#run_ssh` uses
-BatchMode, selected generated SSH config if it exists, connect timeout and
-outer command timeout with grace. `run_captured_remote` retries next alias on
-any nonzero return, not just connection failure. This suits read-only history
-but arbitrary operator commands may already have side effects before retry.
-The deployment-specific path deliberately avoids uncertain activation replay.
+`topology_metrics.py#SpeedIndex` indexes by (link_type, source_kind:name,
+peer_kind:name), not just the unqualified node name. Duplicate directions
+choose highest metric_rank: positive up (3), down (2), recognized failures
+(1), other/target (0), then largest Mbit/s; equal rank keeps the first row.
+The two directions are independent, not averaged. PairMetric.best_mbps takes
+max of present metrics regardless of status, while min_up_mbps filters up
+positive metrics and returns 0 if none. Consumers must distinguish missing,
+planned and measured edges. `load_speed_rows` requires a JSON object with
+rows list, skips non-object items, coerces missing text to empty and invalid
+float values to 0; it is not strict schema validation. Missing/invalid JSON
+aborts. Timestamp conversion is local-time formatting. `topology_data.py`
+constructs roles from config (spine vs leaf, public EXIT in AUTO ring order,
+reverse EXIT after public); generated index checks actual AWG aliases, and
+planned rows have status target, 0 Mbps, peer_ip configured. A planned graph
+must not be interpreted as measured availability. Renderers are read-only
+consumers; changes to oriented link aliases require updating collection and
+visualization together.
 
-`collect_link_speeds.py#default_jobs` takes half the count of distinct endpoints
-(minimum one). `pop_schedulable_task` requires endpoint disjointness; this
-avoids local endpoint contention, not contention on shared intermediate WAN
-or mesh paths. `build_iperf_command` checks remote iperf3 and jq, runs each
-unique target with 1 s connection timeout, JSON parsing chooses received,
-then sent, then sum bps. Status distinguishes missing tools, iperf failure,
-zero throughput and positive throughput. These measurements do not measure
-packet loss, latency or available bandwidth with a guaranteed accuracy;
-route selection remains independent. Preserve directional results and error
-status rather than treating every zero as a proven link outage.
+## Local watchdog and service recovery
 
-Troubleshoot a missing link by comparing expected/generated graph, actual
-interface addresses/handshakes, Babel neighbor/routes and then iperf. A down
-measurement is not sufficient to trigger reboot, key rotation or rerouting.
-The watchdog uses separate external ping evidence; no central failure detector.
+`routers/example/files/etc/scripts/ping-reboot.sh` is independent of Babel,
+EXIT and DNS. Defaults hosts 195.208.4.1 and 77.88.8.8 (any success), 10 s
+pause, 2 s ping timeout. Five consecutive successes arm fast recovery;
+failed warmup resets success streak. Once armed, five consecutive failures
+trigger reboot; success clears failure streak. Hard unarmed fallback after
+3600 s since start (0 disables). Uses /proc/uptime, not wall time. once
+probes without reboot, run is procd loop. Do not equate an iperf failure with
+watchdog evidence. Coarse reboot cannot resolve provider outage. DoH recovery
+is separately defined in [dns](dns.md). iperf3-server procd registers iperf3 -s;
+registration not proof listener works. Existing Linux iperf3 listener may
+need operator enablement.
+
+## Remote execution, scheduling and visualization boundaries (observed)
+
+`remote_exec.py` resolves generated SSH config or uses default SSH lookup.
+Captured ssh uses BatchMode and subprocess timeout (connect timeout plus grace);
+scp uses -O and a separate timeout. Interactive bootstrap/deploy uses
+ConnectionAttempts=1 without BatchMode, not the captured-command fallback.
+An empty alias tuple raises; failed attempts retain only last result; successful
+fallback identifies alternate alias. A timeout does not establish that the
+remote command stopped. `run_routers.py` and `run_servers.py` run sequentially,
+continue after handled host failures and aggregate exit status.
+`cli_common.py#command_from_argv` joins command arguments with spaces rather
+than preserving original shell quoting; quote complete remote commands.
+Captured process exceptions map to rc=1; checked process failures abort. These tools
+must not be treated as exactly-once execution. See deployment for uncertain
+submission and independent removal. `upgrade_routers.py` owns firmware flow.
+
+`collect_link_speeds.py#collect_speeds_async` scans pending work for first task
+with neither endpoint busy, reserves both, uses asyncio FIRST_COMPLETED,
+releases both and extends results. Jobs limit capped at task count; an empty
+plan returns no rows; pending with no runnable/active task raises scheduler
+stall. Endpoints keyed by node kind and name. Each direction is separate and
+can contend on shared physical paths. Remote command sorts/uniques label/IP,
+uses TCP iperf3 -J, picks received/sent/sum bps, emits iperf-missing, jq-missing,
+iperf-fail, down or up. Budget max(ssh_timeout, targets\*max(iperf_time+2,3)
++ssh_timeout+5). Failed SSH returns ssh-fail rows for requested targets;
+unknown/malformed output skipped, invalid bps coerced to zero, absent requested
+row becomes missing; a supplied remote status is retained independently of bps.
+Convert bps/1e6. Final sorting stabilizes report order; no aggregate failure
+exit solely because links report down. --list-targets skips measurement and
+default output-file creation; explicit output paths still honored. Generated
+index detects AWG interface names and server conf stems, not live link state;
+missing generated paths warn, no generated rows fails with guidance to generate
+or use config mode. Config-only topology is planned evidence.
+
+`render_topology_2d.py#measured_roles` and `topology_3d_graph.py#graph_nodes`
+use config roles if names overlap imported rows, merge additional row nodes,
+otherwise infer solely from measurements. Partial name overlap can mix config
+and imported nodes; no deployment identity fingerprint in speed JSON. Graph
+edge identity is unordered pair plus link type; metrics remain directional.
+2D layout (`topology_2d_layout.py`, `topology_svg_geometry.py`) shares SVG/Canvas
+paths; public EXITs can appear twice in visual layout; unmeasured expected
+edges can have null metrics, not invented speed. 3D uses layer-specific
+positions and ring order, not geographic locations. --topology-only requires
+config, generated source requires nonempty rows; 2D disallows from/to in this
+mode. Measured mode requires nonempty rows. HTML wrappers substitute title
+and JSON into templates; title is escaped but JSON is not script-escaped,
+so treat external measurement/title inputs as trusted before viewing HTML.
+3D additionally imports configurable Three.js/OrbitControls URLs. No live
+fetch of link measurements. Direction from/to reverses visual path and metric;
+status not up maps to zero for filtering but status colors distinct from speed.
+Group selection and range filter affect display only; topology mode ignores
+speed, zero-speed failures visible when lower range endpoint is zero; range
+endpoints are logarithmic with inclusive open slider extremes. SVG is static;
+HTML offers pointer hover, zoom/pan (2D), orbit/zoom (3D), no route mutation.
+Browser and external JS loading still require runtime verification.
+
+## Observability and acceptance
+
+Standard logger tags with daemon.notice/warning/err/crit, LOG_DEBUG=1 where
+supported. No additional probes/history for logging; repeated failures can
+log each retry, unchanged success normally quiet. OpenWrt logread tags:
+exit-route, dns-failover, ping-reboot, update-ipsets, iperf3-server. Linux
+journal tags awg-server/update-ipsets and units awg-server-network.service,
+owmb-babeld.service, exit-direct-guard.service, mesh-traffic.service.
+Status/reload/signal success is not packet delivery. exit-route status ACTIVE,
+APPLY and HOP have limited meaning ([exit](exit.md)). Check actual interfaces,
+AWG handshakes, Babel neighbors/routes, kernel nft/iptables, end-to-end traffic.
+Do not add central agent, router log collector or local collector unit without
+requirement. Test target selection and SSH failure, endpoint-disjoint scheduling,
+planned/generated/measured render inputs, watchdog arming and failure, log
+visibility. Live timing/speeds, browser rendering and actual remote execution remain
+unverified. See [monitoring](monitoring.md) for historical traffic reports.

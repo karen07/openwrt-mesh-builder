@@ -1,101 +1,147 @@
-# Firewall, direct lists and Linux forwarding
+# Firewall and forwarding boundaries
 
-Required: route knowledge is not access permission; per-device IPv4 policy
-has priority over global policy. Preserve host rules and unrelated services.
+## Required ownership and access
 
-OpenWrt: `generate_firewall.py`, `config_firewall_model.py`, `validate_firewall.py`
+Route presence is not authorization. OpenWrt per-device policy precedes global
+IPv4 policy, with main/direct and strict guard as specified in [exit](exit.md).
+`generate_firewall.py`, `config_firewall_model.py`, `validate_firewall.py`
 create zones only for present interfaces: Mesh, Exit, ExitIPIP, TrustedAccess,
-TransitAccess; base LAN/WAN are separate. `allow_to_router` and `allow_to_lan`
-authorize specific targets; trusted input is distinct from transit DNS-only
-exceptions. `firewall_part` is regenerated; runtime `exit-route.sh` owns only
-its dynamic rules. See [exit](exit.md) for mode semantics and WAN guards.
+TransitAccess; LAN/WAN separate. ACLs allow specific remote routers and LANs;
+trusted local input differs from transit DNS-only exception. `firewall_part`
+is generated; exit-route owns its dynamic rules.
 
-Linux: `generate_server_runtime.py#build_server_firewall` emits
-`etc/openwrt-mesh/{iptables,ip6tables,nat}.rules`; not standalone full firewall
-files. `awg-server.sh#apply_rules` substitutes `@WAN@`, includes accounting
-lines only when sets are ready, and applies owned chains/hooks with noflush
-restore. Managed `AWG_SERVER_INPUT`, `AWG_SERVER_FORWARD`, `AWG_SERVER_MESH`,
-`AWG_SERVER_NAT`, `AWG_SERVER_IN_MESH`, `AWG_SERVER_TX`, `AWG_SERVER_RX`,
-`AWG_SERVER_RX_LAN` factor predicates. Preflight requires templates and checks
-names before stopping the old service. Hooks at head of host chains can ACCEPT
-matching mesh packets before later foreign restrictions; global policies and
-foreign rules are not reset. This is a shared host netns, not namespace isolation.
+Linux operates in shared host namespace, not a separate security sandbox.
+Preserve foreign rules, policies, services and files; preflight collisions
+before stopping owned network. See [server-deployment](server-deployment.md).
 
-Allow AWG UDP ListenPort on WAN; Babel UDP 6696 IPv4/IPv6, IPv4 IPIP to local
-receiver, SSH TCP 22, iperf3 TCP/UDP 5201, ICMP/ICMPv6 on owned overlay
-interfaces. Public SSH, unrelated WAN ICMP/established, loopback and replies
-to reverse AWG UDP without fixed port remain host firewall responsibilities.
-Do not change IPv6 forwarding/NAT. Forward owned AWG-to-AWG transit and
-IPIP-to-WAN from exact configured LAN and Access /24 prefixes, plus
-established/related WAN replies to owned interfaces. IPIP ingress to WAN
-with unknown source and AWG-to-WAN without IPIP are blocked. Guard precedes
-accounting/ACCEPT including established client traffic; independently DROP
-both main and direct destinations on EXIT, and detected BitTorrent TCP/UDP
-via xt_ndpi. No generic 80/443 exclusion. Classification is not a guarantee
-of detecting all encrypted traffic or selectively blocking seeding.
+## Linux generated predicates
 
-`EXIT_SUBNETS` from `tools/config_exit_model.py#server_exit_subnets` is the
-exact LAN+Access union (adjacent prefixes may be collapsed without widening),
-not all RFC1918. NAT original conntrack direction,
-source in that union and WAN egress; SNAT to configured exit_ip or MASQUERADE.
-POSTROUTING has no ingress-interface selector here, so disjoint source
-networks are an invariant. Preflight observes current routes, cannot protect
-against future Docker/VPN changes. Existing packet/conntrack marks are not
-reserved. Hook order can change with foreign firewall reload; guard refresh
-restores missing/displaced owned hooks. Configuration changes require
-`systemctl restart owmb-mesh.target`.
+`generate_server_runtime.py#build_server_firewall` emits owned rule fragments
+in etc/openwrt-mesh/{iptables,ip6tables,nat}.rules, not full host firewall.
+INPUT allows exact generated WAN UDP ListenPort values (not a port range).
+Owned overlay input permits Babel UDP 6696 IPv4/IPv6, IPv4 IPIP to receiver,
+SSH TCP 22, iperf3 TCP/UDP 5201 and ICMP/ICMPv6. Public SSH, unrelated WAN
+ICMP/established traffic, loopback and replies to reverse AWG without fixed
+port remain host responsibilities. No equivalent IPv6 forwarding/NAT change.
 
-Direct lists: `routers/example/files/etc/scripts/update-ipsets.sh` is shared
-by both platforms. `main.txt` is permanent exclusions; `direct.txt` comes
-from configured country/ASN sources, CIDR optimization and static inputs.
-Router UCI vs server env are separate consumers of the same model. Linux
-`restore_ipset` stages then swaps sets, without rebuilding live FORWARD on a
-normal list refresh. `exit-direct-guard.service` ignores a list refresh error
-for purposes of executing guard afterward; timer refreshes independently.
-Guard must precede accounting. Accounting failure must not stop forwarding;
-see [monitoring](monitoring.md). Source anchors: `awg-server.sh#network_up`,
-`#guard_apply`, `#restore_ipset`, `#install_nat_rules`, `#apply_rules`.
-
-Acceptance: inspect actual restore and hook ordering with Docker/other VPNs;
-verify direct/main and BitTorrent guard, transit, Access and LAN, reverse NAT,
-no unrelated chains changed, and strict policy during OpenWrt reload. Static
-checks do not prove netfilter runtime behavior or nDPI effectiveness.
-
-## Linux rule construction and refresh boundaries (observed)
-
-`generate_server_runtime.py#build_server_firewall` reads actual generated AWG
-ListenPort values, not an unrestricted port range. INPUT dispatches only exact
-owned AWG interface names to the mesh input subchain. IPv4 forward predicates:
-
-| Ingress / egress | Further condition | Action |
+| Ingress / egress | Predicate | Action |
 | --- | --- | --- |
-| IPIP / WAN | client source | TX: main/direct DROP, nDPI TCP/UDP DROP, optional accounting, ACCEPT |
-| WAN / IPIP or owned AWG | ESTABLISHED,RELATED and client destination | RX: nDPI observation, optional accounting, ACCEPT |
+| IPIP / WAN | client source | TX: main/direct DROP, nDPI TCP/UDP DROP, optional account, ACCEPT |
+| WAN / IPIP or owned AWG | ESTABLISHED,RELATED, client destination | RX: nDPI observation, optional account, ACCEPT |
 | IPIP / WAN | remaining source | DROP |
 | owned AWG / WAN | any | DROP |
 | owned AWG / owned AWG | any | mesh ACCEPT |
-| other | none matched | return to host rules |
+| unmatched | - | return to host rules |
 
-NAT is separate original-direction source+WAN matching; client network union
-is exact even when adjacent /24s collapse. /16 accounting range is only set
-storage, not an access permit. The inbound nDPI `--all` rule has no terminal
-jump; do not describe it as a symmetric download block.
+Guard precedes TX accounting and ACCEPT, including established client traffic.
+No generic TCP 80/443 or UDP 443 bypass. Inbound nDPI --all is nonterminal
+observation, not a symmetric download drop. xt_ndpi classification cannot
+promise detection of all encrypted BitTorrent or selective seeding block.
 
-`awg-server.sh` serializes network-up/down and guard with `/run/awg-server.lock`
-(180 s exclusive timeout). `restore_ipset` requires both files nonempty, builds
-`_next`, swaps, destroys old; main/direct swaps are separate. `apply_rules`
-constructs a temporary restore file, substitutes validated WAN name, includes
-commented accounting rules only on success, removes duplicate exact hooks
-and inserts at position 1, commits with `--noflush`. IPv4 filter, IPv6 filter,
-NAT and set updates are separate operations. A v6 failure after v4 success is
-not a rollback. Shutdown deactivates IPIP/node and refuses to remove guard
-if an AWG interface remains.
+`config_exit_model.py#server_client_networks` / #server_exit_subnets provide
+exact LAN+Access union; adjacent prefixes may collapse without widening.
+NAT matches original conntrack direction, source in union and WAN egress;
+SNAT if exit_ip configured, else MASQUERADE. POSTROUTING lacks ingress
+interface selector; disjoint client networks are an invariant. /16 bitmap
+accounting storage is not a permission rule. See [monitoring](monitoring.md).
 
-`guard_apply refresh` fast path checks the first IPv4 FORWARD/INPUT and IPv6
-INPUT hooks and monitoring `ready`, after list swaps. It does NOT compare
-rule bodies, NAT hooks or current WAN against installed rule templates. A
-foreign in-chain edit or WAN change can remain undetected; inspect actual
-rules and use managed restart for repair. If accounting preparation fails,
-IPv4 filter can be installed without accounting; no ready marker means sampling
-skips. Do not repair by clearing host chains. This is an explicit limitation,
-not approval of arbitrary third-party mutation.
+## Application, list refresh and failure (observed)
+
+`awg-server.sh#apply_rules` substitutes validated @WAN@, conditionally includes
+accounting lines, builds temporary restore files, removes duplicate exact hooks
+and inserts owned jumps at position 1, commits --noflush. AWG_SERVER_INPUT,
+AWG_SERVER_FORWARD, AWG_SERVER_MESH, AWG_SERVER_NAT, AWG_SERVER_IN_MESH,
+AWG_SERVER_TX, AWG_SERVER_RX and AWG_SERVER_RX_LAN factor predicates. Early
+owned ACCEPT can precede later foreign policy; no guarantee against future
+Docker/VPN changes. Existing packet/conntrack marks are not reserved. IPv4,
+IPv6, NAT and set operations are separate, not transactional rollback.
+
+`update-ipsets.sh` shared by OpenWrt and Linux: main.txt permanent exclusions;
+direct.txt dynamic country/ASN prefixes with CIDR-squash. Static IP
+exceptions from EXIT_DIRECT_STATIC_IPSETS belong to main.txt, not direct.txt. Router UCI
+and server env consume same generated policy. `awg-server.sh#restore_ipset`
+requires both nonempty files, stages \_next sets, swaps, destroys old; main
+and direct swap separately. Normal refresh does not rebuild FORWARD.
+exit-direct-guard.service ignores update failure before running guard.
+`network_up`, `network_down`, `guard_apply` serialize with /run/awg-server.lock
+(180 s exclusive timeout). Shutdown deactivates IPIP/node and refuses guard
+removal if AWG remains.
+
+`guard_apply refresh` fast path checks first IPv4 FORWARD/INPUT and IPv6 INPUT
+hooks and monitoring ready after list swaps. Does not compare rule bodies,
+NAT hooks or current WAN with installed templates. Foreign in-chain edit/WAN
+change can escape detection; inspect rules and managed restart
+(systemctl restart owmb-mesh.target), never clear global host chains. Accounting
+prepare failure permits filter without accounting; no ready means no sampling.
+
+## List production and error boundary
+
+`generate_runtime.py#direct_static_lines` combines LOCAL_DIRECT_IPSETS,
+configured static IP exceptions, public spine listen IPs and EXIT listen/
+egress IPs, stripping blank/comment lines and de-duplicating in input order.
+`build_direct_ipset_lines` stages main in a temporary directory, invokes
+update-ipsets with ENV_FILE=/dev/null and RELOAD_FIREWALL=0, checks main
+unchanged and reads nonempty direct. Skip mode returns main and an empty
+direct list; it is not a normal deployable guard input, because Linux restore
+requires nonempty direct. Do not copy main into direct to make a check pass.
+
+`update-ipsets.sh`: use explicit ENV_FILE, otherwise Linux env when no UCI
+config, otherwise OpenWrt UCI. COUNTRIES and ASNS must be configured (possibly
+empty); overcoverage value must be nonempty. Fetch the country CSV gzip once,
+verify gzip and select IPv4 lines matching configured country codes. Each ASN
+gets a separate aggregated IPv4 download. Empty/malformed source selection,
+failed curl or optimizer leaves the old direct file intact before replacement.
+Both dynamic sources empty is an error. cidr-squash -q -p overcoverage is applied
+only to the staged direct list. Exact byte equality skips replace/reload;
+changed file is renamed before firewall reload, then restart if reload fails.
+The top-level `reload_firewall_if_needed "$changed" || :` swallows double
+reload/restart failure, and the next unchanged refresh may not retry. Check
+logs and live sets, not just script exit status. Staging filenames for direct
+are fixed relative to output; no independent lock in this script. Concurrent
+manual invocations can interfere. Do not confuse list replacement with the
+server's separately locked ipset swap and guard activation.
+
+## Restore, shutdown and validation correspondence (observed)
+
+`awg-server.sh#apply_rules` executes in a subshell, validates WAN interface
+characters, uses mktemp with EXIT cleanup, substitutes @WAN@ and removes
+accounting lines unless enabled. It removes exact duplicate parent jumps and
+inserts one at position 1 in the same --noflush restore input, preserving the
+old table if that restore fails. Only one table is committed at a time.
+`guard_rules` retries failed IPv4 restore without accounting if prepare had
+succeeded; if retry fails, abort. Ready is published only after IPv4 success;
+failed touch is a warning. IPv6 is applied afterward: its failure does not
+undo IPv4 or ready. NAT follows guard on network-up; sysctl and networkctl up
+follow NAT. wait_network allows 30 one-second polls per link for exact
+00-owmb network file and IPv4 address. A later failure can leave earlier
+state applied; no rollback across these stages.
+`restore_ipset` checks both lists nonempty before either swap, builds hash:net
+family inet with hashsize 16384/maxelem 262144, flushes only staging set,
+then restores, creates active if necessary, swaps and destroys old staged
+set. Any failing command aborts; failed cleanup after swap leaves new active
+state, and first successful swap is not undone by a second-list failure.
+Staging names must fit 31 characters. Retry flushes the staging set again.
+`network_down` first deactivates IPIP/node and checks absence of every owned
+AWG interface. NAT/filter removal loops only exact jumps; flush/delete errors
+are suppressed. Therefore network-down success alone does not establish full
+cleanup. Deployment separately checks chain absence before replacing resources.
+
+`validate_firewall.py#validate_firewall` checks present/absent zones, exact
+network membership and policies, named mark rules (including initial enable
+and !direct behavior), DNS exception, WAN listen protocols/ports and expanded
+ACL source subnet/destination. It also compares canonical parsed ordered
+sections with build_firewall_blocks (sort options/list values within each
+section); no template marker or additional sections. This validates generator
+correspondence rather than an independent packet-policy oracle.
+`validate_runtime_files.py#validate_server_env` byte-compares rebuilt Linux
+firewall/network files and checks exact env key/value sets. Actual iptables
+backend, hook placement, injected host rules and packet acceptance require
+live checks; see [server-deployment](server-deployment.md).
+
+## Acceptance
+
+Check generated exact subnet union and actual netfilter hook order, LAN and
+Access TX/RX, reverse NAT, main/direct guard, nDPI observation/drop, AWG transit,
+unknown source, strict router reload, accounting failure, and shared Docker/VPN
+host isolation. Static construction is not runtime verification. Live restore
+error paths, external firewall reload and nDPI effectiveness remain open.

@@ -1,26 +1,25 @@
-# OpenWrt Spine-Leaf Mesh Builder - RepoContext
+# OpenWrt Spine-Leaf Mesh Builder
 
-Development entry point: [AGENTS.md](../../AGENTS.md). Local workflow:
-[RepoContext skill](../../.agents/skills/repocontext/SKILL.md).
-Read [CONTEXT](CONTEXT.md) first, then the owners for the task below. Public
-human-facing documentation and examples: [README](../../README.md).
+Start with [CONTEXT](CONTEXT.md), then load only the owners and dependencies
+needed for the task. [AGENTS.md](../../AGENTS.md) defines project conventions;
+[local RepoContext](../../.agents/skills/repocontext/SKILL.md) defines the
+workflow. [README](../../README.md) is the human-facing Russian guide.
 
-| Task / keywords | Owner | Related owners |
+| Task | Primary contract | Check related contracts |
 | --- | --- | --- |
-| Graph, link, address, AWG, MTU, Babel | [topology](components/topology.md) | [exit](components/exit.md), [materials](components/materials.md), [operations](components/operations.md) |
-| AUTO, DIRECT, devices, LuCI, policy routing | [exit](components/exit.md) | [firewall](components/firewall.md), [DNS](components/dns.md), [provisioning](components/provisioning.md) |
-| ACL, VPN, trusted/transit, DHCP, Wi-Fi, PPPoE | [access](components/access.md) | [topology](components/topology.md), [firewall](components/firewall.md), [DNS](components/dns.md), [materials](components/materials.md) |
-| fw4, iptables, ipset, NAT, nDPI, guard | [firewall](components/firewall.md) | [exit](components/exit.md), [deployment](components/server-deployment.md), [monitoring](components/monitoring.md) |
-| DNS, DoH, dnsmasq, national domains | [DNS](components/dns.md) | [exit](components/exit.md), [provisioning](components/provisioning.md) |
-| JSON, schema, generation, clean, APK, firmware | [provisioning](components/provisioning.md) | all generated consumers |
-| VPS, preflight, networkd, systemd, deploy | [deployment](components/server-deployment.md) | [firewall](components/firewall.md), [topology](components/topology.md), [materials](components/materials.md) |
-| Encryption, private material, SSH identity | [materials](components/materials.md) | [provisioning](components/provisioning.md), [deployment](components/server-deployment.md), [access](components/access.md) |
-| EXIT counters, SQLite, Grafana | [monitoring](components/monitoring.md) | [firewall](components/firewall.md), [deployment](components/server-deployment.md), [operations](components/operations.md) |
-| Logs, watchdog, SSH commands, iperf, diagrams | [operations](components/operations.md) | [topology](components/topology.md), [exit](components/exit.md), [DNS](components/dns.md), [deployment](components/server-deployment.md) |
+| Graph, link, address, AWG, MTU, Babel | [Topology](components/topology.md) | exit, materials, access, operations |
+| AUTO, DIRECT, SPLIT, devices, LuCI | [EXIT](components/exit.md) | topology, firewall, dns, provisioning |
+| VPN users, ACL, DHCP, Wi-Fi, PPPoE | [Access](components/access.md) | topology, firewall, materials, dns, monitoring |
+| fw4, iptables, ipset, NAT, nDPI | [Firewall](components/firewall.md) | exit, deployment, monitoring |
+| Local names, upstream, DoH recovery, national domains | [DNS](components/dns.md) | access, exit, provisioning |
+| JSON, clean, APK, firmware, validation | [Provisioning](components/provisioning.md) | all generated consumers |
+| VPS, preflight, networkd, systemd, deploy | [Deployment](components/server-deployment.md) | firewall, topology, materials, monitoring |
+| Encryption, private material, SSH identity | [Materials](components/materials.md) | provisioning, deployment, access |
+| Counters, snapshots, SQLite, Grafana | [Monitoring](components/monitoring.md) | firewall, deployment, operations |
+| Logs, watchdog, SSH, iperf, graph rendering | [Operations](components/operations.md) | topology, exit, dns, deployment |
 
-Check [COVERAGE](COVERAGE.md) and [MANIFEST](MANIFEST.json) for review status,
-source ownership, dependencies and snapshot hashes. Partial review is not
-verification of all implementation behavior. Load relevant source at point
-of use. For behavioral changes update intended contract and acceptance checks,
-implement the smallest sufficient change, verify, then sync owners and hashes.
-Do not treat undocumented implementation behavior as approved intent.
+Use [MANIFEST](MANIFEST.json) for exact source ownership/dependencies and
+snapshot hashes; [COVERAGE](COVERAGE.md) for semantic review and executed
+checks. Revalidate source at point of use. For significant changes design
+contract and acceptance criteria first, implement, verify and sync. Do not
+promote undocumented observations to approved requirements.
