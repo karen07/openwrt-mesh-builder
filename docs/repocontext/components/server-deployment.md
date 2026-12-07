@@ -73,13 +73,17 @@ bookkeeping, but no general transactional recovery is implemented.
 ## Apply and failure recovery
 
 `apply` repeats preflight and dependency verification before downtime.
-`stop_mesh` stops owned units, network-down with old environment, removes
-old managed netdev definitions before reload/deletion, verifies old links/
-chains gone. Destroy obsolete owned sets and files only. Copy new artifacts,
+`stop_mesh` stops owned timers/workers, then stops old
+AWG instances sequentially before the target stops Babel and the network service. If a stopped
+instance leaves an owned link, retry awg-quick down under the shared AWG lock.
+Verify link absence before network-down; failure retains the firewall and
+blocks replacement. Remove old managed netdev definitions before reload/
+deletion and verify old links/chains gone. Destroy obsolete owned sets and files only. Copy new artifacts,
 AWG 0600 and networkd 0644. Write /etc/owmb-managed-files.json before activation
 for retry bookkeeping, not rollback. root/deploy.sh activates owmb-mesh.target.
 No apt/build/reboot during apply. Mandatory network/Babel/target active;
-failed individual AWG unit warning, not full activation failure.
+failed individual AWG unit warning; when configured AWG instances exist, at
+least one must be active or apply fails. Empty AWG sets remain valid.
 
 `submit_stage` runs independent Type=oneshot systemd unit TimeoutStartSec=45min.
 Client monotonic deadline 2700 s, polls result/ActiveState/Job every 5 s,
@@ -94,7 +98,16 @@ and actual state before retrying. Do not conflate active target with handshakes.
 networkd .netdev/.network for awg-node dummy, ipip-exit IPIP, unmanaged AWG
 match. ActivationPolicy=manual so firewall/NAT precedes bringing interfaces
 up; local sysctl enables IPv4 forwarding. networkctl reload can apply pending
-foreign changes. AWG via awg-quick (not networkd). Target Wants each AWG,
+foreign changes. AWG via awg-quick (not networkd). Each generated instance
+drop-in serializes the complete up/down command with the same exclusive
+/run/lock/owmb-awg.lock via /usr/bin/flock, independently of the firewall
+lock. This mitigates interrupted interface dumps during concurrent own AWG
+operations; foreign processes do not participate. Preserve unit dependencies
+and upstream failure status. Explicit sequential deploy/removal shutdown also works with previously
+installed unlocked drop-ins. A failed/inactive unit with a remaining owned
+link is retried using its installed config; persistent failures abort. No
+broad deletion or extra legacy path. Accept repeated deploy, stop/start and removal with no
+leftover own links; live verification required. Target Wants each AWG,
 Requires network/firewall; Babel foreground restart on failure and tolerates
 partial AWG failure. Timers attached to target. Existing iperf3.service not
 managed; operator may enable listener separately. Legacy owned batch files

@@ -253,6 +253,11 @@ def build_server_network_files(hub: ExitHub, aliases: set[str]) -> dict[str, str
     for unit in services:
         files[f"systemd/system/{unit}.d/owmb-mesh.conf"] = (
             f"[Unit]\nRequires={network_service}\nAfter={network_service}\nPartOf={target}\n"
+            "\n[Service]\n"
+            "ExecStart=\n"
+            "ExecStart=/usr/bin/flock /run/lock/owmb-awg.lock /usr/bin/awg-quick up %i\n"
+            "ExecStop=\n"
+            "ExecStop=/usr/bin/flock /run/lock/owmb-awg.lock /usr/bin/awg-quick down %i\n"
         )
     return files
 
