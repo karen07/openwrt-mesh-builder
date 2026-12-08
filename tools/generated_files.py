@@ -260,13 +260,12 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
                         die(f"missing generated OpenVPN client config: {path}")
 
     for hub in cfg.exit_hubs:
-        server_files_root = server_exit_dir(hub.name) / "files"
-        if server_files_root.exists():
-            die(
-                f"{server_files_root}: unexpected server overlay dir; "
-                f"use {server_exit_dir(hub.name) / 'etc'} and "
-                f"{server_exit_dir(hub.name) / 'root'}"
-            )
+        root = server_exit_dir(hub.name)
+        unexpected = sorted(
+            p.name for p in root.iterdir() if p.name not in ("etc", "root")
+        )
+        if unexpected:
+            die(f"{root}: unexpected server tree entries: {unexpected}")
 
         aliases = exit_server_aliases_for_hub(cfg, hub)
         for path in (

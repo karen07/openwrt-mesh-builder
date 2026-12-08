@@ -5,11 +5,10 @@ import sys
 sys.dont_write_bytecode = True
 
 from .config_model import ConfigData
-from .default import IPIP_SERVER_IFACE, NODE_SERVER_IFACE
 from .file_ops import read
+from .generate_server_runtime import build_server_babeld_conf
 from .generated_files import exit_server_aliases_for_hub
 from .layout import router_path, server_babeld_conf_path
-from .net_model import exit_node_prefix
 from .process import die
 from .uci import parse_uci_block, split_uci_blocks
 from .validate_network import (
@@ -55,33 +54,9 @@ def validate_babeld(cfg: ConfigData) -> None:
                 f"expected {sorted(expected)}, got {sorted(actual)}"
             )
 
-        lines = read(path).splitlines()
-
-        if "install allow" not in lines:
-            die(f"{path}: missing 'install allow'")
-
-        stale_server_babel_lines = {
-            "in allow",
-            "install deny",
-            f"redistribute ip {hub.announce}",
-            f"out ip {hub.announce}",
-            "out deny",
-        }
-        for stale in sorted(stale_server_babel_lines):
-            if stale in lines:
-                die(f"{path}: stale server babel line {stale!r}")
-
-        unexpected_node_redistribute = f"redistribute ip {exit_node_prefix(hub)} allow"
-        if unexpected_node_redistribute in lines:
-            die(f"{path}: stale server babel line {unexpected_node_redistribute!r}")
-
-        expected_node_redistribute = f"redistribute if {NODE_SERVER_IFACE} allow"
-        if expected_node_redistribute not in lines:
-            die(f"{path}: missing {expected_node_redistribute!r}")
-
-        expected_redistribute = f"redistribute if {IPIP_SERVER_IFACE} allow"
-        if expected_redistribute not in lines:
-            die(f"{path}: missing {expected_redistribute!r}")
+        canonical = build_server_babeld_conf(hub, [], sorted(expected))
+        if read(path) != canonical:
+            die(f"{path}: bad generated server Babel configuration")
 
 
 def validate_router_network_parse_clean(cfg: ConfigData) -> None:

@@ -194,10 +194,6 @@ def exit_node_network(hub: ExitHub) -> ipaddress.IPv4Network:
     )
 
 
-def exit_node_prefix(hub: ExitHub) -> str:
-    return str(exit_node_network(hub))
-
-
 def exit_node_addr4(hub: ExitHub) -> str:
     return f"{hub.node_ip}/{exit_node_network(hub).prefixlen}"
 

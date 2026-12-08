@@ -5,7 +5,8 @@
 `config.json`, shared templates and generators are the desired state; generated
 node trees are not independent config sources. No central runtime dependency.
 Keep schema, typed ConfigData, generation, runtime and validators consistent.
-Reject unsupported choices and layouts; do not silently migrate legacy formats.
+Only current formats are supported. Validate current source and retained material;
+regenerate disposable outputs without inspecting historical layout names.
 Preserve reusable identity and customization; see [materials](materials.md).
 
 ## Model and schema
@@ -15,10 +16,11 @@ supported marker names; not full schema/secret validation.
 `config_builder.py#build_config_data`, config_loaders and config_model load
 typed routers, endpoints, EXIT allocation, routing, Access, DHCP, Wi-Fi, PPPoE,
 ACLs, package policy and nonoverlapping networks. `config_schema.py` defines
-known key sets, shapes and choices; `validate.py#main` explicitly checks full
-schema and encrypted secrets. Model validation before cleanup is not the same
-as complete artifact validation; a later schema error may leave regenerated
-files. No claim that every malformed input fails before filesystem changes.
+known key sets, shapes and choices. The model builder checks the current
+schema before constructing the model, including unknown fields at all covered
+levels. `validate.py#main` also checks encrypted secrets and generated files.
+Model validation before cleanup is not complete artifact validation; later
+material or artifact errors may leave regenerated files.
 
 Root: ssh_key_dir, secrets_key_path, materials_key_path, openwrt_version,
 packages, device_profiles, main_router, routers, mesh_hubs, exit_hubs,
@@ -35,7 +37,7 @@ root scripts import tools, internal CLI python -m tools.X.
 ## Normal generation (observed)
 
 `generate_configs.py#main` resolves national registries unless skip/clean/
-package update, loads model, rejects unsupported generated layouts, ensures
+package update, loads and validates the current model, ensures
 mandatory APK before changing generated trees, snapshots prior state, cleans,
 creates router dirs from example, synchronizes packages/common files, calls
 tools/generate.py, ensures SSH keys, validates artifacts and reports unmanaged
@@ -56,16 +58,16 @@ own paths. Runtime UCI never updates source automatically.
 
 ## Standalone modes and material retention
 
-`--clean`: clean_generated.py validates old EXIT UCI layout (named main,
-EXIT definitions, valid device modes, no legacy sections), unsupported files
-and symlink roots/material paths; plans retained data before replacement.
+`--clean`: clean_generated.py validates current retained material and symlink
+roots/material paths; plans retained data before replacement. Disposable
+outputs are not parsed for historical layout recognition or conversion.
 Unknown node dirs abort; explicitly archive before removing. Retain minimal
 encrypted private_key network_part and server PrivateKey configs, OpenVPN CA
 key/cert/serial, server cert/key and active client profiles; bootstrap user
 part. Delete other derived files, including arbitrary extras in node trees.
 External SSH/master keys, config, templates, local package cache and monitoring
 history untouched. Clean alone not deployable; run normal generation next.
-Per-root replacement is not global transaction. No automatic legacy conversion.
+Per-root replacement is not global transaction.
 
 `--update-packages` clears common APK cache and per-router APK copies, then
 fetches/distributes current releases; failure no rollback. Normal generation
@@ -85,9 +87,8 @@ file plan into a sibling .owmb-clean-stage-\* directory with preserved modes.
 `replace_with_stage` renames an existing root to .owmb-clean-backup-\*, installs
 the stage, restores backup on the install rename exception, then removes
 backup. This is per-root exception recovery, not crash-safe or multi-node
-transaction. Malformed old UCI is rejected before clean; supported sections
-are named main state, EXIT definitions and anonymous devices, with strict
-option/list syntax. Do not silently rewrite old layout files. Retention of
+transaction. Derived EXIT UCI is discarded and rebuilt from the current
+model; generated UCI is validated after generation. Retention of
 private material validates encrypted marker shape; cryptographic/key-pair
 validation comes later. `sync_rules.py#merge_after_mark` keeps destination
 through marker and replaces tail; `write_text_if_changed` replaces from a
@@ -95,7 +96,7 @@ same-directory temporary file, retaining previous mode if present. Directory
 copy prunes destination-only children. These are distinct from clean's
 whole-root stage.
 
-`validate.py#main` order: full known-key/encrypted-secret/model/package checks,
+`validate.py#main` order: current schema/model, encrypted-secret/package checks,
 external tool availability, generated files/OpenVPN UCI, network parse,
 subnet/address/link-local checks, OpenVPN certs, tunnel keys/endpoints and
 server conf/env/ipsets, mesh/EXIT/Access correspondence and policy rules,
@@ -132,7 +133,9 @@ compatibility must be checked; 6 GHz example not physical hardware proof.
 `validate.py#main` checks full schema/secrets/model/package policy, required
 files/OpenVPN UCI, network parse and subnet/address isolation, certs/key
 correspondence, endpoints/server env/ipsets/tunnel pairs/Access and IPIP rule
-objects, firewall, Babel, local ports. Requires wg and openssl, including when invoked by generation with
+objects, firewall, Babel, local ports. Server Babel is compared with the current
+canonical generator output; server tree top-level entries are etc/root only.
+Requires wg and openssl, including when invoked by generation with
 --skip-direct-downloads. Generated artifact consistency not firmware/packet
 behavior. `validate_*` modules and actual template consumers are required
 anchors for any model change.
@@ -144,11 +147,12 @@ uses release v<version>/<package>_v<version>_<arch>_<target>_<subtarget>.apk,
 reuses nonempty cached simple package names. Download helper curl -fL retries
 3, connects within 15 s, default max-time 900 s, writes sibling .tmp, rejects
 empty, renames on success; failed download removes staging, no checksum check
-here. `packages.py#read_apk_metadata` tries apk adbdump then manifest and
-requires name/version/arch; accepts expected arch or noarch. Copy canonical
+here. `packages.py#read_apk_metadata` uses only `apk adbdump --format json` and
+reads name/version/arch from the package info object. Missing/invalid fields
+or command failure abort; accepts expected arch or noarch. Copy canonical
 name-version.apk only after metadata map is built; duplicate canonical names,
-empty source and legacy .ipk fail. Remove package indexes and destination
-extras. Root package entries unique plain names; router +/- overrides applied
+empty source and non-APK source entries fail after removal of packages.adb.
+Remove destination extras. Root package entries unique plain names; router +/- overrides applied
 in order: add present no-op, remove missing or required fails. Required Access
 packages derive from configured protocol. See `package_model.py`.
 

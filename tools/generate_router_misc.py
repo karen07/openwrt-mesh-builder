@@ -88,7 +88,7 @@ def update_doh_source_addr_block(body: str, router: RouterDef) -> str:
 
     pattern = re.compile(
         r"""(?ms)
-        ^[ \t]*\#\s*Set\s+(?:DNS\s+zone\s+and\s+)?DoH\s+source\s+address[ \t]*\n
+        ^[ \t]*\#\s*Set\s+DNS\s+zone\s+and\s+DoH\s+source\s+address[ \t]*\n
         (?:^[ \t]*uci\s+(?:-q\s+)?set\s+
             https-dns-proxy\.config\.source_addr='[^']*'[ \t]*\n)?
         (?:^[ \t]*uci\s+(?:-q\s+)?set\s+
