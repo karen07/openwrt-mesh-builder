@@ -1,18 +1,18 @@
 # Coverage and evidence
 
 Status: COMPLETE source snapshot hash synchronization; PARTIAL scoped semantic
-SYNC. The supplied archive has 13 changed source files relative to the old
-manifest (old source bytes unavailable). Changed-owner contracts received a
-targeted static consistency review, not a complete semantic rebuild. Known
-conflicts and limitations remain in their owners. Unchanged owner source
-baselines are retained; revalidate cross-owner dependencies at point of use.
+SYNC. Current-only policy review covers nine source changes in provisioning
+and server deployment; latest scoped review covers dead definitions and APK
+metadata simplification. Other
+owner baselines retained; revalidate dependencies
+at point of use. No live target certification.
 
 ## Independent coverage dimensions
 
 - Inventory and primary source ownership: 133/133 paths, 10/10 owners.
 - Freshness: 133/133 current snapshot and owner-path hashes match; the sorted
   path fingerprint was recomputed. Hash equality is not semantic completeness.
-- Static semantic review: five changed owners received targeted review;
+- Static semantic review: two changed owners received targeted review;
   unchanged owner paths retain prior evidence. Complete cross-owner semantic
   revalidation remains outstanding.
 - Runtime verification: no target execution in this pass; all live acceptance
@@ -43,7 +43,83 @@ topology/topology-3d.html are retained demonstrations; their generator is
 in scope. No device-specific generated trees, firmware, package cache,
 runtime history, real keys or live hosts supplied. Never copy secret values.
 
-## Current verification: redeploy recovery
+## Current verification: current-code pruning
+
+- Removed 13 unreferenced constants and one unreferenced top-level function
+  after repository-wide reference search. No runtime files or entrypoints deleted.
+- APK identity now comes exclusively from `apk adbdump --format json`, using
+  the nested info object. No manifest fallback or flat-text parser. The
+  upstream 3.x JSON option and package schema were checked; 11 mocked
+  cases passed (including nested path names, noarch and rejection cases).
+  Actual apk executable and package files unavailable in this environment.
+- Updated two diagnostic example paths only; configured SSH and key paths
+  unchanged. Current bootstrap parsers, failover and ownership retained.
+- Model built for nine routers and five EXITs; 48 generated AWG drop-ins
+  checked for both shared-lock commands. Demo material key created in the
+  isolated test home and removed, not included in the archive.
+- Python AST 98/98, BusyBox ash syntax 14/14, JSON 5/5, root CLI help 10/10,
+  config example coverage 119/119. No live targets, actual APK generation,
+  firmware build or full integration run. Static name search is not proof
+  of absence of all unreachable code. Only affected owner hashes refreshed.
+
+## Prior verification: Grafana navigation
+
+- Overview and EXIT Details subnet links open Device Traffic with selected
+  EXITs, subnet and IP=All. Device links preserve EXITs and explicit time bounds;
+  Device Traffic self-links also preserve subnet. EXIT row links select one EXIT.
+  Overview count stats use integer display. SQL and storage unchanged.
+- Offline synthetic SQLite: 114 dashboard/variable query executions across
+  three filter sets; four exact aggregate/filter totals matched. Eight links
+  checked with 20 simulated URL substitutions (single/multi/All as supported).
+  Simulation does not execute Grafana variable interpolation or browser UI.
+- Source snapshot: 133/133 hashes verified before change; only three dashboard
+  hashes changed. Monitoring owner refreshed for navigation; other evidence
+  retained. AST 98 Python, JSON 5, config example coverage 119/119 passed.
+- No real Grafana/Docker, live deploy, firmware or end-to-end network tests.
+  Current-only policy remains; no server or router implementation changes.
+
+## Prior verification: strict current-only recheck
+
+- Compared the current-only archive to stable and searched executable source
+  and templates for historic names from the supplied Git history. No named
+  legacy reader, migration or historical cleanup branch found. Generic
+  current-state cleanup, dependency compatibility and operator safety remain.
+- Staged file inventory and installed manifest must exactly match the current
+  generated set. Checked five synthetic EXIT stage trees built from templates
+  and runtime generators (placeholder AWG configs and IP lists); extra/missing
+  files, foreign/incomplete/extra/manifestless ownership rejected. Fresh and
+  matching ownership accepted. All 48 AWG drop-ins retain the shared lock.
+- Model builder validates current schema before cleanup; current example and
+  rejection of unknown root/router/EXIT fields tested. No old-format-specific
+  branch for nested AUTO entries; all non-string entries fail current shape.
+- Mocked stop_mesh normal, retry, persistent error, foreign link kind and active
+  unit cases passed. No real host commands executed. Syntax: 98 Python,
+  14 BusyBox shell, 5 JSON; 10 root CLI help commands; schema coverage 119/119.
+- Full generation, real keys, APK downloads, firmware and live deploy/reboot/
+  undeploy not run. Review is scoped to current-only behavior, not a proof of
+  absence of all bugs. Local workflow instructions are not runtime code.
+
+## Prior verification: current implementation only
+
+- Removed manifestless ownership inference, historical firewall fallback,
+  RC-specific shutdown branch, named obsolete generated layout cleanup/checks,
+  old DoH marker alternative and historical package index names. Retain the
+  current Babel PID safety check and current material validation.
+- Current demo stage contract checked against expected generated paths for
+  all five servers; missing NAT file rejected. All 48 AWG drop-ins retain
+  the common lock. Fresh/current ownership accepted; manifestless,
+  incomplete and foreign manifests rejected using temporary files.
+- Synthetic current encrypted marker survives repeated clean; disposable
+  malformed output and extra artifact removed. Marker syntax only, not
+  actual cryptographic authentication.
+- Mocked stop_mesh normal/retry/failure checks pass, preserve foreign links
+  and retain firewall on persistent retry failure. Five canonical Babel
+  configurations pass, appended invalid directive fails as expected.
+- CLI imports/help, schema examples 119/119, AST 98 Python files, BusyBox
+  ash syntax 14 scripts and JSON parsing 5 files pass. No APK download,
+  full generation, real SSH, systemd or target execution in this pass.
+
+## Prior verification: redeploy recovery
 
 - Scoped change: `server_deploy_guard.py` stops owned AWG services sequentially
   before stopping the target/network service, checks stopped state and retries

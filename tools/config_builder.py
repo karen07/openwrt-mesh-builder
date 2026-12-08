@@ -37,6 +37,7 @@ from .config_schema import (
     ROUTER_KEYS,
     normalize_openwrt_version,
     require_known_keys,
+    validate_config_known_keys,
 )
 from .default import (
     ACCESS_SUBNET_CIDR,
@@ -73,6 +74,7 @@ def build_config_data(
     *,
     country_domains: dict[str, list[str]] | None = None,
 ) -> ConfigData:
+    validate_config_known_keys(raw_cfg)
     openwrt_version = normalize_openwrt_version(
         raw_cfg.get(CONFIG_KEY_OPENWRT_VERSION),
         "config.openwrt_version",

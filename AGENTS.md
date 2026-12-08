@@ -4,6 +4,12 @@ Use Documentation-Driven Development (DDD). The simplest sufficient solution
 is the project rule: preserve correctness and necessary complexity; avoid
 speculative abstractions, dependencies and duplicate implementations.
 
+Only the current implementation is supported across the repository. Do not
+add automatic migrations, old-format readers or historical cleanup branches.
+Regenerate disposable artifacts; reject unsupported installations before
+mutation. Preserve current-format keys, user customization, unrelated host
+resources and normal recovery of current managed state.
+
 ## Load the contract
 
 1. Read the local [RepoContext skill](.agents/skills/repocontext/SKILL.md) and

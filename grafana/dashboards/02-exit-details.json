@@ -9,7 +9,7 @@
     ],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 1,
+    "version": 2,
     "refresh": "1m",
     "time": {
         "from": "now-6h",
@@ -2669,7 +2669,7 @@
                                 "value": [
                                     {
                                         "title": "Open device history",
-                                        "url": "/d/owmb-device-traffic?${__url_time_range}&var-ip=${__value.raw}",
+                                        "url": "/d/owmb-device-traffic?from=${__from}&to=${__to}&${exit:queryparam}&var-subnet=All&var-ip=${__value.raw}",
                                         "targetBlank": false
                                     }
                                 ]
@@ -2752,6 +2752,24 @@
                             {
                                 "id": "unit",
                                 "value": "short"
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "subnet"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open subnet history",
+                                        "url": "/d/owmb-device-traffic?from=${__from}&to=${__to}&${exit:queryparam}&var-subnet=${__value.raw}&var-ip=All",
+                                        "targetBlank": false
+                                    }
+                                ]
                             }
                         ]
                     }

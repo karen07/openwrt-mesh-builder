@@ -215,11 +215,6 @@ def validate_auto_exit_shape(value: object, where: str) -> None:
 
     seen: set[str] = set()
     for idx, name in enumerate(value, start=1):
-        if isinstance(name, list):
-            die(
-                f"{where}[{idx}] must be an exit hub name, "
-                "not a nested list; same-priority exit groups are not supported"
-            )
         if not isinstance(name, str) or not name:
             die(f"{where}[{idx}] must be a non-empty exit hub name")
         if name in seen:
@@ -245,7 +240,7 @@ def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
         die(
             f"missing required config key {CONFIG_KEY_SSH_KEY_DIR!r}; "
             "set it explicitly, for example: "
-            '"ssh_key_dir": "~/.ssh/router-autoinstall-prod"'
+            '"ssh_key_dir": "~/.ssh/openwrt-mesh-builder"'
         )
     if not isinstance(raw_ssh_key_dir, str) or not raw_ssh_key_dir.strip():
         die(f"config.{CONFIG_KEY_SSH_KEY_DIR} must be a non-empty string")

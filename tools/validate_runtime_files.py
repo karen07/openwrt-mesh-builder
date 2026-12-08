@@ -449,8 +449,6 @@ def validate_ipset_files(
         expected = build_exit_route_config(cfg, router_name)
         if not user_path.is_file() or user_path.read_text(encoding="utf-8") != expected:
             die(f"bad generated exit_route: {user_path}")
-        if (root / "files/etc/config/exit_route_base").exists():
-            die(f"stale exit_route_base: {root}")
 
     server_paths: list[Path] = []
     for hub in cfg.exit_hubs:

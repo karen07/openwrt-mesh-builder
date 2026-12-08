@@ -120,6 +120,13 @@ rollback journal, not WAL. These local directories are Git-ignored and not
 part of generated node output. Dashboards provisioned from JSON/YAML:
 Overview (9), EXIT Details (16), Device Traffic (8), 6 h default, 1 min refresh.
 Two compatible samples needed for rates; refresh page for new variable values.
+Table data links: EXIT rows open EXIT Details for that server. Top subnets
+and Top devices in Overview/EXIT Details open Device Traffic with the clicked
+subnet/IP, selected EXITs (queryparam format supports multi/All), and absolute
+time bounds. Subnet links set IP=All; device links from Overview/EXIT Details
+set subnet=All. Selected devices in Device Traffic preserve EXIT and subnet
+selection while selecting the clicked IP. Header links keep time but reset
+filters. Overview count stats use zero decimal places. No SQL/schema changes.
 
 ## Producer failure and dashboard query correspondence (observed)
 

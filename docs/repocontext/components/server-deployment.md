@@ -6,7 +6,10 @@ Shared Ubuntu VPS; no reboot, automatic network manager switch, broad firewall
 flush, foreign key/file removal or automatic rollback. Single normal deploy
 command includes dependency preparation. Root SSH/SCP, Python 3, iproute2,
 systemd >=248, networkd active and enabled before deployment. No fixed Ubuntu
-release; verify kernel/module compatibility on host.
+release; verify kernel/module compatibility on host. Current manifest-backed
+installations only; without a manifest, an existing mesh ENV blocks deployment.
+Historical installations must be removed explicitly outside this implementation.
+Redeploy and removal must preserve foreign resources and current failure recovery.
 
 ## Entry points and state transitions
 
@@ -49,9 +52,15 @@ rejects .. path components and symlinks in path or ancestors, and rejects
 existing non-owned files. The staged tree permits etc/root/helper.py and
 requires generated firewall fragments, networkd definitions, dependency
 files and AWG systemd drop-ins. prepare-server.sh is a staging-only input.
-Existing interface names are accepted only in the old owned set with expected
-kind (dummy, ipip, amneziawg/wireguard). Old Babel PID, if still present,
-must identify the expected binary and config. Do not kill by PID alone.
+The staged installable file set and installed manifest must exactly match
+the current generated file set; missing or extra entries abort before
+mutation. The manifest includes /root/deploy_version even after activation
+consumes it. The version output
+/etc/deploy_version derives from the manifest-owned /root/deploy_version.
+Preflight rejects foreign version files. Existing interface names are accepted
+only in the installed owned set with expected kind (dummy, ipip, amneziawg).
+The current Babel service uses a PID file; if present it must identify the
+expected binary and config. Do not kill by PID alone.
 
 `check_routes` ignores default routes and routes whose every device is old
 owned; compares remaining prefixes against client, node/IPIP and tunnel
@@ -103,15 +112,13 @@ drop-in serializes the complete up/down command with the same exclusive
 /run/lock/owmb-awg.lock via /usr/bin/flock, independently of the firewall
 lock. This mitigates interrupted interface dumps during concurrent own AWG
 operations; foreign processes do not participate. Preserve unit dependencies
-and upstream failure status. Explicit sequential deploy/removal shutdown also works with previously
-installed unlocked drop-ins. A failed/inactive unit with a remaining owned
-link is retried using its installed config; persistent failures abort. No
-broad deletion or extra legacy path. Accept repeated deploy, stop/start and removal with no
+and upstream failure status. Explicit sequential shutdown is used for deploy
+and removal. A failed/inactive unit with a remaining owned link is retried
+using its installed config; persistent failures abort. No broad deletion. Accept repeated deploy, stop/start and removal with no
 leftover own links; live verification required. Target Wants each AWG,
 Requires network/firewall; Babel foreground restart on failure and tolerates
 partial AWG failure. Timers attached to target. Existing iperf3.service not
-managed; operator may enable listener separately. Legacy owned batch files
-recognized/removed, explicit own netdev deletion. See [firewall](firewall.md)
+managed; operator may enable listener separately. Own netdev deletion is explicit. See [firewall](firewall.md)
 for packet boundary and [monitoring](monitoring.md) for timer/history.
 
 ## Removal and keys
@@ -121,8 +128,8 @@ after key removal. Remove only manifest-owned resources, not full
 /etc/amnezia/amneziawg. /etc/owmb-managed-keys.json tracks only keys actually
 appended; preserve preexisting/unknown/foreign keys. Failed first prepare
 can leave ledger keys removable with undeploy. Preserve packages/modules,
-forwarding, traffic history; no reboot. Legacy migration requires matching
-SERVER_NAME and owned script signature, not arbitrary preexisting paths.
+forwarding, traffic history; no reboot. No inferred ownership or historical
+installation recognition.
 
 ## Dependency preparation and partial-state boundaries (observed)
 
@@ -159,7 +166,7 @@ address is an owned interface address or the route to the peer uses an owned
 interface. Remove holds deployment lock, checks ownership and auth path,
 stops mesh, destroys only owned sets, disables owned target, removes files,
 reloads units/networkd and deletes only exact ledger-recorded auth lines.
-Legacy keys without ledger stay. Stage cleanup runs in finally and its failure
+Keys without ledger evidence stay. Stage cleanup runs in finally and its failure
 sets status 1 even if actual apply/remove succeeded; result file written under
 /run. `deploy_servers.py#deploy_one_to_host` avoids removing remote stage after
 uncertain prepare and never retries a possibly submitted apply on another host.

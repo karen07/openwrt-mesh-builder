@@ -9,7 +9,7 @@
     ],
     "timezone": "browser",
     "schemaVersion": 39,
-    "version": 1,
+    "version": 2,
     "refresh": "1m",
     "time": {
         "from": "now-6h",
@@ -415,7 +415,7 @@
                                 "value": [
                                     {
                                         "title": "Open EXIT details",
-                                        "url": "/d/owmb-exit-details?${__url_time_range}&var-exit=${__value.raw}",
+                                        "url": "/d/owmb-exit-details?from=${__from}&to=${__to}&var-exit=${__value.raw}",
                                         "targetBlank": false
                                     }
                                 ]
@@ -512,7 +512,7 @@
                                 "value": [
                                     {
                                         "title": "Open device history",
-                                        "url": "/d/owmb-device-traffic?${__url_time_range}&var-ip=${__value.raw}",
+                                        "url": "/d/owmb-device-traffic?from=${__from}&to=${__to}&${exit:queryparam}&${subnet:queryparam}&var-ip=${__value.raw}",
                                         "targetBlank": false
                                     }
                                 ]

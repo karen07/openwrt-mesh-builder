@@ -36,7 +36,7 @@ def deploy_ssh_dir_from_config(cfg: dict[str, object]) -> Path:
         die(
             f"missing required config key {CONFIG_KEY_SSH_KEY_DIR!r}; "
             "set it explicitly, for example: "
-            '"ssh_key_dir": "~/.ssh/router-autoinstall-prod"'
+            '"ssh_key_dir": "~/.ssh/openwrt-mesh-builder"'
         )
     if not isinstance(raw_dir, str) or not raw_dir.strip():
         die(f"config key {CONFIG_KEY_SSH_KEY_DIR!r} must be a non-empty string")

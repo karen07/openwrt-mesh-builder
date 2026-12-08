@@ -10,7 +10,7 @@ from tools.change_report import (
     report_file_changes,
     snapshot_files,
 )
-from tools.clean_generated import clean_generated, reject_unsupported_generated_layout
+from tools.clean_generated import clean_generated
 from tools.config_builder import build_config_data
 from tools.config_io import load_json_config
 from tools.config_model import ConfigData, DeviceProfile, RouterDef
@@ -23,7 +23,6 @@ from tools.default import (
     CONFIG_PATH,
     LUCI_EXIT_ROUTE_PACKAGE_NAMES,
     LUCI_EXIT_ROUTE_RELEASE_BASE_URL,
-    MIN_OPENWRT_VERSION_TEXT,
     PACKAGE_EXTENSION,
     PACKAGE_SOURCE_ROOT,
     ROUTER_PACKAGES_DIRNAME,
@@ -192,10 +191,14 @@ def sync_router_packages(
 
     remove_package_indexes(src_dir)
 
-    if sorted(src_dir.glob("*.ipk")):
+    unexpected = [
+        p.name
+        for p in src_dir.iterdir()
+        if not p.is_file() or p.suffix != f".{PACKAGE_EXTENSION}"
+    ]
+    if unexpected:
         die(
-            f"ipk packages are not supported; "
-            f"OpenWrt >= {MIN_OPENWRT_VERSION_TEXT} uses apk here: {src_dir}"
+            f"unexpected entries in APK source directory {src_dir}: {sorted(unexpected)}"
         )
 
     copy_apk_repo_with_canonical_names(src_dir, dst_dir, arch)
@@ -311,9 +314,6 @@ def main() -> None:
 
     if not routers:
         die("no routers defined in config")
-
-    if not args.update_packages:
-        reject_unsupported_generated_layout(cfg_data)
 
     if args.clean:
         if any(

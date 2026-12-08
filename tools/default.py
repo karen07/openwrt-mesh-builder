@@ -5,7 +5,6 @@ from pathlib import Path
 # PROJECT LAYOUT
 # ============================================================
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
 LOCAL_TEMP_ROOT = Path.cwd()
 
 CONFIG_PATH = Path("config.json")
@@ -82,7 +81,6 @@ SSH_CONFIG_FILENAME = "config"
 SSH_KNOWN_HOSTS_FILENAME = "known_hosts"
 ROUTER_KEY_PREFIX = "router"
 SERVER_KEY_PREFIX = "server_"
-EXIT_HUB_NAME_PREFIX = "Exit"
 
 OWMB_PLAIN_SECRET_MARKER = "OWMB_PLAIN_SECRET_V1"
 OWMB_ENC_SECRET_MARKER = "OWMB_ENC_SECRET_V1"
@@ -106,8 +104,6 @@ REMOTE_UPLOAD_DIR = "/tmp"
 ASYNC_SYSUPGRADE_DELAY_SEC = 30
 ROUTER_VERSION_COMMAND = """grep OPENWRT_RELEASE /etc/os-release | cut -d'"' -f2"""
 SERVER_VERSION_COMMAND = """cat /etc/deploy_version"""
-REMOTE_ROOT = "/"
-REMOTE_DEPLOY_COMMAND = "cd /root && ./deploy.sh"
 
 INSTALL_IMAGE_TYPE_SYSUPGRADE = "sysupgrade"
 INSTALL_IMAGE_TYPE_FACTORY = "factory"
@@ -256,16 +252,9 @@ ZONE_EXIT = "Exit"
 ZONE_EXIT_IPIP = "ExitIPIP"
 ZONE_TRUSTED_ACCESS = "TrustedAccess"
 ZONE_TRANSIT_ACCESS = "TransitAccess"
-MANAGED_FIREWALL_ZONES = (
-    ZONE_MESH,
-    ZONE_EXIT,
-    ZONE_TRUSTED_ACCESS,
-    ZONE_TRANSIT_ACCESS,
-)
 
 FIREWALL_ZONE_LAN = "lan"
 FIREWALL_ZONE_WAN = "wan"
-FIREWALL_RULE_ALLOW_MESH = "Allow-Mesh"
 FIREWALL_TARGET_ALL = "all"
 FIREWALL_TARGET_ACCEPT = "ACCEPT"
 FIREWALL_TARGET_REJECT = "REJECT"
@@ -384,12 +373,7 @@ ROUTER_REQUIRED_ACCESS_PACKAGES = {
     PROTOCOL_AMNEZIAWG: [],
 }
 PACKAGE_EXTENSION = "apk"
-PACKAGE_REPO_INDEX_FILES = (
-    "packages.adb",
-    "Packages",
-    "Packages.gz",
-    "Packages.manifest",
-)
+PACKAGE_REPO_INDEX_FILES = ("packages.adb",)
 
 # Country source and parser are intentionally coupled to the Alice39s
 # IPinfo Lite CSV release format: cidr,country_code,continent_code,asn,name.
@@ -465,7 +449,6 @@ ROUTING_MODES = {
 EXIT_POLICY_BASE = 10000
 EXIT_RULE_PRIORITY = 80
 ROUTING_WAN_MARK_TEXT = "9999"
-ROUTING_FIREWALL_RULE_PREFIX = "Routing-"
 EXIT_ROUTE_INTERVAL = 5
 
 DIRECT_CIDR_OVER_COVERAGE = "0.01"
@@ -569,21 +552,14 @@ AWG_INFRA_SIGNATURE_TAGS = ("r", "rc", "rd")
 # TOPOLOGY RENDER DEFAULTS
 # ============================================================
 
-TOPOLOGY_CACHE_TTL_SEC = 300
 TOPOLOGY_NODE_R = 38
-TOPOLOGY_DIR = "topology"
 TOPOLOGY_2D_OUT = "topology/topology-2d.html"
 TOPOLOGY_2D_SVG_OUT = "topology/topology-2d.svg"
 TOPOLOGY_3D_OUT = "topology/topology-3d.html"
-TOPOLOGY_OUT = TOPOLOGY_2D_OUT
 TOPOLOGY_TITLE = "Mesh topology"
-TOPOLOGY_HTTP_PORT = 8080
 
 IPERF_TIME_SEC = 1
 IPERF_BITRATE = ""
 
 SPEED_MIN_MBPS = 5.0
 SPEED_MAX_MBPS = 500.0
-
-LINK_STATUS_UP = "up"
-LINK_STATUS_DOWN = "down"

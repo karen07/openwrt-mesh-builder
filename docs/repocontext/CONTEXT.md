@@ -12,7 +12,8 @@ The network continues forwarding without the management host.
 - KISS/YAGNI: minimum sufficient complexity, no speculative parallel runtime.
 - Config/model/templates are source; generated node trees are derived. Preserve
   reusable keys and user bootstrap customization; refuse unknown node dirs.
-  Clean alone is not deployable. Do not silently migrate incompatible layouts.
+  Clean alone is not deployable. Current implementation only: no old-format
+  readers, automatic migrations or historical cleanup branches.
 - Fixed infrastructure graph: leaf-spine links, spine ring, public EXIT links,
   reverse EXIT-spine links and public EXIT ring. NAT initiates outbound links.
   LAN/Access/service pools do not overlap. AWG encrypted transport, Babel

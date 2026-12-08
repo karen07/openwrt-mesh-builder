@@ -7,7 +7,6 @@ from pathlib import Path
 
 from .config_builder import build_config_data
 from .config_io import load_json_config
-from .config_schema import validate_config_known_keys
 from .default import CONFIG_PATH
 from .generated_files import validate_generated_files_exist
 from .network_config import load_existing_network_cfgs
@@ -73,9 +72,8 @@ def main(
     set_verbose(args.verbose)
 
     raw_cfg = load_json_config(Path(args.config))
-    validate_config_known_keys(raw_cfg)
-    validate_encrypted_config_secrets(raw_cfg, "config", Path(args.config))
     cfg = build_config_data(raw_cfg, country_domains=country_domains)
+    validate_encrypted_config_secrets(raw_cfg, "config", Path(args.config))
     validate_raw_router_package_policy(raw_cfg, cfg)
 
     need("wg", "openssl")

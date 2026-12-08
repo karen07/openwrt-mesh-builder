@@ -44,19 +44,6 @@ NETWORKD_DIRS = (
 )
 TIMERS = ("exit-direct-guard.timer", "mesh-traffic.timer")
 WORKERS = ("exit-direct-guard.service", "mesh-traffic.service")
-FIXED = {
-    "/etc/awg-server.sh",
-    "/etc/awg-server.env",
-    "/etc/traffic-monitor.sh",
-    "/etc/update-ipsets.env",
-    "/etc/scripts/update-ipsets.sh",
-    "/etc/ipsets/main.txt",
-    "/etc/ipsets/direct.txt",
-    "/root/deploy.sh",
-    "/root/deploy_version",
-    "/etc/deploy_version",
-    *("/etc/systemd/system/" + unit for unit in (NETWORK, *TIMERS, *WORKERS)),
-}
 
 
 def require(ok, message):
@@ -92,12 +79,34 @@ def interfaces(env):
     return awg_names(env) | {env[k] for k in ("NODE_IFACE", "IPIP_IFACE") if env.get(k)}
 
 
-def legacy_paths(env):
-    return (
-        FIXED
-        | {str(AWG / (name + ".conf")) for name in awg_names(env)}
-        | {env["BABELD_CONF"]}
-    )
+def required_files(env):
+    return NETWORKD_FILES | {
+        str(ENV),
+        "/etc/awg-server.sh",
+        "/etc/traffic-monitor.sh",
+        "/etc/update-ipsets.env",
+        "/etc/scripts/update-ipsets.sh",
+        "/etc/ipsets/main.txt",
+        "/etc/ipsets/direct.txt",
+        "/etc/openwrt-mesh/iptables.rules",
+        "/etc/openwrt-mesh/ip6tables.rules",
+        "/etc/openwrt-mesh/nat.rules",
+        "/etc/openwrt-mesh/sysctl.conf",
+        "/etc/openwrt-mesh/packages.txt",
+        "/etc/openwrt-mesh/versions.env",
+        "/root/deploy.sh",
+        "/root/deploy_version",
+        env["BABELD_CONF"],
+        *(
+            "/etc/systemd/system/" + unit
+            for unit in (TARGET, NETWORK, BABELD, *TIMERS, *WORKERS)
+        ),
+        *(str(AWG / (alias + ".conf")) for alias in awg_names(env)),
+        *(
+            f"/etc/systemd/system/awg-quick@{alias}.service.d/owmb-mesh.conf"
+            for alias in awg_names(env)
+        ),
+    }
 
 
 def owned_state(name):
@@ -116,16 +125,17 @@ def owned_state(name):
         require(
             old.get("SERVER_NAME") == name, "installed mesh ENV disagrees with manifest"
         )
-        return old, set(data["files"]) | {"/etc/deploy_version", "/root/deploy_version"}
-    if ENV.exists():
-        old = read_env(ENV)
+        owned = set(data["files"])
         require(
-            old.get("SERVER_NAME") == name
-            and Path("/etc/awg-server.sh").is_file()
-            and "AWG_SERVER_FORWARD" in Path("/etc/awg-server.sh").read_text(),
-            "existing awg-server files are not a recognized deployment of this node",
+            required_files(old) == owned,
+            "unsupported ownership manifest; clean host manually",
         )
-        return old, legacy_paths(old)
+        # activate consumes the staged version and writes its derived output.
+        return old, owned | {"/etc/deploy_version"}
+    require(
+        not ENV.exists(),
+        "existing mesh without ownership manifest; clean host manually",
+    )
     return {}, set()
 
 
@@ -144,29 +154,12 @@ def planned(stage):
         for p in stage.rglob("*")
         if p.is_file() and p.relative_to(stage).parts[0] in ("etc", "root")
     }
-    for filename in ("iptables.rules", "ip6tables.rules", "nat.rules"):
-        require(
-            "/etc/openwrt-mesh/" + filename in files,
-            f"missing generated firewall file: {filename}; run generate_configs.py",
-        )
-    required = (
-        NETWORKD_FILES
-        | {
-            "/etc/openwrt-mesh/" + name
-            for name in ("sysctl.conf", "packages.txt", "versions.env")
-        }
-        | {"/etc/systemd/system/" + unit for unit in (TARGET, BABELD)}
-    )
-    required |= {
-        f"/etc/systemd/system/awg-quick@{alias}.service.d/owmb-mesh.conf"
-        for alias in awg_names(env)
-    }
+    required = required_files(env)
     require((stage / "root/prepare-server.sh").is_file(), "missing preparation script")
     files.discard("/root/prepare-server.sh")
     require(required <= files, f"missing generated files: {sorted(required - files)}")
     require(
-        not any(p.endswith(".batch") for p in files),
-        "stale batch files; regenerate configs",
+        files <= required, f"unexpected generated files: {sorted(files - required)}"
     )
     return env, files
 
@@ -288,27 +281,21 @@ def firewall_objects():
 
 
 def check_no_chains(old=None, owned=()):
-    # During upgrade only the previously installed chain names may exist.
-    legacy = {
-        "AWG_SERVER_INPUT",
-        "AWG_SERVER_FORWARD",
-        "AWG_SERVER_MESH",
-        "AWG_SERVER_NAT",
-    }
+    # Only chain names recorded by the current installed configuration may exist.
     for binary, table, filename, chains in firewall_objects():
         if not shutil.which(binary):
             continue
         allowed = set()
         if old:
             path = Path("/etc/openwrt-mesh") / filename
-            if str(path) in owned and path.is_file():
-                allowed = {
-                    line.split()[0][1:]
-                    for line in path.read_text().splitlines()
-                    if line.startswith(":")
-                }
-            else:
-                allowed = legacy
+            require(
+                str(path) in owned and path.is_file(), f"missing owned firewall: {path}"
+            )
+            allowed = {
+                line.split()[0][1:]
+                for line in path.read_text().splitlines()
+                if line.startswith(":")
+            }
         rules = command(binary, "-w", "-t", table, "-S").splitlines()
         conflicts = {c for c in chains - allowed if f"-N {c}" in rules}
         require(
@@ -332,21 +319,21 @@ def ipset_names(env):
     return names
 
 
-def check_old_pid(old):
+def check_babel_pid(old):
     if not old:
         return
     path = Path("/run") / (Path(old["BABELD_CONF"]).stem + ".pid")
     if not path.is_file():
         return
     value = path.read_text().splitlines()[0] if path.stat().st_size else ""
-    require(value.isdigit() and int(value) > 1, "invalid old Babel PID file")
+    require(value.isdigit() and int(value) > 1, "invalid Babel PID file")
     proc = Path("/proc") / value
     if proc.exists():
         require(
             (proc / "exe").resolve() == Path("/usr/sbin/babeld").resolve()
             and old["BABELD_CONF"].encode()
             in (proc / "cmdline").read_bytes().split(b"\0"),
-            "old Babel PID file points to another process; inspect manually",
+            "Babel PID file points to another process; inspect manually",
         )
 
 
@@ -365,11 +352,7 @@ def check_interfaces(new, old):
             kinds = (
                 {"dummy"}
                 if iface == old.get("NODE_IFACE")
-                else (
-                    {"ipip"}
-                    if iface == old.get("IPIP_IFACE")
-                    else {"amneziawg", "wireguard"}
-                )
+                else ({"ipip"} if iface == old.get("IPIP_IFACE") else {"amneziawg"})
             )
             require(
                 existing[iface] in kinds,
@@ -465,7 +448,7 @@ def check_environment():
     require(version.isdigit() and int(version) >= 248, "systemd >= 248 is required")
     require(
         subprocess.run(["systemctl", "is-active", "--quiet", NETWORKD]).returncode == 0,
-        "systemd-networkd must already be active; no automatic migration",
+        "systemd-networkd must already be active",
     )
     enabled = subprocess.run(
         ["systemctl", "is-enabled", NETWORKD], capture_output=True, text=True
@@ -550,7 +533,7 @@ def check(stage, name):
     require(new["SERVER_NAME"] == name, "staged SERVER_NAME mismatch")
     old, owned = owned_state(name)
     old_ifaces = interfaces(old)
-    check_files(files, owned)
+    check_files(files | {"/etc/deploy_version"}, owned)
     check_networkd(new, owned)
     for unit in (NETWORK, BABELD, TARGET, *TIMERS, *WORKERS):
         check_unit_dropins(unit, owned)
@@ -562,7 +545,7 @@ def check(stage, name):
         )
     for alias in awg_names(new) | awg_names(old):
         check_awg_unit(alias, owned)
-    check_old_pid(old)
+    check_babel_pid(old)
     check_interfaces(new, old)
     check_auth_path()
     owned_keys(name)
@@ -609,11 +592,9 @@ def check(stage, name):
 def stop_mesh(old, owned):
     if not old:
         return
-    check_old_pid(old)
+    check_babel_pid(old)
     check_interfaces({}, old)
-    managed_target = "/etc/systemd/system/" + TARGET in owned
     # Stop own AWG instances before the target can tear down the firewall.
-    # This also serializes the first stop of an installation without AWG locks.
     aliases = sorted(awg_names(old))
     for alias in aliases:
         check_awg_unit(alias, owned)
@@ -652,22 +633,14 @@ def stop_mesh(old, owned):
             alias not in check_interfaces({}, old),
             f"AWG interface still exists: {alias}",
         )
-    for unit in (*((TARGET,) if managed_target else ()), NETWORK):
+    for unit in (TARGET, NETWORK):
         if (
             command("systemctl", "show", "-p", "LoadState", "--value", unit).strip()
             != "not-found"
         ):
             run("systemctl", "stop", unit)
-    # Legacy and partially activated installations need their own idempotent cleanup.
+    # Idempotent cleanup also handles a failed activation of current files.
     run("sh", "/etc/awg-server.sh", "network-down")
-    if not managed_target:
-        # RC3 enabled these directly; RC4 uses only the target at boot.
-        for unit in (NETWORK, *TIMERS):
-            if (
-                command("systemctl", "show", "-p", "LoadState", "--value", unit).strip()
-                != "not-found"
-            ):
-                run("systemctl", "disable", unit)
     # Remove netdev definitions before deleting links, so networkd cannot recreate them.
     # Leave exact .network matches installed until links have been deleted.
     netdevs = {path for path in NETWORKD_FILES & owned if path.endswith(".netdev")}
@@ -718,7 +691,7 @@ def apply(stage, name):
         destroy_sets(ipset_names(old) - ipset_names(new))
         # Use the installed old ENV for cleanup before replacing files.
         for target in sorted(owned - files):
-            if target not in ("/etc/deploy_version", "/root/deploy_version"):
+            if target != "/etc/deploy_version":
                 Path(target).unlink(missing_ok=True)
         for target in sorted(files):
             path = Path(target)
@@ -782,8 +755,6 @@ def remove(name):
                     if line.rstrip(b"\r\n").decode("utf-8") not in keys
                 )
             )
-        if not KEY_LEDGER.exists():
-            print("NOTICE: legacy SSH keys retained; original ownership unknown")
         KEY_LEDGER.unlink(missing_ok=True)
         # Retain shared packages/modules, forwarding sysctl and traffic history.
         print("OK: mesh resources and owned SSH keys removed", flush=True)
@@ -808,7 +779,7 @@ def main():
         if NETWORKD_FILES & owned:
             check_environment()
         check_files(set(), owned)
-        check_old_pid(old)
+        check_babel_pid(old)
         check_auth_path()
         owned_keys(name)
         check_interfaces({}, old)

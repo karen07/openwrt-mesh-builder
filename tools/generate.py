@@ -336,8 +336,6 @@ def main(
         ).items():
             write(server_path(hub.name, "etc", "openwrt-mesh", filename), content)
         network_files = build_server_network_files(hub, keep_server_aliases)
-        for filename in ("create-node.batch", "create-ipip.batch", "network-up.batch"):
-            rm(server_path(hub.name, "etc", "openwrt-mesh", filename))
         systemd_dir = server_path(hub.name, "etc", "systemd", "system")
         for path in systemd_dir.glob("awg-quick@*.service.d/owmb-mesh.conf"):
             if str(path.relative_to(server_path(hub.name, "etc"))) not in network_files:
