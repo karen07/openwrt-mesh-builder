@@ -14,7 +14,7 @@ Redeploy and removal must preserve foreign resources and current failure recover
 ## Entry points and state transitions
 
 `deploy_servers.py`: selected server names or all, --check, --undeploy,
---config, --server-ssh-mode auto|node|public, --ssh-connect-timeout
+--server-ssh-mode auto|node|public, --ssh-connect-timeout
 (positive integer, default 5 s; interactive SSH/SCP connection timeout).
 Selected servers execute sequentially; per-server errors are reported and
 remaining servers are attempted. Any failed server yields exit status 1.

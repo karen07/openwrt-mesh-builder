@@ -66,7 +66,7 @@ Do not treat router-originated DNS and forwarded client packets identically.
 
 ## Observed reconciliation state machine
 
-Owner: `routers/example/files/etc/scripts/exit-route.sh` and procd init script.
+Owner: `templates/router/files/etc/scripts/exit-route.sh` and procd init script.
 `run` reconciles with default 5 s pause, `once` applies once, `status` reads.
 `locked`/`apply_all` serialize changes via flock; procd respawns worker.
 UCI is read on each apply. `apply_all_inner`:

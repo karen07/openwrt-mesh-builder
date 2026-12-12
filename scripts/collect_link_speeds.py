@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 import asyncio
 import json
@@ -461,7 +464,6 @@ def main() -> None:
             "router-exit, and exit-exit links"
         )
     )
-    ap.add_argument("--config", default=str(CONFIG_PATH))
     ap.add_argument("--ssh-timeout", type=int, default=SSH_TIMEOUT)
     ap.add_argument("--iperf-time", type=int, default=IPERF_TIME_SEC)
     ap.add_argument("--iperf-bitrate", default=IPERF_BITRATE)
@@ -526,7 +528,7 @@ def main() -> None:
     if args.iperf_time <= 0:
         die("--iperf-time must be positive")
 
-    cfg = build_config_data(load_json_config(Path(args.config)))
+    cfg = build_config_data(load_json_config(CONFIG_PATH))
 
     generated: GeneratedTopologyIndex | None = None
     if args.topology_source == "generated":
@@ -562,7 +564,7 @@ def main() -> None:
                 iperf_bitrate=args.iperf_bitrate,
                 verbose=args.verbose,
                 progress=args.progress,
-                config_path=args.config,
+                config_path=CONFIG_PATH,
             )
         )
 

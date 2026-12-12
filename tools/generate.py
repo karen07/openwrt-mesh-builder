@@ -3,16 +3,15 @@ import sys
 
 sys.dont_write_bytecode = True
 import argparse
-from pathlib import Path
 
 from .awg_model import awg_for_infra_direction
 from .config_builder import build_config_data
 from .config_exit_model import router_exit_ipip_iface_name, router_required_exit_hubs
 from .config_io import load_json_config
-from .config_model import RouterExitState
+from .config_model import ConfigData, RouterExitState
 from .country_domains import refresh_country_domains
 from .default import CONFIG_PATH
-from .file_ops import rm, write
+from .file_ops import write
 from .generate_access import build_access_state
 from .generate_clients import (
     generate_openvpn_access,
@@ -49,8 +48,6 @@ from .generate_server_runtime import (
     build_server_ipsets_env,
     build_server_network_files,
     ensure_server_layout,
-    reconcile_server_dirs,
-    remove_stale_server_amneziawg_confs,
 )
 from .layout import server_babeld_conf_path, server_client_conf_path, server_path
 from .link_alias_model import (
@@ -69,7 +66,6 @@ from .link_model import (
     exit_out_iface_name,
     exit_reverse_link_key,
 )
-from .network_config import load_existing_network_cfgs
 from .process import need
 from .tunnel_model import (
     exit_hub_is_public,
@@ -90,6 +86,7 @@ def main(
     argv: list[str] | None = None,
     *,
     country_domains: dict[str, list[str]] | None = None,
+    cfg: ConfigData | None = None,
 ) -> None:
     ap = argparse.ArgumentParser(
         description=(
@@ -98,14 +95,9 @@ def main(
         )
     )
     ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
-    ap.add_argument(
         "--force",
         action="store_true",
-        help="regenerate mesh/exit keys; access secrets are preserved",
+        help="rotate mesh/exit keys (requires coordinated redeploy); Access keys are preserved",
     )
     ap.add_argument(
         "--verbose",
@@ -126,22 +118,21 @@ def main(
         country_domains = {}
     elif country_domains is None:
         country_domains = refresh_country_domains()
-    raw_cfg = load_json_config(Path(args.config))
-    cfg = build_config_data(raw_cfg, country_domains=country_domains)
+    if cfg is None:
+        raw_cfg = load_json_config(CONFIG_PATH)
+        cfg = build_config_data(raw_cfg, country_domains=country_domains)
     static_direct_lines, direct_lines = build_direct_ipset_lines(
         cfg,
         skip_dynamic_downloads=args.skip_direct_downloads,
     )
 
     need("wg", "openssl")
-    existing = load_existing_network_cfgs(cfg)
 
     secrets_force = args.force
     access_force = False
 
-    access_blocks, access_states, _access_names = build_access_state(
+    access_blocks, access_states = build_access_state(
         cfg=cfg,
-        existing_all=existing,
         access_groups=cfg.access,
         force=access_force,
         verbose=args.verbose,
@@ -155,11 +146,8 @@ def main(
         verbose=args.verbose,
     )
 
-    keep_exit_hubs = {h.name for h in cfg.exit_hubs}
-    reconcile_server_dirs(keep_exit_hubs)
     mesh_blocks, mesh_ifaces, _mesh_states = build_mesh_state(
         cfg=cfg,
-        existing_all=existing,
         force=secrets_force,
         verbose=args.verbose,
     )
@@ -212,7 +200,6 @@ def main(
 
     for hub in cfg.exit_hubs:
         for router_name in cfg.router_names:
-            router_cfg = existing[router_name]
             blocks: list[str] = []
 
             if exit_hub_is_public(hub):
@@ -226,9 +213,7 @@ def main(
                 keys = build_material_for_exit(
                     router_name=router_name,
                     hub=hub,
-                    client_alias=client_alias,
                     router_iface_name=iface_name,
-                    router_cfg=router_cfg,
                     force=secrets_force,
                 )
 
@@ -269,10 +254,9 @@ def main(
                 iface_name = exit_in_iface_name(hub.name)
 
                 keys = build_material_for_exit_reverse(
+                    router_name=router_name,
                     hub=hub,
-                    client_alias=client_alias,
                     router_iface_name=iface_name,
-                    router_cfg=router_cfg,
                     force=secrets_force,
                 )
 
@@ -330,18 +314,11 @@ def main(
             build_exit_reverse_client_alias(cfg, hub.name, mesh_hub.name)
             for mesh_hub in cfg.mesh_hubs
         }
-        remove_stale_server_amneziawg_confs(hub.name, keep_server_aliases)
         for filename, content in build_server_firewall(
             cfg, hub, keep_server_aliases
         ).items():
             write(server_path(hub.name, "etc", "openwrt-mesh", filename), content)
         network_files = build_server_network_files(hub, keep_server_aliases)
-        systemd_dir = server_path(hub.name, "etc", "systemd", "system")
-        for path in systemd_dir.glob("awg-quick@*.service.d/owmb-mesh.conf"):
-            if str(path.relative_to(server_path(hub.name, "etc"))) not in network_files:
-                rm(path)
-                if not any(path.parent.iterdir()):
-                    path.parent.rmdir()
         for filename, content in network_files.items():
             write(server_path(hub.name, "etc", filename), content)
 

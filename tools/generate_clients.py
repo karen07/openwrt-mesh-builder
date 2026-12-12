@@ -21,15 +21,12 @@ from .layout import (
     router_path,
     router_wireguard_clients_dir,
     router_wireguard_iface_dir,
-    router_wireguard_root,
 )
 from .materials import stored_key_material
 from .openvpn_model import (
     build_openvpn_client_conf,
     ensure_openvpn_client_material,
     ensure_openvpn_server_conf,
-    reconcile_router_openvpn_dirs,
-    reconcile_router_openvpn_layout,
     render_openvpn_uci_text,
 )
 
@@ -52,12 +49,8 @@ def update_openvpn_uci(
 def generate_openvpn_access(cfg: ConfigData, force: bool, verbose: bool) -> None:
     for router_name, groups in cfg.access.items():
         ovpn_groups = [g for g in groups if g.protocol == PROTOCOL_OPENVPN]
-        keep_ifaces = {g.name for g in ovpn_groups}
-
-        reconcile_router_openvpn_dirs(cfg, router_name, keep_ifaces)
 
         for group in ovpn_groups:
-            reconcile_router_openvpn_layout(cfg, router_name, group.name)
             ensure_openvpn_server_conf(
                 cfg,
                 router_name,
@@ -79,25 +72,18 @@ def generate_openvpn_client_files(cfg: ConfigData, force: bool, verbose: bool) -
             if group.protocol != PROTOCOL_OPENVPN:
                 continue
 
-            reconcile_router_openvpn_layout(cfg, router_name, group.name)
-
             ca_pem = router_openvpn_ca_dir(cfg, router_name, group.name) / "ca.pem"
             remote_host = router_public_host_for_access(cfg, router_name)
             clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
             clients_dir.mkdir(parents=True, exist_ok=True)
 
-            keep_files = {f"{user}.ovpn" for user in group.users}
-            for child in clients_dir.iterdir():
-                if child.is_file() and child.name not in keep_files:
-                    rm(child)
-
-            for idx, user_name in enumerate(group.users, start=1):
+            for user_name in group.users:
                 key_text, cert_text = ensure_openvpn_client_material(
                     cfg=cfg,
                     router_name=router_name,
                     iface_name=group.name,
                     user_name=user_name,
-                    client_index_1based=idx,
+                    cn=group.user_cns[user_name],
                     force=force,
                 )
 
@@ -153,33 +139,17 @@ def build_wireguard_client_conf(
     )
 
 
-def reconcile_router_wireguard_dirs(
-    cfg: ConfigData,
-    router_name: str,
-    keep_iface_names: set[str],
-) -> None:
-    root = router_wireguard_root(cfg, router_name)
-
-    if not keep_iface_names:
-        rm(root)
-        return
-
-    root.mkdir(parents=True, exist_ok=True)
-    for child in root.iterdir():
-        if child.is_dir() and child.name not in keep_iface_names:
-            rm(child)
-
-
 def generate_wireguard_client_files(
     cfg: ConfigData,
     states_by_router: dict[str, list[AccessPeerState]],
     verbose: bool,
 ) -> None:
     for router_name, states in states_by_router.items():
-        access_ifaces = {st.iface for st in states}
-        reconcile_router_wireguard_dirs(cfg, router_name, access_ifaces)
-
-        states_by_iface: dict[str, list[AccessPeerState]] = {}
+        states_by_iface: dict[str, list[AccessPeerState]] = {
+            g.name: []
+            for g in cfg.access[router_name]
+            if g.protocol != PROTOCOL_OPENVPN
+        }
         for st in states:
             states_by_iface.setdefault(st.iface, []).append(st)
 
@@ -187,11 +157,6 @@ def generate_wireguard_client_files(
             iface_dir = router_wireguard_iface_dir(cfg, router_name, iface_name)
             clients_dir = router_wireguard_clients_dir(cfg, router_name, iface_name)
             clients_dir.mkdir(parents=True, exist_ok=True)
-
-            keep_files = {f"{st.user_name}.conf" for st in iface_states}
-            for child in clients_dir.iterdir():
-                if child.is_file() and child.name not in keep_files:
-                    rm(child)
 
             remote_host = router_public_host_for_access(cfg, router_name)
             dns_ip = f"{lan_subnet_prefix(cfg, router_name)}.1"

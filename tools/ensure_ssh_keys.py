@@ -223,16 +223,11 @@ def main(argv: list[str] | None = None) -> None:
             "and deploy SSH config"
         )
     )
-    ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
-    args = ap.parse_args(argv)
+    ap.parse_args(argv)
 
     need("ssh-keygen")
 
-    cfg = load_json_config(Path(args.config))
+    cfg = load_json_config(CONFIG_PATH)
     # Validate the whole config before creating/updating any key files.
     cfg_data = build_config_data(cfg)
 

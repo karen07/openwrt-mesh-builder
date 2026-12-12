@@ -2,6 +2,9 @@
 
 ## Management command contract
 
+Operator entrypoints live in `scripts/`; invoke from the project root.
+Paths in `tools/default.py` resolve relative to the working directory.
+
 `run_routers.py` defaults to OpenWrt version, executes all routers in leaf,
 mesh hub, main_router order. `run_servers.py` defaults to /etc/deploy_version,
 accepts --servers list. Commands run on selected SSH aliases, not a runtime
@@ -66,7 +69,7 @@ visualization together.
 
 ## Local watchdog and service recovery
 
-`routers/example/files/etc/scripts/ping-reboot.sh` is independent of Babel,
+`templates/router/files/etc/scripts/ping-reboot.sh` is independent of Babel,
 EXIT and DNS. Defaults hosts 195.208.4.1 and 77.88.8.8 (any success), 10 s
 pause, 2 s ping timeout. Five consecutive successes arm fast recovery;
 failed warmup resets success streak. Once armed, five consecutive failures

@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 
 from tools.layout import topology_3d_html_path

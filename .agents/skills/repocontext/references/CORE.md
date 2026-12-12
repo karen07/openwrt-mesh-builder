@@ -1,6 +1,6 @@
-# RepoContext core contract (0.6.1)
+# RepoContext core contract (0.7.0)
 
-DDD = Documentation-Driven Development. Accepted documentation defines intended behavior; source establishes implementation, tests provide evidence. Repository knowledge is portable memory, not a chat transcript. Optimize knowledge loaded per task, not knowledge stored. KISS: simplest sufficient solution, preserving necessary complexity, safety and correctness. YAGNI: no speculative functionality, abstractions, dependencies, compatibility paths or optimization. Stop at the requested scope and acceptance gate; do not chase scores or invent targets.
+DDD = Documentation-Driven Development. Accepted documentation defines intended behavior; source establishes implementation, tests provide evidence. Repository knowledge is portable memory, not a chat transcript. Optimize knowledge loaded per task, not knowledge stored. KISS: simplest sufficient solution, preserving necessary complexity, safety and correctness. YAGNI: no speculative functionality, abstractions, dependencies, compatibility paths or optimization. Risk-driven design: minimize implementation and maintenance complexity subject to approved requirements, invariants and acceptable residual risk. Stop at the requested scope and acceptance gate; do not chase scores or invent targets.
 
 ## Authority and safety
 
@@ -20,6 +20,28 @@ One canonical owner per durable fact; link instead of duplicating. Use labels fo
 - Conflict: incompatible evidence or intended/observed behavior; retain both anchors and consequences until resolved. Never edit Required to conceal a bug. Correct implementation or contract only within authorization.
 
 Test existence, static inspection, test execution and measured runtime are different evidence types. Record command, outcome and relevant baseline for executed checks; report failures/skips. Do not invent decision history, execution, hashes, revisions, token savings or guarantees. Evidence-backed observed behavior can establish a baseline without silently promoting it to an approved requirement.
+
+## Operational contract and acceptable risk
+
+For material decisions, retrieve or establish the applicable operating conditions: environment, expected lifetime and workload, trust and concurrency model, supported configurations/versions, persistence and data integrity, failure tolerance, recovery/redeployment cost and non-goals. Keep global policies in CONTEXT and local exceptions at canonical owners; no mandatory risk register, new file, schema field or exhaustive table. Record only decision-relevant constraints and their authority. Do not infer acceptance from missing requirements, observed error handling or a lack of tests. Unknown conditions matter only when they could change a material decision; use evidence, propose alternatives, or ask for approval of unresolved material trade-offs. Do not impose a project's policy on other projects.
+
+Evaluate credible failures in context: likelihood/exposure over the operating horizon, consequence (including downstream effects), detectability, recoverability and the cost/risk of extra mechanisms. Use qualitative evidence where sufficient; never invent probabilities or universal thresholds. Rare catastrophic, irreversible, security, data-integrity or invariant-violating failures still require attention. Respect explicit guarantees; risk acceptance cannot silently override them.
+
+Choose the simplest sufficient response for each material failure (labels are optional shorthand, not mandatory metadata): IGNORE (no handling when safe and permitted), LOG (report and safely continue), FAIL (abort the affected operation with meaningful failure), RETRY (bounded or explicitly justified repetition, safe for side effects), RECOVER (restore or compensate where required). Responses may be combined. Verify post-failure state and caller expectations. Prefer explicit failure, restart, manual recovery or clean redeploy when the contract allows them and recovery is practical. Do not add blanket return-value checks, retries, locks, transactions, rollback, migration, watchdogs or defensive abstractions without a requirement or credible unacceptable risk; do not remove checks needed for safety, correctness, resource ownership or subsequent operations. Do not equate fewer lines with lower complexity. Retain the minimal rationale for material accepted risks, their conditions and any required diagnostics or recovery; reopen only when assumptions, requirements or evidence change.
+
+## Review and stop policy
+
+Review both correctness (missing behavior, violated contracts, unacceptable risk) and simplicity (unneeded behavior, defensive mechanisms, duplicate paths and speculative abstraction). Full semantic review means all requested material behavior was examined; it does not mean every conceivable failure must be mitigated or every branch executed. A finding needs concrete source/contract anchors, a plausible consequence and its scope; do not manufacture findings to keep iterating. Classify material findings using the following optional shorthand, separate from knowledge authority labels:
+
+- DEFECT: demonstrated contract violation; fix within scope or report.
+- UNACCEPTABLE_RISK: credible risk outside agreed tolerance or a mandatory constraint; mitigate within scope or report blocker.
+- ACCEPTED_RISK: residual risk covered by an approved policy or decision; retain, with rationale, not a defect.
+- UNKNOWN_RISK: material uncertainty; investigate proportionately or report unresolved decision.
+- OVERENGINEERING: mechanism lacking sufficient justification; compare simpler alternatives, remove only when safe and authorized.
+- OPTIONAL: improvement not needed for acceptance; do not implement automatically.
+- OUT_OF_SCOPE: report if material, do not change automatically.
+
+An accepted risk does not make missing verification pass, and a proposed risk acceptance is not approval. No compulsory issue taxonomy, review score, arbitrary coverage target, or fixed number of review rounds. Stop once scoped requirements and invariants hold, required checks pass, unacceptable risks are resolved, material residual risks are covered by accepted policy, and no known material unjustified complexity remains within the requested change. Report blockers/partial status when these conditions are not met; do not expand scope to force completion. Do not reopen an accepted decision or start another optimization loop solely because a hypothetical failure can be imagined. Re-review affected behavior when new evidence or changed assumptions warrant it.
 
 ## Lifecycle and gates
 
@@ -54,7 +76,7 @@ Technical English by default; respond in user's language. Prefer compact ASCII p
 `docs/repocontext/`:
 
 - INDEX.md: identity and topic-to-owner navigation; task keywords/dependencies; read CONTEXT next; docs-first and sync-before-transfer instructions. Target ~300-600 tokens.
-- CONTEXT.md: essential architecture, global requirements/invariants, conventions, terms, entrypoints, major flows and build/test pointers. Target ~800-1800 tokens; correctness first.
+- CONTEXT.md: essential architecture, global requirements/invariants, conventions, terms, entrypoints, major flows and build/test pointers. Include material global operational constraints and accepted failure policy where applicable. Target ~800-1800 tokens; correctness first.
 - components/<topic>.md: semantic contracts. Existing authoritative docs may serve as owners; do not copy them. Split by independent retrieval value, not quotas.
 - COVERAGE.md: required for deep BUILD; subsystem inventory/path groups, owner, review status, missing contracts/exclusions and reasons. Keep actionable unresolved gaps. Legacy packs may lack it; repair within scope or report limitations.
 - MANIFEST.json: preserve schema_version 1, project ID, scope/exclusions, document entries (path, summary, keywords, source paths, optional dependencies), deterministic SHA-256 fingerprint and per-file hashes where available. Optional content_language en and coverage/freshness metadata. Query large inventories locally. Record actual freshness semantics as above; no mandatory migration.
@@ -62,7 +84,7 @@ Technical English by default; respond in user's language. Prefer compact ASCII p
 
 ## Handoff and completion
 
-Verify changed links, anchors, JSON, hashes where available, coverage, semantic completeness, scope, authority, and absence of leaked secrets. Cold-start navigation check: use selected docs to plan a representative task, identify constraints, impact, acceptance criteria and source/test anchors; repair material gaps. Same-session check is static, not independent cold-start execution. Separate documentation completeness from product quality. Report COMPLETE/PARTIAL for requested scope with actual checks and limitations; no automatic follow-up refactor.
+Verify changed links, anchors, JSON, hashes where available, coverage, semantic completeness, scope, authority, and absence of leaked secrets. Cold-start navigation check: use selected docs to plan a representative task, identify constraints, impact, acceptance criteria and source/test anchors; repair material gaps. Same-session check is static, not independent cold-start execution. Separate documentation completeness from product quality. Report COMPLETE/PARTIAL for requested scope with actual checks and limitations; no automatic follow-up refactor. Apply the review and stop policy to implementation work; do not confuse complete documentation of an accepted risk or known defect with product acceptance.
 
 Default archive delivery: docs-only ZIP overlay for documentation work, actual requested source changes for implementation, full project archive only on request. Preserve legitimate source and report security omissions; if files unavailable provide precise Markdown/diff and limitations. Self-contained repo on request: merge AGENTS.md entrypoint and local `.agents/skills/repocontext/SKILL.md` with YAML frontmatter; bundle all necessary workflow and CORE references inside that local skill, rewrite links and verify them. Do not claim automatic archive-local skill registration or silently create a weaker workflow if sources unavailable.
 

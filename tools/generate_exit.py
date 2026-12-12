@@ -25,21 +25,20 @@ from .default import (
     EXIT_RULE_PRIORITY,
     PROTOCOL_AMNEZIAWG,
 )
-from .layout import server_client_conf_path
-from .link_alias_model import build_exit_exit_alias
 from .link_model import (
     exit_exit_link_pair_for_hubs,
     exit_in_iface_name,
     exit_out_iface_name,
 )
 from .materials import (
-    gen_private_key,
-    parse_existing_tunnel_conf,
     public_key_from_private,
+    router_key_path,
+    server_key_path,
     stored_key_material,
+    tunnel_private_key,
 )
 from .net_model import exit_ipip_endpoint_ip
-from .network_config import get_interface_private_key, uci_block
+from .network_config import uci_block
 from .process import die
 from .tunnel_model import (
     exit_hub_is_public,
@@ -49,119 +48,37 @@ from .tunnel_model import (
 )
 
 
+def key_pair(client_path: Path, server_path: Path, force: bool) -> KeyMaterial:
+    client = tunnel_private_key(client_path, force=force)
+    server = tunnel_private_key(server_path, force=force)
+    return KeyMaterial(
+        client, public_key_from_private(client), server, public_key_from_private(server)
+    )
+
+
 def build_material_for_exit(
     router_name: str,
     hub: ExitHub,
-    client_alias: str,
     router_iface_name: str,
-    router_cfg: dict[str, dict[str, object]],
     force: bool,
 ) -> KeyMaterial:
-    _ = router_name
-    if force:
-        c_priv = gen_private_key()
-        s_priv = gen_private_key()
-        return KeyMaterial(
-            c_priv,
-            public_key_from_private(c_priv),
-            s_priv,
-            public_key_from_private(s_priv),
-        )
-
-    client_priv = get_interface_private_key(router_cfg, router_iface_name)
-    server_conf = server_client_conf_path(hub.name, client_alias)
-    server_priv, _ = parse_existing_tunnel_conf(server_conf)
-
-    if client_priv and server_priv:
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if client_priv and not server_priv:
-        server_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if not client_priv and server_priv:
-        client_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-
-    client_priv = gen_private_key()
-    server_priv = gen_private_key()
-    return KeyMaterial(
-        client_priv,
-        public_key_from_private(client_priv),
-        server_priv,
-        public_key_from_private(server_priv),
+    return key_pair(
+        router_key_path(router_name, router_iface_name, "servers"),
+        server_key_path(hub.name, router_name, "in", "routers"),
+        force,
     )
 
 
 def build_material_for_exit_reverse(
+    router_name: str,
     hub: ExitHub,
-    client_alias: str,
     router_iface_name: str,
-    router_cfg: dict[str, dict[str, object]],
     force: bool,
 ) -> KeyMaterial:
-    # For ExitXXIn, the OpenWrt side is the listener/server and the exit-side
-    # .conf is the dialer/client. Keep the same KeyMaterial meaning:
-    # client_* belongs to the exit-side .conf, server_* belongs to OpenWrt.
-    if force:
-        c_priv = gen_private_key()
-        s_priv = gen_private_key()
-        return KeyMaterial(
-            c_priv,
-            public_key_from_private(c_priv),
-            s_priv,
-            public_key_from_private(s_priv),
-        )
-
-    server_priv = get_interface_private_key(router_cfg, router_iface_name)
-
-    server_conf = server_client_conf_path(hub.name, client_alias)
-    client_priv, _ = parse_existing_tunnel_conf(server_conf)
-
-    if client_priv and server_priv:
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if client_priv and not server_priv:
-        server_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if not client_priv and server_priv:
-        client_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-
-    client_priv = gen_private_key()
-    server_priv = gen_private_key()
-    return KeyMaterial(
-        client_priv,
-        public_key_from_private(client_priv),
-        server_priv,
-        public_key_from_private(server_priv),
+    return key_pair(
+        server_key_path(hub.name, router_name, "out", "routers"),
+        router_key_path(router_name, router_iface_name, "servers"),
+        force,
     )
 
 
@@ -399,65 +316,14 @@ def build_server_reverse_conf(
     return "\n".join(lines) + "\n"
 
 
-def exit_exit_conf_path(cfg: ConfigData, exit_name: str, peer_name: str) -> Path:
-    return server_client_conf_path(
-        exit_name, build_exit_exit_alias(cfg, exit_name, peer_name)
-    )
-
-
 def build_material_for_exit_exit(
     cfg: ConfigData, left_hub: ExitHub, right_hub: ExitHub, force: bool
 ) -> KeyMaterial:
-    left_name, right_name = exit_exit_link_pair_for_hubs(
-        cfg, left_hub.name, right_hub.name
-    )
-    left_conf = exit_exit_conf_path(cfg, left_name, right_name)
-    right_conf = exit_exit_conf_path(cfg, right_name, left_name)
-
-    if force:
-        left_priv = gen_private_key()
-        right_priv = gen_private_key()
-        return KeyMaterial(
-            left_priv,
-            public_key_from_private(left_priv),
-            right_priv,
-            public_key_from_private(right_priv),
-        )
-
-    left_priv, _ = parse_existing_tunnel_conf(left_conf)
-    right_priv, _ = parse_existing_tunnel_conf(right_conf)
-
-    if left_priv and right_priv:
-        return KeyMaterial(
-            left_priv,
-            public_key_from_private(left_priv),
-            right_priv,
-            public_key_from_private(right_priv),
-        )
-    if left_priv and not right_priv:
-        right_priv = gen_private_key()
-        return KeyMaterial(
-            left_priv,
-            public_key_from_private(left_priv),
-            right_priv,
-            public_key_from_private(right_priv),
-        )
-    if not left_priv and right_priv:
-        left_priv = gen_private_key()
-        return KeyMaterial(
-            left_priv,
-            public_key_from_private(left_priv),
-            right_priv,
-            public_key_from_private(right_priv),
-        )
-
-    left_priv = gen_private_key()
-    right_priv = gen_private_key()
-    return KeyMaterial(
-        left_priv,
-        public_key_from_private(left_priv),
-        right_priv,
-        public_key_from_private(right_priv),
+    left, right = exit_exit_link_pair_for_hubs(cfg, left_hub.name, right_hub.name)
+    return key_pair(
+        server_key_path(left, right, "out", "servers"),
+        server_key_path(right, left, "in", "servers"),
+        force,
     )
 
 

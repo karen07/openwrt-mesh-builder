@@ -2,12 +2,16 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 from pathlib import Path
 
 from tools.config_builder import build_config_data
 from tools.config_io import load_json_config
 from tools.config_model import ConfigData
+from tools.default import CONFIG_PATH
 from tools.layout import topology_2d_path, topology_2d_svg_path
 from tools.process import die
 from tools.topology_2d_layout import build_topology_2d_layout
@@ -88,7 +92,7 @@ def measured_roles(
 def load_render_data(
     args: argparse.Namespace,
 ) -> tuple[dict[str, object], TopologyRoles, SpeedIndex, str, bool]:
-    config_path = Path(args.config)
+    config_path = CONFIG_PATH
     cfg: ConfigData | None = None
     if config_path.exists():
         cfg = build_config_data(load_json_config(config_path))

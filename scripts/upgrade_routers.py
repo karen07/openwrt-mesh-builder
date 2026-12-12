@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 import shlex
 from pathlib import Path
@@ -235,11 +238,6 @@ def main() -> None:
         ),
     )
     ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to config.json (default: config.json)",
-    )
-    ap.add_argument(
         "--result-dir",
         default=str(RESULT_DIR),
         help="directory with build artifacts (default: images)",
@@ -263,7 +261,7 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    cfg = load_json_config(Path(args.config))
+    cfg = load_json_config(CONFIG_PATH)
     cfg_data = build_config_data(cfg)
     routers = build_router_order(cfg)
     git_version, router_names = resolve_git_version_and_router_names(
@@ -292,7 +290,7 @@ def main() -> None:
         remote_dir=args.remote_dir,
         scp_timeout=args.scp_timeout,
         default_openwrt_version=cfg_data.openwrt_version,
-        config_path=args.config,
+        config_path=CONFIG_PATH,
     )
 
     print("=== COPY SUMMARY ===")
@@ -326,7 +324,7 @@ def main() -> None:
         copied=copied,
         remote_dir=args.remote_dir,
         ssh_timeout=args.ssh_timeout,
-        config_path=args.config,
+        config_path=CONFIG_PATH,
     )
 
     print("=== START SUMMARY ===")

@@ -14,57 +14,24 @@ from .link_model import (
     mesh_link_specs,
     mesh_server_iface_name_for_target,
 )
-from .materials import gen_private_key, public_key_from_private
-from .network_config import get_interface_private_key, uci_block
+from .materials import public_key_from_private, router_key_path, tunnel_private_key
+from .network_config import uci_block
 from .tunnel_model import mtu_uci_options
 
 
 def build_mesh_material(
-    hub_cfg: dict[str, dict[str, object]],
-    target_cfg: dict[str, dict[str, object]],
+    hub_name: str,
+    target_name: str,
     server_iface_name: str,
     client_iface_name: str,
     force: bool,
 ) -> KeyMaterial:
-    if force:
-        c_priv = gen_private_key()
-        s_priv = gen_private_key()
-        return KeyMaterial(
-            c_priv,
-            public_key_from_private(c_priv),
-            s_priv,
-            public_key_from_private(s_priv),
-        )
-
-    server_priv = get_interface_private_key(hub_cfg, server_iface_name)
-    client_priv = get_interface_private_key(target_cfg, client_iface_name)
-
-    if server_priv and client_priv:
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if server_priv and not client_priv:
-        client_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-    if not server_priv and client_priv:
-        server_priv = gen_private_key()
-        return KeyMaterial(
-            client_priv,
-            public_key_from_private(client_priv),
-            server_priv,
-            public_key_from_private(server_priv),
-        )
-
-    client_priv = gen_private_key()
-    server_priv = gen_private_key()
+    server_priv = tunnel_private_key(
+        router_key_path(hub_name, server_iface_name, "routers"), force=force
+    )
+    client_priv = tunnel_private_key(
+        router_key_path(target_name, client_iface_name, "routers"), force=force
+    )
     return KeyMaterial(
         client_priv,
         public_key_from_private(client_priv),
@@ -137,7 +104,6 @@ def build_mesh_client_block(state: MeshLinkState) -> str:
 
 def build_mesh_state(
     cfg: ConfigData,
-    existing_all: dict[str, dict[str, dict[str, object]]],
     force: bool,
     verbose: bool,
 ) -> tuple[
@@ -150,8 +116,6 @@ def build_mesh_state(
     hub_states: dict[str, list[MeshLinkState]] = {h.name: [] for h in cfg.mesh_hubs}
     for hub_name, target_router in mesh_link_specs(cfg):
         hub = cfg.mesh_hubs_by_name[hub_name]
-        hub_cfg = existing_all[hub.name]
-        target_cfg = existing_all[target_router]
         server_iface_name = mesh_server_iface_name_for_target(target_router)
         client_iface_name = client_iface_name_for_target(cfg, target_router, hub.name)
 
@@ -165,8 +129,8 @@ def build_mesh_state(
             client_peer_section_name=f"amneziawg_{client_iface_name}",
             link=compute_mesh_link_params(cfg, hub, target_router),
             keys=build_mesh_material(
-                hub_cfg,
-                target_cfg,
+                hub.name,
+                target_router,
                 server_iface_name,
                 client_iface_name,
                 force,

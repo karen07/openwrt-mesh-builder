@@ -5,7 +5,7 @@ sys.dont_write_bytecode = True
 import argparse
 from pathlib import Path
 
-from .default import CONFIG_PATH, LINK_SPEEDS_JSON_PATH, TOPOLOGY_TITLE
+from .default import LINK_SPEEDS_JSON_PATH, TOPOLOGY_TITLE
 from .file_ops import write_text_output
 
 
@@ -26,7 +26,6 @@ def add_topology_input_args(parser: argparse.ArgumentParser) -> None:
         default="generated",
         help="source for --topology-only",
     )
-    parser.add_argument("--config", default=str(CONFIG_PATH))
     parser.add_argument("--title", default=TOPOLOGY_TITLE)
 
 

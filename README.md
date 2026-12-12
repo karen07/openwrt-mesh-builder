@@ -77,8 +77,9 @@ Documentation-Driven Development (DDD): принятые контракты оп
 python3 -m tools.validate
 ```
 
-Первая команда проверяет покрытие полей и конечных вариантов схемы на
-демонстрационной конфигурации. Вторая проверяет уже сгенерированные артефакты.
+Первая команда проверяет валидность модели, покрытие полей и конечных
+вариантов схемы, а также отдельно покрытие ключевых сочетаний и вариантов
+на демонстрационной конфигурации (120/120 и 50/50 соответственно). Вторая проверяет уже сгенерированные артефакты.
 Ни одна не заменяет проверку работающей сети. Границы выполненного анализа
 зафиксированы в [COVERAGE](docs/repocontext/COVERAGE.md).
 
@@ -119,7 +120,7 @@ SNAPSHOT-версии. Модель устройства, target/subtarget, ар
 
 ## Быстрый старт
 
-В архиве находятся общие шаблоны `routers/example` и `servers/example`, а не
+В архиве находятся общие шаблоны `templates/router` и `templates/server`, а не
 готовые к использованию конфигурации вашей сети. Замените демонстрационные
 адреса, модели, пароли и настройки Access в [config.json](config.json).
 Убедитесь, что доступны публичные адреса слушающих узлов, нужные UDP-порты и
@@ -127,9 +128,9 @@ SNAPSHOT-версии. Модель устройства, target/subtarget, ар
 и текущих конфигураций перед обновлением существующей сети.
 
 ```sh
-./generate_configs.py
-./deploy_servers.py
-./build_router_images.py
+./scripts/generate_configs.py
+./scripts/deploy_servers.py
+./scripts/build_router_images.py
 ```
 
 Первая команда создаёт конфигурации и ключи, вторая устанавливает недостающие
@@ -138,23 +139,22 @@ SNAPSHOT-версии. Модель устройства, target/subtarget, ар
 После появления SSH-доступа управляемые роутеры можно обновлять командой:
 
 ```sh
-./upgrade_routers.py
+./scripts/upgrade_routers.py
 ```
 
 Она использует `sysupgrade -n`, то есть заменяет настройки настройками из образа.
-Локальные изменения LuCI, не внесённые в `config.json` или пользовательскую часть
-шаблона, не сохраняются. Перед подтверждением обновления проверьте целевые образы.
+Локальные изменения LuCI, не внесённые в `config.json` или `custom/<router>/custom.sh`, не сохраняются. Перед подтверждением обновления проверьте целевые образы.
 
 Для наблюдения за EXIT после запуска сети достаточно:
 
 ```sh
-./collect_traffic.py --watch
+./scripts/collect_traffic.py --watch
 ```
 
 В другом терминале можно открыть Grafana:
 
 ```sh
-./start-grafana.sh
+./grafana/start.sh
 ```
 
 Сборщик остаётся отдельной командой на машине управления. Контейнер Grafana
@@ -200,7 +200,7 @@ SNAPSHOT-версии. Модель устройства, target/subtarget, ар
 Инициатор соединения определяет, какая сторона слушает UDP и какая устанавливает
 туннель. После установки соединение двунаправленное. Reverse EXIT исключён из
 публичного кольца, но участвует в маршрутизации через исходящие соединения к spine.
-`access_only` не становится транзитным spine, однако остаётся обычным роутером
+Роутер с `public_endpoint`, не входящий в `mesh_hubs`, не становится транзитным spine, однако остаётся обычным роутером
 в инфраструктурной топологии.
 
 Такая структура позволяет обойти отказ отдельного линка по оставшимся путям.
@@ -443,7 +443,10 @@ AmneziaWG или OpenVPN. Группа задаётся в `routers[].access` н
       "policy": "trusted",
       "port": 45110,
       "subnet": "10.201.1.0/24",
-      "users": ["AdminLaptop", "AdminPhone"],
+      "users": [
+        {"name": "AdminLaptop", "ip": "10.201.1.2"},
+        {"name": "AdminPhone", "ip": "10.201.1.3"}
+      ],
       "allow_to_router": ["all"],
       "allow_to_lan": ["all"]
     }
@@ -453,15 +456,15 @@ AmneziaWG или OpenVPN. Группа задаётся в `routers[].access` н
 
 Порт не должен пересекаться с инфраструктурным диапазоном 20000-32767 и другими
 портами групп данного роутера. Подсети указываются как канонические IPv4 /24.
-WG/AWG назначает `.1` серверу, следующие адреса клиентам в порядке `users`.
-При изменении порядка IP могут измениться при сохранении ключей. OpenVPN
-использует собственный CA группы и сертификаты клиентов; их позиционные CN
-требуют отдельной проверки при перестановке пользователей. Удаление файла
+WG/AWG назначает `.1` серверу; каждому клиенту явно задаётся `ip`.
+OpenVPN использует собственный CA группы; каждому пользователю явно задаётся
+`cn` вместо `ip`, адрес выдаётся штатным сервером. Порядок пользователей не
+меняет их идентичность. Удаление файла
 профиля само по себе не доказывает отзыв сертификата на работающем сервере.
 
 Access AWG требует непустой блок `awg` с базовыми `jc`, `jmin`, `jmax`, `s1-s4`,
-`h1-h4`. Дополнительные параметры 3.x можно задать явно или получить из
-генератора. Полный пример находится в [config.json](config.json); правила
+`h1-h4`. Индивидуальные параметры 3.x, включая ключ защиты заголовков,
+задаются явно; общие значения по умолчанию находятся в `tools/default.py`. Полный пример находится в [config.json](config.json); правила
 соответствия и границы ключевого материала описаны в
 [контракте Access](docs/repocontext/components/access.md).
 
@@ -622,9 +625,9 @@ AWG-интерфейс, деплой повторяет `awg-quick down` под 
 ### Одна команда развёртывания
 
 ```sh
-./deploy_servers.py --check EGR01
-./deploy_servers.py EGR01
-./deploy_servers.py
+./scripts/deploy_servers.py --check EGR01
+./scripts/deploy_servers.py EGR01
+./scripts/deploy_servers.py
 ```
 
 `--check` выполняет предварительные проверки и проверку зависимостей без
@@ -675,7 +678,7 @@ SSH-ключей. Политики базовых цепочек не замен
 Удаление управляемых ресурсов:
 
 ```sh
-./deploy_servers.py --undeploy EGR01
+./scripts/deploy_servers.py --undeploy EGR01
 ```
 
 Используйте независимый от удаляемой mesh-сети SSH-доступ. Удаляются только
@@ -787,22 +790,22 @@ pps = (packets_now - packets_previous) / elapsed_seconds
 
 ```sh
 # Все настроенные EXIT, один обход
-./collect_traffic.py
+./scripts/collect_traffic.py
 
 # Все EXIT, повторять обход с паузой 60 секунд
-./collect_traffic.py --watch
+./scripts/collect_traffic.py --watch
 
 # Только один или несколько EXIT
-./collect_traffic.py --servers EGR01 --watch
-./collect_traffic.py --servers EGR01,EGR02 --watch
+./scripts/collect_traffic.py --servers EGR01 --watch
+./scripts/collect_traffic.py --servers EGR01,EGR02 --watch
 ```
 
 Используются имеющиеся SSH-псевдонимы. Параллельных загрузок не более восьми,
 импорт SQLite выполняется последовательно. `--watch` выдерживает паузу после
 обхода, а не фиксированный календарный период; ошибка одного EXIT не останавливает
 непрерывный сбор остальных. Имя базы по умолчанию `traffic/traffic.sqlite`.
-Опции `--config`, `--db`, `--server-ssh-mode auto|node|public` позволяют указать
-другой конфиг, файл базы или способ подключения. Отдельной локальной systemd-службы
+Опции `--db`, `--server-ssh-mode auto|node|public` позволяют указать
+файл базы или способ подключения. Отдельной локальной systemd-службы
 в текущей версии нет. Сбор запускается оператором.
 
 ### Grafana
@@ -819,10 +822,10 @@ sudo systemctl enable --now docker
 Запускать Grafana следует от владельца базы, не от root:
 
 ```sh
-./start-grafana.sh
-./start-grafana.sh status
-./start-grafana.sh logs
-./start-grafana.sh stop
+./grafana/start.sh
+./grafana/start.sh status
+./grafana/start.sh logs
+./grafana/start.sh stop
 ```
 
 По умолчанию адрес `0.0.0.0:3000`, поэтому можно открыть `http://<LAN-IP>:3000`
@@ -831,7 +834,7 @@ sudo systemctl enable --now docker
 Для ограничения адреса прослушивания или изменения порта:
 
 ```sh
-OWMB_GRAFANA_BIND=127.0.0.1 OWMB_GRAFANA_PORT=3001 ./start-grafana.sh
+OWMB_GRAFANA_BIND=127.0.0.1 OWMB_GRAFANA_PORT=3001 ./grafana/start.sh
 ```
 
 Конфигурация `grafana/compose.yaml` фиксирует версию Grafana и SQLite-плагина;
@@ -921,6 +924,7 @@ journalctl -t awg-server
 
 | Поле верхнего уровня | Назначение |
 | --- | --- |
+| `layout_version` | Версия структуры, строго `2` |
 | `openwrt_version` | Версия OpenWrt по умолчанию |
 | `ssh_key_dir` | Каталог локальных SSH-ключей и config |
 | `secrets_key_path` | Мастер-ключ обычных секретов |
@@ -929,7 +933,7 @@ journalctl -t awg-server
 | `device_profiles` | Модели устройств с `board` и `arch` |
 | `main_router` | Главный роутер, последний при обновлении |
 | `routers` | Роутеры, LAN и локальные политики |
-| `mesh_hubs` | Публичные spine и access-only endpoints |
+| `mesh_hubs` | Список транзитных spine |
 | `exit_hubs` | Linux EXIT |
 | `exit_route` | Общий режим и порядок EXIT |
 
@@ -946,7 +950,7 @@ journalctl -t awg-server
 
 Объект роутера указывает `name`, `device_profile`, `subnet`, может переопределять
 `openwrt_version` и `packages`, содержать ACL, `exit_route`, Wi-Fi, `pppoe`,
-`dhcp_hosts` и `access`. Версия и архитектура определяют конкретный ImageBuilder
+`dhcp_hosts`, `access` и `public_endpoint`. Версия и архитектура определяют конкретный ImageBuilder
 и набор пакетов. Разные версии могут сосуществовать в одной сети.
 
 ```json
@@ -959,17 +963,16 @@ journalctl -t awg-server
 }
 ```
 
-Пример публичного spine и точки доступа:
+Пример `mesh_hubs`:
 
 ```json
 [
-  {"name": "Spine01", "listen_ip": "203.0.113.11"},
-  {"name": "AccessOnly01", "listen_ip": "203.0.113.31", "access_only": true}
+  {"name": "Spine01"}
 ]
 ```
 
-Имя должно соответствовать роутеру. Access-only не участвует в списке
-транзитных spine. Пример трёх видов EXIT:
+Имя должно соответствовать роутеру с `public_endpoint`. Публичный адрес
+задаётся в объекте `routers[]`; наличие адреса само по себе не делает роутер spine. Пример трёх видов EXIT:
 
 ```json
 [
@@ -1029,7 +1032,7 @@ WPA2, для 5 GHz смешанный WPA2/WPA3, для 6 GHz SAE. Скрипт 
 
 Имена, IP и MAC должны быть уникальны в пределах роутера. IP не может быть
 адресом сети, broadcast или шлюза. Пользовательские настройки,
-не выраженные моделью, вносятся в сохранённую часть bootstrap, а не в
+не выраженные моделью, вносятся в `custom/<router>/custom.sh`, а не в
 полностью сгенерированный `dhcp_part`.
 
 ### Валидация и значения по умолчанию
@@ -1047,56 +1050,201 @@ WPA2, для 5 GHz смешанный WPA2/WPA3, для 6 GHz SAE. Скрипт 
 
 ### Генерация конфигураций
 
+Все штатные команды используют единственный `config.json` репозитория.
+
 ```sh
-./generate_configs.py
-./generate_configs.py --config config.json
-./generate_configs.py --details
-./generate_configs.py --skip-direct-downloads
+./scripts/generate_configs.py
+./scripts/generate_configs.py --skip-direct-downloads
+./scripts/generate_configs.py --update-packages
+./scripts/generate_configs.py --force
 ```
 
 Обычная генерация проверяет модель, получает необходимые данные и APK,
-выполняет очистку производных файлов с сохранением материала, синхронизирует
-шаблоны, создаёт конфигурации роутеров и серверов, SSH-ключи и валидирует результат.
-`--details` печатает подробный отчёт о неуправляемых секциях и файлах.
-`--skip-direct-downloads` пропускает динамические country/ASN списки и получение
-национальных DNS-зон, но не обязательные APK. Отдельного режима пропуска
-необходимых пакетов нет.
+удаляет `generated/` и заново создаёт конфигурации из шаблонов. Постоянные
+ключи и PKI хранятся в `materials/`, пользовательские настройки в `custom/`.
+Ключи Mesh и EXIT разделены по типу удалённого узла: у каждого роутера
+(`materials/routers/<router>/`) и сервера (`materials/servers/<server>/`)
+подкаталог `routers/` содержит ключи соединений с роутерами, а `servers/` -
+ключи соединений с EXIT-серверами. Имена файлов сохранены: у роутеров это
+`<peer>In.key` и `<peer>Out.key`, у серверов - `<peer>-in.key` и `<peer>-out.key`.
+Все материалы Access хранятся в `materials/routers/<router>/access/<group>/`,
+независимо от протокола. Для WG/AWG локальный ключ - `server.key`,
+клиентские ключи - `clients/<user>.key`. Для OpenVPN сохраняются `ca/`,
+`server/` и `clients/<user>/` с ключами и сертификатами. Отдельного
+каталога `openvpn/` в постоянных материалах нет. Пути внутри готовых
+конфигураций и на роутерах не меняются.
+Имена роутеров и EXIT-серверов не должны совпадать без учета регистра.
+Имена рабочих AWG-интерфейсов серверов остаются хешированными.
+Внешние SSH-ключи и мастер-ключи остаются на своих местах.
+`--skip-direct-downloads` оставляет только статический direct IP-список и
+пустой список национальных DNS-зон для provider DNS; обязательные APK всё
+равно загружаются. Это режим генерации без этих внешних данных, а не
+переиспользование предыдущего динамического списка.
+`--update-packages` удаляет `packages/cache/` и обновляет копии APK без
+генерации; сохраняет `packages/local/` и не совмещается с другими флагами
+генерации.
+`--force` пересоздаёт приватные ключи Mesh/EXIT, меняя идентичность туннелей,
+но сохраняет Access-материалы. Требует согласованного передеплоя обоих концов
+затронутых туннелей. Не используйте его при обычном обновлении и миграции.
+Отчёт `Updating`/`Removing` сравнивает всё дерево `generated/`, включая файлы
+удалённых роутеров и серверов.
 
-```sh
-./generate_configs.py --clean
-./generate_configs.py --update-packages
-./generate_configs.py --force
+### Собственные APK и кэш пакетов
+
+```text
+packages/
+    cache/<version>/<board>/<arch>/   Downloaded APKs
+    local/<version>/<board>/<arch>/   Local APKs
 ```
 
-`--clean` - отдельный режим подготовки к новой генерации. Сохраняет нужные
-приватные ключи AWG/WG, CA/серверные материалы OpenVPN, активные клиентские
-профили и пользовательскую часть `99-firstboot-custom`. Удаляет остальные
-производные файлы в целевых каталогах. Не удаляет исходные шаблоны, конфиг,
-внешние мастер-ключи или историю мониторинга. Неизвестные каталоги узлов
-вызывают отказ вместо автоматического удаления. Произвольные дополнительные
-файлы в производных деревьях не защищены. После очистки нужна обычная генерация
-перед сборкой или деплоем.
+Обе ветки используют эффективную версию OpenWrt, board и архитектуру из
+профиля устройства. Например, собственный пакет для 25.12.6:
 
-`--update-packages` полностью обновляет общий кэш APK и копии пакетов роутеров,
-не генерируя конфигурации; при ошибке старые пакеты не восстанавливаются.
-`--clean` и `--update-packages` нельзя комбинировать с другими режимами генерации.
-`--force` пересоздаёт инфраструктурные ключи mesh/EXIT, но не секреты Access.
-Такое изменение требует согласованного обновления обоих концов соединений.
+```sh
+mkdir -p packages/local/25.12.6/mediatek/filogic/aarch64_cortex-a53
+cp /path/to/my-package.apk packages/local/25.12.6/mediatek/filogic/aarch64_cortex-a53/
+```
+
+Укажите имя пакета из метаданных APK в общем `packages` или в списке
+роутера как `+my-package` в `config.json`. Генератор объединяет подходящие
+APK, а ImageBuilder устанавливает только выбранные пакеты и их зависимости.
+Если имя из метаданных совпадает, локальный пакет имеет приоритет независимо
+от версии; соответствующий релиз не скачивается. Это приоритет при сборке
+локального репозитория APK, а не переопределение правил выбора версии apk
+из всех репозиториев ImageBuilder. В одной ветке для одного
+профиля допустим только один APK с данным именем. За совместимость локального
+пакета с версией OpenWrt и ядром отвечает оператор. Генератор проверяет
+метаданные и архитектуру, допускает `noarch`, но не проверяет ABI.
+
+`packages/local/` хранится в приватном Git, не переносится в публичную репу
+и не изменяется генератором, `--update-packages` или `sanitize.sh`.
+В `packages/cache/` лежат скачанные APK; они также хранятся в приватном Git.
+После `sanitize.sh` восстановите закоммиченные версии командой
+`git restore packages/cache/` (если каталог был закоммичен) до генерации,
+иначе отсутствующие APK будут скачаны заново. `--update-packages` явно
+обновляет кеш; проверяйте изменения перед коммитом.
+
+При переходе со старого плоского `packages/` сначала вручную перенесите свои
+APK в `packages/local/`, сохраняя относительные пути версии/board/arch.
+Скачанные APK можно удалить или перенести в `packages/cache/`. Автоматически
+отличить их от собственных пакетов нельзя. Генератор и `sanitize.sh` откажутся
+работать при наличии старых неразобранных каталогов в корне `packages/`.
+
+### Явная миграция v1 в v2
+
+Мигратор запускается из публичной репы v2:
+
+```sh
+./scripts/migrate_layout.py /path/to/private-v1 /path/to/new-overlay
+```
+
+Каталог назначения не должен существовать и должен находиться вне источника.
+Мигратор создаёт отдельное дерево с `config.json`, существующими материалами
+и кастомизациями. Если в v1 есть `packages/`, мигратор копирует его целиком
+в `packages/cache/` с сохранением относительных путей и содержимого.
+Собственные APK автоматически не классифицируются. Перед обновлением кеша
+или `sanitize.sh` перенесите их в `packages/local/`. Исходная репа не
+изменяется. Автоматической миграции нет.
+
+Пример полного перехода двух репозиториев. Сначала сохраните исходники и
+проверьте, что пути `ssh_key_dir`, `secrets_key_path`, `materials_key_path`
+указывают на существующие внешние ключи. Относительные пути вычисляются с
+учётом старой репы; внутренние ключи заранее перенесите наружу, сохранив их
+содержимое и обновив пути в исходном `config.json`. Не создавайте новые ключи.
+
+В родительском каталоге, где находятся обе репы, архивы v2 и отдельный
+`check_migration_access.py` из комплекта миграции, выполните (имена архивов
+замените на имена полученных файлов). При любой ошибке остановитесь и
+проверьте её причину до следующего этапа:
+
+```sh
+jq '{ssh_key_dir, secrets_key_path, materials_key_path}' router-autoinstall/config.json
+mv openwrt-mesh-builder openwrt-mesh-builder-v1
+mv router-autoinstall router-autoinstall-v1
+mkdir openwrt-mesh-builder
+tar -xzf openwrt-mesh-builder-v2-final-release.tar.gz -C openwrt-mesh-builder
+cp -a openwrt-mesh-builder-v1/.git openwrt-mesh-builder/
+cd openwrt-mesh-builder
+./tools/check_config_coverage.py
+./scripts/migrate_layout.py ../router-autoinstall-v1 ../router-autoinstall
+cd ..
+```
+
+Проверьте, что новые постоянные материалы и кастомизации перенесены.
+Если в v1 были собственные APK, перенесите их из нового `packages/cache/`
+в `packages/local/`, сохраняя относительные пути версии/board/arch.
+Старый каталог пакетов уже скопирован мигратором.
+Восстановите приватную историю Git, необходимые приватные файлы
+(например, `topology/`, если она есть) и четыре скрипта синхронизации:
+
+```sh
+cp -a router-autoinstall-v1/.git router-autoinstall/
+if [ -d router-autoinstall-v1/topology ]; then
+    cp -a router-autoinstall-v1/topology router-autoinstall/
+fi
+tar -xzf owmb-sync-scripts-v2-final-release.tar.gz -C router-autoinstall
+cd router-autoinstall
+./from-public.sh
+./scripts/generate_configs.py
+cd ..
+python3 -B check_migration_access.py router-autoinstall-v1 router-autoinstall --summary
+```
+
+`check_migration_access.py` сравнивает ожидаемый перенос с фактическим и старое
+дерево с новым; `SHARED` не доказывает неизменность содержимого внешнего
+ключа без исторической копии. Проверьте все `DIFF` и `REVIEW` (включая
+разделение firstboot); изменение загружаемых IP-списков возможно, но его
+причину нужно подтвердить. Полный diff может содержать секреты. Не удаляйте
+резервные репы и не выполняйте деплой до проверки идентичности материалов,
+профилей и конфигураций. Кеш APK не сравнивается этим скриптом; сравниваются
+сгенерированные копии APK. `sanitize.sh` при миграции не нужен.
+
+Для ранее перенесённой v2-конфигурации со старыми путями `interfaces/`,
+плоскими Access-ключами или отдельным `openvpn/` выполните одноразовый
+микромигратор из комплекта
+обновления **до** новой генерации (сохраните резервную копию материалов):
+
+```sh
+python3 -B migrate_access_materials.py router-autoinstall
+```
+
+Он переносит существующие ключи Mesh/EXIT в `routers/` и `servers/`,
+локальные WG/AWG Access-ключи в `access/<group>/server.key`, клиентские
+ключи в `access/<group>/clients/`, а OpenVPN PKI целиком в `access/<group>/`.
+Содержимое ключей и сертификатов не меняется; уже перенесённые материалы
+не перемещаются. Неизвестные/неоднозначные имена и коллизии назначения
+останавливают перенос до изменения файлов. Не запускайте одновременно
+генерацию или другие операции с материалами. Обычная генерация не запускает
+этот перенос автоматически.
 
 ### Граница ручных настроек
 
-`network_part`, `firewall_part`, `dhcp_part`, `exit_route` полностью принадлежат
-генератору. В `99-firstboot-custom` сохраняется пользовательский код перед
-маркером, включая `customization()`, кроме известных генерируемых настроек.
-Управляемый хвост пересоздаётся. Отсутствующий маркер или неподдерживаемый
-формат сохраняемых ключей вызывают ошибку. Производные конфигурации удаляются
-и создаются заново без распознавания исторических форматов. Не редактируйте сгенерированные части как источник
-желаемого состояния. Установленные службы используют свои UCI-конфигурации
-и не переписывают исходный JSON.
+`generated/` полностью принадлежит генератору. Единственная точка расширения
+для роутера - `custom/<router>/custom.sh` (имя роутера в нижнем регистре).
+Файл копируется без изменения содержимого как `99-owmb-custom`.
+Не редактируйте производные файлы как источник желаемого состояния.
+Готовое дерево `generated/` сохраняется в приватном Git после успешной
+генерации; реальные конфигурации не публикуются в публичной репе.
+Кэш `imagebuilders/` не входит в Git. Обе ветки `packages/` и копии APK
+в `generated/routers/` сохраняются в приватном Git. Перед коммитом после
+сборки проверьте, что
+не осталось временных деревьев ImageBuilder с расшифрованными материалами:
+
+```sh
+find generated/routers -maxdepth 2 -type d -name 'openwrt-imagebuilder-*' -print
+```
+
+При наличии таких каталогов после неудачной сборки удалите их или выполните
+повторную чистую генерацию. Не добавляйте их в Git принудительно.
+`sanitize.sh` в приватной репе выполняет полную локальную очистку, оставляя
+только `.git`, `config.json`, `custom`, `materials`, `packages/local/`
+(если есть) и четыре приватных скрипта: `clear-known-hosts.sh`, `from-public.sh`, `sanitize.sh`, `to-public.sh`.
+В частности, приватные данные мониторинга и `topology/` тоже удаляются;
+сохраните нужное отдельно, если выполняете такую очистку.
 
 ### Первый запуск и службы роутера
 
-При первой загрузке `99-firstboot-custom` добавляет содержимое `network_part`,
+При первой загрузке `97-owmb-defaults` добавляет содержимое `network_part`,
 `dhcp_part` и `firewall_part` в штатные файлы UCI и удаляет эти фрагменты.
 DoH запускается от отдельного пользователя `doh` (UID/GID 4453). Скрипт
 задаёт `noresolv=1`, `filter_aaaa=1` и начальный upstream `127.0.0.1#5060`,
@@ -1105,7 +1253,8 @@ DoH запускается от отдельного пользователя `d
 Client Identifier на WAN. Параметр `respawn 3600 30 0` для https-dns-proxy
 обеспечивает неограниченные попытки запуска после падения. Отдельная проверка
 зависания описана в разделе DNS. Скрипт ucode выбирает поддерживаемые режимы
-Wi-Fi, затем выполняется `customization()` и сохраняются настройки UCI.
+Wi-Fi. Затем `98-owmb-router` применяет настройки конкретного роутера,
+а `99-owmb-custom` (при наличии) выполняет пользовательский скрипт.
 Метка сборки переносится в сведения о релизе и баннер.
 
 | Конфигурация на роутере | Назначение |
@@ -1125,9 +1274,9 @@ luci-proto-amneziawg и luci-proto-ipip. Для выбранных типов Ac
 ### Сборка и обновление роутеров
 
 ```sh
-./build_router_images.py
-./build_router_images.py Spine01 Leaf01 -j 2
-./upgrade_routers.py
+./scripts/build_router_images.py
+./scripts/build_router_images.py Spine01 Leaf01 -j 2
+./scripts/upgrade_routers.py
 ```
 
 ImageBuilder выбирается по эффективной версии и board, APK - по версии и
@@ -1138,7 +1287,7 @@ ImageBuilder выбирается по эффективной версии и bo
 или распознаваемое имя роутера; для однозначного выбора можно указать оба:
 
 ```sh
-./upgrade_routers.py "$(git rev-parse --short HEAD)" Spine01 Leaf01
+./scripts/upgrade_routers.py "$(git rev-parse --short HEAD)" Spine01 Leaf01
 ```
 
 Порядок обновления: leaf, затем mesh hubs, затем `main_router`. После подтверждения
@@ -1148,24 +1297,136 @@ ImageBuilder выбирается по эффективной версии и bo
 ### Ключи и секреты
 
 Для обычных секретов и приватного ключевого материала используются разные
-мастер-ключи (`secrets_key_path` и `materials_key_path`). Маркеры
-`OWMB_ENC_SECRET_V1` и `OWMB_ENC_MATERIAL_V1` используют ChaCha20-Poly1305
-со случайным nonce и аутентификацией. Не публикуйте мастер-ключи, расшифрованные
-профили, staging-каталоги или прошивки с приватным материалом.
+мастер-ключи (`secrets_key_path` и `materials_key_path`). Зашифрованные
+маркеры используют ChaCha20-Poly1305 со случайным nonce и аутентификацией.
+Не публикуйте мастер-ключи, расшифрованные профили, staging-каталоги или
+прошивки с приватным материалом.
 
-Для создания зашифрованного значения в интерактивном терминале:
+| Категория | Открытый формат для редактирования | Зашифрованный формат |
+| --- | --- | --- |
+| Пароль или другой секрет | `OWMB_PLAIN_SECRET_V1` | `OWMB_ENC_SECRET_V1` |
+| Приватный ключ | `OWMB_PLAIN_MATERIAL_V1` | `OWMB_ENC_MATERIAL_V1` |
+
+Например, для ручного редактирования `config.json` (фрагмент JSON):
+
+```json
+{
+    "key": "OWMB_PLAIN_SECRET_V1{Example-Password}"
+}
+```
+
+Или для импорта существующего приватного ключа в соответствующий `.key`-файл
+в `materials/` (значение ниже условное, не реальный ключ):
+
+```text
+OWMB_PLAIN_MATERIAL_V1{existing-private-key}
+```
+
+Затем зашифруйте отмеченные значения из корня репозитория:
+
+```sh
+python3 -m tools.secrets encrypt-secrets config.json
+python3 -m tools.secrets encrypt-materials materials/
+# Или обе категории одновременно:
+python3 -m tools.secrets encrypt-all config.json materials/
+```
+
+Повторное шифрование уже зашифрованных маркеров не меняет их содержимое.
+Шифруются именно отмеченные значения, а не все открытые строки. Перед
+обычной генерацией необходимо зашифровать plaintext-маркеры; неизвестные
+форматы также отклоняются. Обычные строки конфигурации без маркеров
+по-прежнему допустимы там, где их допускает схема.
+
+Для редактирования существующих зашифрованных значений используйте:
+
+```sh
+python3 -m tools.secrets decrypt-marked-secrets config.json
+python3 -m tools.secrets decrypt-marked-materials materials/
+# Или обе категории:
+python3 -m tools.secrets decrypt-marked-all config.json materials/
+```
+
+После редактирования повторите соответствующую команду `encrypt-*`.
+`decrypt-marked-*` заменяет зашифрованную обёртку на открытую, тогда как
+`decrypt-*` полностью убирает обёртку и выдаёт обычное открытое значение.
+Например, `decrypt-all config.json materials/` расшифрует обе категории
+без сохранения маркеров; `encrypt-all` не зашифрует их автоматически обратно.
+Все пакетные команды изменяют указанные файлы на месте, не атомарно для
+всего дерева. Для JSON обрабатываются значения строк, сохраняется структура
+и корректное экранирование кавычек, обратных слешей и переносов строк.
+Изменённый JSON записывается заново с отступом 4. Не коммитьте открытые
+значения и не расшифровывайте оригиналы для обычного экспорта.
+
+Синтаксис plaintext-маркера простой: внешние пробельные символы внутри
+фигурных скобок отбрасываются; литеральная закрывающая скобка `}` не
+поддерживается. Для произвольного значения используйте прямой ввод
+(в TTY обычный пароль вводится скрыто; stdin передаёт точные байты):
 
 ```sh
 python3 -m tools.secrets encrypt
 python3 -m tools.secrets encrypt-material
+python3 -m tools.secrets encrypt-material < /path/to/private-key
+python3 -m tools.secrets --help
 ```
 
-Шифруются явно отмеченные значения, а не весь репозиторий.
-CLI также поддерживает пакетную обработку явных plaintext-маркеров,
-расшифровку и `assert-no-markers`. Обычная генерация не принимает неизвестный
-или устаревший формат закрытого материала как повод незаметно сменить ключи.
-Повторная генерация использует имеющийся материал, если он корректен.
-Храните резервные копии внешних мастер-ключей отдельно от зашифрованных файлов.
+`--wrap N` задаёт ширину строк шифртекста; по умолчанию 0 (одна строка).
+При ручной вставке в JSON переносы нужно экранировать, пакетная команда
+делает это сама. `decrypt-marked-*` отклоняет значения с `}` и секреты с
+краевыми пробелами, которые нельзя без потерь поместить в plaintext-маркер.
+Для PEM-материалов при редактировании учитывайте нормализацию краевых
+пробелов; прямой экспорт сохраняет расшифрованное значение.
+
+Расшифровка требует уже существующего мастер-ключа и не создаёт его при
+отсутствии. Шифрование может создать отсутствующий ключ. Если ключ потерян,
+восстановите его резервную копию: создание нового не расшифрует старые данные.
+Все три пути (`ssh_key_dir`, `secrets_key_path`, `materials_key_path`) должны
+находиться вне репозитория. Храните резервные копии внешних мастер-ключей
+отдельно от зашифрованных файлов. Не передавайте секреты аргументами shell.
+
+#### Экспорт клиентских VPN-профилей
+
+В сгенерированных профилях приватный материал представлен зашифрованными
+маркерами OWMB; такой файл не предназначен для непосредственного импорта
+в WireGuard, AmneziaWG или OpenVPN. Получите обычный профиль, расшифровав
+текст в новый файл вне репозитория, например для пользователей из demo config:
+
+```sh
+umask 077
+export_dir=$(mktemp -d)
+python3 -m tools.secrets decrypt \
+    < generated/routers/spine01/files/etc/wireguard/AdminWG/clients/AdminLaptop.conf \
+    > "$export_dir/AdminLaptop.conf"
+python3 -m tools.secrets decrypt \
+    < generated/routers/accessonly01/files/etc/wireguard/MobileAWG/clients/MobileUser01.conf \
+    > "$export_dir/MobileUser01.conf"
+python3 -m tools.secrets decrypt \
+    < generated/routers/spine02/files/etc/openvpn/OpsOVPN/clients/OpsLaptop.ovpn \
+    > "$export_dir/OpsLaptop.ovpn"
+python3 -m tools.secrets assert-no-markers "$export_dir"
+```
+
+Исходные файлы не изменяются. Используйте профиль только после успешной
+расшифровки; передайте его предназначенному пользователю защищённым способом
+и удалите временную копию. `assert-no-markers` проверяет остаточные маркеры,
+но не доказывает отсутствие открытых секретов. Для JSON используйте пакетную
+обработку копии, а не текстовую подстановку через stdin.
+
+#### Жизненный цикл идентичности
+
+| Операция | Поведение |
+| --- | --- |
+| Повторная генерация | Существующие валидные материалы сохраняются |
+| Добавление Access-пользователя | Создаются отсутствующие материалы |
+| Перестановка пользователей | Явные IP/CN и имена сохраняют идентичность |
+| Удаление пользователя | Профиль исчезает из `generated/`, материалы остаются |
+| Изменение OpenVPN CN | Старая пара сертификат/ключ не переиздаётся автоматически; проверка CN завершится ошибкой |
+| `--force` | Пересоздаются инфраструктурные ключи Mesh/EXIT, не Access |
+| Потеря мастер-ключа | Для расшифровки требуется восстановить прежний ключ |
+
+После передеплоя удалённый WG/AWG-пользователь отсутствует в списке peers.
+Удаление OpenVPN-профиля само по себе **не отзывает выданный сертификат**:
+генератор не создаёт CRL и не проверяет CN по списку разрешённых пользователей
+на работающем OpenVPN. Это ограничение текущей реализации, не гарантия отзыва.
 
 ### SSH-псевдонимы
 
@@ -1198,10 +1459,10 @@ ssh -F ~/.ssh/mesh-demo/config server_egr01_node
 измеренная пропускная способность, не гарантия доступной полосы.
 
 ```sh
-./collect_link_speeds.py --list-targets
-./collect_link_speeds.py -j 4 --iperf-time 5
-./render_topology_2d.py
-./render_topology_3d.py
+./scripts/collect_link_speeds.py --list-targets
+./scripts/collect_link_speeds.py -j 4 --iperf-time 5
+./scripts/render_topology_2d.py
+./scripts/render_topology_3d.py
 ```
 
 По умолчанию измеряются реально сгенерированные связи (`--topology-source generated`).
@@ -1218,8 +1479,8 @@ ssh -F ~/.ssh/mesh-demo/config server_egr01_node
 без интерактивных измерений. Для отображения только проектного графа:
 
 ```sh
-./render_topology_2d.py --topology-only --topology-source config
-./render_topology_3d.py --topology-only --topology-source config
+./scripts/render_topology_2d.py --topology-only --topology-source config
+./scripts/render_topology_3d.py --topology-only --topology-source config
 ```
 
 Результаты по умолчанию в `topology/topology-2d.html`, `topology/topology-2d.svg`
@@ -1232,12 +1493,12 @@ ssh -F ~/.ssh/mesh-demo/config server_egr01_node
 Команды чтения версий, диагностики и управления:
 
 ```sh
-./run_routers.py
-./run_routers.py uptime
-./run_servers.py
-./run_servers.py --servers EGR01,REV01 uptime
-./run_servers.py 'systemctl --failed'
-./deploy_servers.py --check EGR01
+./scripts/run_routers.py
+./scripts/run_routers.py uptime
+./scripts/run_servers.py
+./scripts/run_servers.py --servers EGR01,REV01 uptime
+./scripts/run_servers.py 'systemctl --failed'
+./scripts/deploy_servers.py --check EGR01
 python3 -m tools.validate -v
 ```
 
@@ -1263,8 +1524,15 @@ NAT-сессий между EXIT и гарантированное раздел�
 
 ```text
 config.json                 Network description
-routers/example/            OpenWrt templates and runtime services
-servers/example/            Linux EXIT templates and runtime services
+templates/router/           OpenWrt templates and runtime services
+templates/server/           Linux EXIT templates and runtime services
+materials/                  Persistent cryptographic material
+custom/                     User router scripts
+packages/local/             Persistent local APKs
+packages/cache/             Versioned downloaded APK cache
+generated/routers/          Disposable router trees
+generated/servers/          Disposable server trees
+scripts/                    Operator commands
 tools/                      Model, generators, validators, management tools
 grafana/                    Compose, datasource and dashboard provisioning
 topology/                   Topology templates and demonstration views
@@ -1273,7 +1541,7 @@ docs/repocontext/           Development contracts and evidence
 AGENTS.md                   Development entry point
 ```
 
-Целевые каталоги `routers/<name>` и `servers/<name>` создаются генератором.
+Целевые каталоги `generated/routers/<name>` и `generated/servers/<name>` создаются генератором.
 Локальные кэши, firmware, отчёты, SQLite и данные Grafana не являются исходной
 конфигурацией. Храните реальные секреты и сгенерированные закрытые артефакты
 в соответствии со своей политикой доступа.

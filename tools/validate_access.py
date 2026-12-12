@@ -10,10 +10,8 @@ from .awg_model import awg_conf_lines, awg_uci_options
 from .config_exit_model import lan_subnet_prefix
 from .config_model import AwgOptions, ConfigData
 from .default import (
-    ACCESS_HOST_START,
     ACCESS_SERVER_HOST,
     ACCESS_SUBNET_CIDR,
-    CLIENT_TUNNEL_CIDR,
     DEFAULT_ALLOWED_IPS_TEXT,
     KEEPALIVE,
     OPENVPN_CLIENT_PROTO,
@@ -128,12 +126,8 @@ def validate_wireguard_access(
                 iface, f"access {router_name}/{group.name}"
             )
 
-            for idx, user_name in enumerate(group.users):
-                client_ip = host_ip_in_prefix(
-                    group.subnet,
-                    ACCESS_HOST_START + idx,
-                    CLIENT_TUNNEL_CIDR,
-                )
+            for user_name in group.users:
+                client_ip = group.user_ips[user_name] + "/32"
                 peer = find_access_peer_block(
                     parsed, group.name, user_name, group.protocol
                 )

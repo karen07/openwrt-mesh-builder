@@ -3,9 +3,13 @@
 Use Documentation-Driven Development (DDD). The simplest sufficient solution
 is the project rule: preserve correctness and necessary complexity; avoid
 speculative abstractions, dependencies and duplicate implementations.
+Apply CORE's operational contract and two-sided review/stop policy. Retrieve
+accepted operating constraints from CONTEXT and local owners before adding
+or removing error handling.
 
 Only the current implementation is supported across the repository. Do not
-add automatic migrations, old-format readers or historical cleanup branches.
+add automatic migrations, old-format readers or historical cleanup branches
+in normal operation. The explicit v1-to-v2 migration script is the sole exception.
 Regenerate disposable artifacts; reject unsupported installations before
 mutation. Preserve current-format keys, user customization, unrelated host
 resources and normal recovery of current managed state.
@@ -31,7 +35,7 @@ resources and normal recovery of current managed state.
 - Preserve key identity, customization and unrelated host resources. Never
   publish secret material or expand a scoped task into unrelated refactoring.
 - Verify positive, negative and cross-component cases. Use
-  `./tools/check_config_coverage.py` for schema examples and
+  `./tools/check_config_coverage.py` for schema and scenario examples and
   `python3 -m tools.validate` for generated artifacts. Target execution is
   separate evidence. Report failed, skipped or unavailable checks.
 - Use the local SYNC workflow to update affected contracts and evidence. Keep

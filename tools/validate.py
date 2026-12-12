@@ -3,7 +3,6 @@ import sys
 
 sys.dont_write_bytecode = True
 import argparse
-from pathlib import Path
 
 from .config_builder import build_config_data
 from .config_io import load_json_config
@@ -57,11 +56,6 @@ def main(
         description="Validation script for generated mesh/exit/access configs"
     )
     ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
-    ap.add_argument(
         "-v",
         "--verbose",
         action="store_true",
@@ -71,9 +65,9 @@ def main(
 
     set_verbose(args.verbose)
 
-    raw_cfg = load_json_config(Path(args.config))
+    raw_cfg = load_json_config(CONFIG_PATH)
     cfg = build_config_data(raw_cfg, country_domains=country_domains)
-    validate_encrypted_config_secrets(raw_cfg, "config", Path(args.config))
+    validate_encrypted_config_secrets(raw_cfg, "config", CONFIG_PATH)
     validate_raw_router_package_policy(raw_cfg, cfg)
 
     need("wg", "openssl")

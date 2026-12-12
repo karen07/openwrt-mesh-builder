@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 from pathlib import Path
 
@@ -80,11 +83,6 @@ def parse_args() -> argparse.Namespace:
         )
     )
     ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
-    ap.add_argument(
         "--ssh-timeout",
         type=int,
         default=SSH_TIMEOUT,
@@ -117,7 +115,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    cfg = load_json_config(Path(args.config))
+    cfg = load_json_config(CONFIG_PATH)
     servers = selected_servers(cfg, [args.servers] if args.servers else [])
 
     if not servers:
@@ -128,14 +126,14 @@ def main() -> None:
             servers=servers,
             command=command_from_argv(args.command),
             ssh_timeout=args.ssh_timeout,
-            config_path=args.config,
+            config_path=CONFIG_PATH,
             server_ssh_mode=args.server_ssh_mode,
         )
     else:
         rc = show_server_versions(
             servers=servers,
             ssh_timeout=args.ssh_timeout,
-            config_path=args.config,
+            config_path=CONFIG_PATH,
             server_ssh_mode=args.server_ssh_mode,
         )
 

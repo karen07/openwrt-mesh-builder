@@ -1,4 +1,5 @@
 {
+    "layout_version": 2,
     "openwrt_version": "25.12.6",
     "ssh_key_dir": "~/.ssh/router-autoinstall-demo",
     "secrets_key_path": "~/.ssh/router-autoinstall-demo/secrets.key",
@@ -70,8 +71,14 @@
                     "port": 45110,
                     "subnet": "10.201.1.0/24",
                     "users": [
-                        "AdminLaptop",
-                        "AdminPhone"
+                        {
+                            "name": "AdminLaptop",
+                            "ip": "10.201.1.2"
+                        },
+                        {
+                            "name": "AdminPhone",
+                            "ip": "10.201.1.3"
+                        }
                     ],
                     "allow_to_router": [
                         "all"
@@ -87,8 +94,14 @@
                     "port": 45111,
                     "subnet": "10.201.2.0/24",
                     "users": [
-                        "GuestPhone",
-                        "GuestTablet"
+                        {
+                            "name": "GuestPhone",
+                            "ip": "10.201.2.2"
+                        },
+                        {
+                            "name": "GuestTablet",
+                            "ip": "10.201.2.3"
+                        }
                     ]
                 }
             ],
@@ -171,7 +184,8 @@
                         "6,1.1.1.1"
                     ]
                 }
-            ]
+            ],
+            "public_endpoint": "203.0.113.11"
         },
         {
             "name": "Spine02",
@@ -190,8 +204,14 @@
                     "port": 46210,
                     "subnet": "10.201.11.0/24",
                     "users": [
-                        "OpsLaptop",
-                        "OpsPhone"
+                        {
+                            "name": "OpsLaptop",
+                            "cn": "client1"
+                        },
+                        {
+                            "name": "OpsPhone",
+                            "cn": "client2"
+                        }
                     ],
                     "allow_to_lan": [
                         "Spine01",
@@ -205,13 +225,17 @@
                     "port": 46211,
                     "subnet": "10.201.12.0/24",
                     "users": [
-                        "GuestNotebook"
+                        {
+                            "name": "GuestNotebook",
+                            "cn": "client1"
+                        }
                     ]
                 }
             ],
             "exit_route": {
                 "mode": "DIRECT"
-            }
+            },
+            "public_endpoint": "203.0.113.12"
         },
         {
             "name": "Spine03",
@@ -233,7 +257,8 @@
             "wifi_6g": {
                 "ssid": "Example-Spine03-6G",
                 "key": "Example-Spine03-6G"
-            }
+            },
+            "public_endpoint": "203.0.113.13"
         },
         {
             "name": "AccessOnly01",
@@ -255,8 +280,14 @@
                     "port": 47310,
                     "subnet": "10.201.21.0/24",
                     "users": [
-                        "MobileUser01",
-                        "MobileUser02"
+                        {
+                            "name": "MobileUser01",
+                            "ip": "10.201.21.2"
+                        },
+                        {
+                            "name": "MobileUser02",
+                            "ip": "10.201.21.3"
+                        }
                     ],
                     "awg": {
                         "jc": 6,
@@ -275,8 +306,15 @@
                         "i3": "",
                         "i4": "",
                         "i5": "",
+                        "header_protection_key": "LweskPj9QKyZcnNpvz9WGXUaCvjHaE7VrhoQC56ngJc=",
+                        "rekey_after_time": "108-137",
+                        "rekey_timeout": "4-7",
+                        "reject_after_time": "178-199",
+                        "keepalive_timeout": "8-13",
+                        "max_handshake_attempts": "17-21",
                         "random_trailers": true,
-                        "disable_cookies": false
+                        "disable_cookies": false,
+                        "persistent_keepalive": "24-29"
                     },
                     "allow_to_router": [
                         "Leaf03"
@@ -289,7 +327,10 @@
                     "port": 47311,
                     "subnet": "10.201.22.0/24",
                     "users": [
-                        "PartnerDevice01"
+                        {
+                            "name": "PartnerDevice01",
+                            "ip": "10.201.22.2"
+                        }
                     ],
                     "awg": {
                         "jc": 3,
@@ -324,7 +365,8 @@
             "exit_route": {
                 "mode": "SPLIT_FAIL_CLOSED",
                 "exit": "EGR02"
-            }
+            },
+            "public_endpoint": "203.0.113.31"
         },
         {
             "name": "AccessOnly02",
@@ -346,7 +388,10 @@
                     "port": 47410,
                     "subnet": "10.201.31.0/24",
                     "users": [
-                        "BackupMobileUser01"
+                        {
+                            "name": "BackupMobileUser01",
+                            "ip": "10.201.31.2"
+                        }
                     ],
                     "awg": {
                         "jc": 4,
@@ -364,7 +409,14 @@
                         "i2": "<r 48>",
                         "i3": "",
                         "i4": "",
-                        "i5": ""
+                        "i5": "",
+                        "header_protection_key": "5bFYYD4pCmpM7tmEfHqIsXK43k5qml8q2IvLn9jB3vc=",
+                        "rekey_after_time": "112-136",
+                        "rekey_timeout": "5-7",
+                        "reject_after_time": "177-205",
+                        "keepalive_timeout": "9-14",
+                        "max_handshake_attempts": "19-23",
+                        "persistent_keepalive": "22-27"
                     },
                     "allow_to_router": [
                         "Spine01"
@@ -377,7 +429,8 @@
             "exit_route": {
                 "mode": "EXIT_FAIL_OPEN",
                 "exit": "PUB01"
-            }
+            },
+            "public_endpoint": "203.0.113.32"
         },
         {
             "name": "Leaf01",
@@ -445,27 +498,13 @@
     ],
     "mesh_hubs": [
         {
-            "name": "Spine01",
-            "listen_ip": "203.0.113.11"
+            "name": "Spine01"
         },
         {
-            "name": "Spine02",
-            "listen_ip": "203.0.113.12",
-            "access_only": false
+            "name": "Spine02"
         },
         {
-            "name": "Spine03",
-            "listen_ip": "203.0.113.13"
-        },
-        {
-            "name": "AccessOnly01",
-            "listen_ip": "203.0.113.31",
-            "access_only": true
-        },
-        {
-            "name": "AccessOnly02",
-            "listen_ip": "203.0.113.32",
-            "access_only": true
+            "name": "Spine03"
         }
     ],
     "exit_hubs": [

@@ -1,20 +1,15 @@
 #!/usr/bin/env python3
-from pathlib import Path
 
 from .config_model import ConfigData
 from .default import (
-    FIREWALL_MARKER,
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_WIREGUARD,
 )
 from .file_ops import read
 from .layout import router_path
 from .materials import (
-    require_encrypted_material,
     stored_key_material,
-    wireguard_private_key_plaintext,
 )
-from .process import die
 from .uci import parse_uci_block, render_uci_block, split_uci_blocks
 
 
@@ -55,14 +50,6 @@ def find_access_peer_block(
     return None
 
 
-def split_text_by_marker(text: str, path: Path) -> tuple[str, str]:
-    lines = text.splitlines(keepends=True)
-    for i, line in enumerate(lines):
-        if line.rstrip("\n") == FIREWALL_MARKER:
-            return "".join(lines[:i]), "".join(lines[i:])
-    die(f"marker not found in {path}: {FIREWALL_MARKER}")
-
-
 def parse_network_part(cfg: ConfigData, router: str) -> dict[str, dict[str, object]]:
     path = router_path(cfg, router, "network")
     if not path.exists():
@@ -85,19 +72,6 @@ def load_existing_network_cfgs(
     cfg: ConfigData,
 ) -> dict[str, dict[str, dict[str, object]]]:
     return {router: parse_network_part(cfg, router) for router in cfg.router_names}
-
-
-def get_interface_private_key(
-    cfg_by_name: dict[str, dict[str, object]],
-    iface: str,
-) -> str | None:
-    for block in cfg_by_name.values():
-        if block.get("type") == "interface" and block.get("name") == iface:
-            value = block["options"].get("private_key")
-            if value:
-                require_encrypted_material(value, f"network_part.{iface}.private_key")
-            return wireguard_private_key_plaintext(value) if value else None
-    return None
 
 
 def get_interface_option(

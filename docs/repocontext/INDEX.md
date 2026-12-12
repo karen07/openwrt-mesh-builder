@@ -12,10 +12,10 @@ workflow. [README](../../README.md) is the human-facing Russian guide.
 | VPN users, ACL, DHCP, Wi-Fi, PPPoE | [Access](components/access.md) | topology, firewall, materials, dns, monitoring |
 | fw4, iptables, ipset, NAT, nDPI | [Firewall](components/firewall.md) | exit, deployment, monitoring |
 | Local names, upstream, DoH recovery, national domains | [DNS](components/dns.md) | access, exit, provisioning |
-| JSON, clean, APK, firmware, validation | [Provisioning](components/provisioning.md) | all generated consumers |
+| JSON, layout, migrate, firstboot, APK, firmware, validation | [Provisioning](components/provisioning.md) | all generated consumers |
 | VPS, preflight, networkd, systemd, deploy | [Deployment](components/server-deployment.md) | firewall, topology, materials, monitoring |
-| Encryption, private material, SSH identity | [Materials](components/materials.md) | provisioning, deployment, access |
-| Counters, snapshots, SQLite, Grafana | [Monitoring](components/monitoring.md) | firewall, deployment, operations |
+| Encryption, permanent material, PKI, SSH identity | [Materials](components/materials.md) | provisioning, deployment, access |
+| Counters, snapshots, SQLite, Grafana start | [Monitoring](components/monitoring.md) | firewall, deployment, operations |
 | Logs, watchdog, SSH, iperf, graph rendering | [Operations](components/operations.md) | topology, exit, dns, deployment |
 
 Use [MANIFEST](MANIFEST.json) for exact source ownership/dependencies and

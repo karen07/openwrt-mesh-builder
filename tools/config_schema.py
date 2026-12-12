@@ -6,7 +6,6 @@ from .default import (
     ACCESS_POLICY_TRANSIT,
     ACCESS_POLICY_TRUSTED,
     CONFIG_KEY_ACCESS,
-    CONFIG_KEY_ACCESS_ONLY,
     CONFIG_KEY_ALLOW_TO_LAN,
     CONFIG_KEY_ALLOW_TO_ROUTER,
     CONFIG_KEY_ARCH,
@@ -62,6 +61,7 @@ from .package_model import validate_config_package_list
 from .process import die
 
 CONFIG_KEYS = {
+    "layout_version",
     CONFIG_KEY_SSH_KEY_DIR,
     CONFIG_KEY_SECRETS_KEY_PATH,
     CONFIG_KEY_MATERIALS_KEY_PATH,
@@ -78,6 +78,7 @@ CONFIG_KEYS = {
 DEVICE_PROFILE_KEYS = {CONFIG_KEY_BOARD, CONFIG_KEY_ARCH}
 
 ROUTER_KEYS = {
+    "public_endpoint",
     CONFIG_KEY_NAME,
     CONFIG_KEY_OPENWRT_VERSION,
     CONFIG_KEY_DEVICE_PROFILE,
@@ -99,11 +100,7 @@ PPPOE_KEYS = {CONFIG_KEY_USERNAME, CONFIG_KEY_PASSWORD, CONFIG_KEY_MTU}
 DHCP_HOST_KEYS = {"name", "ip", "mac", "dhcp_options"}
 WIFI_CONFIG_KEYS = (CONFIG_KEY_WIFI_2G, CONFIG_KEY_WIFI_5G, CONFIG_KEY_WIFI_6G)
 
-MESH_HUB_KEYS = {
-    CONFIG_KEY_NAME,
-    CONFIG_KEY_LISTEN_IP,
-    CONFIG_KEY_ACCESS_ONLY,
-}
+MESH_HUB_KEYS = {CONFIG_KEY_NAME}
 
 EXIT_HUB_KEYS = {
     CONFIG_KEY_NAME,
@@ -148,6 +145,7 @@ CONFIG_OBJECT_KEYS = {
     "routers[].dhcp_hosts[]": DHCP_HOST_KEYS,
     "routers[].access[]": ACCESS_KEYS,
     "routers[].access[].awg": AWG_KEYS,
+    "routers[].access[].users[]": {"name", "ip", "cn"},
     "mesh_hubs[]": MESH_HUB_KEYS,
     "exit_hubs[]": EXIT_HUB_KEYS,
     "exit_route": DEFAULT_EXIT_ROUTE_KEYS,
@@ -169,7 +167,6 @@ CONFIG_FIELD_CHOICES = {
     "routers[].exit_route.devices[].mode": (DEVICE_ROUTING_MODES, None),
     "routers[].access[].protocol": (ACCESS_PROTOCOLS, str.lower),
     "routers[].access[].policy": (ACCESS_POLICIES, str.lower),
-    "mesh_hubs[].access_only": ({True, False}, None),
     "routers[].exit_route.devices[].disabled": ({True, False}, None),
     "routers[].access[].awg.random_trailers": ({True, False}, None),
     "routers[].access[].awg.disable_cookies": ({True, False}, None),
@@ -224,6 +221,8 @@ def validate_auto_exit_shape(value: object, where: str) -> None:
 
 def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
     require_known_keys(raw_cfg, "config", CONFIG_KEYS)
+    if type(raw_cfg.get("layout_version")) is not int or raw_cfg["layout_version"] != 2:
+        die("config.layout_version must be 2; migrate v1 explicitly")
 
     if CONFIG_KEY_EXIT_ROUTE in raw_cfg:
         default_route = raw_cfg[CONFIG_KEY_EXIT_ROUTE]
@@ -399,10 +398,6 @@ def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
             name = raw.get(CONFIG_KEY_NAME, idx)
             where = f"mesh_hubs[{name}]"
             require_known_keys(raw, where, MESH_HUB_KEYS)
-            access_only = raw.get(CONFIG_KEY_ACCESS_ONLY)
-            if access_only is not None and not isinstance(access_only, bool):
-                die(f"{where}.access_only must be a boolean")
-
     raw_exit_hubs = raw_cfg.get(CONFIG_KEY_EXIT_HUBS, [])
     if raw_exit_hubs is not None:
         if not isinstance(raw_exit_hubs, list):

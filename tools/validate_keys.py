@@ -22,7 +22,6 @@ from .materials import wireguard_private_key_plaintext
 from .network_config import find_access_peer_block, get_interface_option
 from .openvpn_model import (
     check_cert_cn,
-    openvpn_client_cn,
     openvpn_inline_material,
     validate_openvpn_inline_material,
     verify_key_matches_cert,
@@ -63,7 +62,7 @@ def parse_tunnel_conf(path: Path) -> dict[str, dict[str, str]]:
             sections[current][key] = v.strip()
             continue
 
-        die(f"{path}:{lineno}: cannot parse line: {raw!r}")
+        die(f"{path}:{lineno}: cannot parse tunnel config line")
 
     return sections
 
@@ -83,8 +82,8 @@ def public_key_or_die(priv: str, where: str) -> str:
         return derive_public_key(wireguard_private_key_plaintext(priv))
     except SystemExit:
         raise
-    except Exception as e:
-        die(f"{where}: invalid WireGuard/AmneziaWG private key: {e}")
+    except Exception:
+        die(f"{where}: invalid WireGuard/AmneziaWG private key")
 
 
 def verify_private_public(priv: str, expected_pub: str, where: str) -> None:
@@ -136,7 +135,7 @@ def validate_openvpn_certs(cfg: ConfigData) -> None:
             )
 
             clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
-            for idx, user_name in enumerate(group.users, start=1):
+            for user_name in group.users:
                 ovpn_path = clients_dir / f"{user_name}.ovpn"
                 text = read(ovpn_path)
 
@@ -150,7 +149,7 @@ def validate_openvpn_certs(cfg: ConfigData) -> None:
                     ca_pem_text=client_ca,
                     cert_pem_text=client_cert,
                     key_pem_text=client_key,
-                    expected_cn=openvpn_client_cn(idx),
+                    expected_cn=group.user_cns[user_name],
                     log=vprint,
                 )
 

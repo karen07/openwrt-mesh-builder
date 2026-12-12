@@ -24,7 +24,6 @@ from .config_schema import (
 )
 from .default import (
     ACCESS_SUBNET_CIDR,
-    CONFIG_KEY_ACCESS_ONLY,
     CONFIG_KEY_ARCH,
     CONFIG_KEY_BOARD,
     CONFIG_KEY_DEVICE_PROFILE,
@@ -68,14 +67,6 @@ from .net_model import (
 )
 from .package_model import normalize_config_package_list
 from .process import die
-
-
-def load_bool(value: object, where: str, *, default: bool = False) -> bool:
-    if value is None:
-        return default
-    if not isinstance(value, bool):
-        die(f"{where} must be a boolean")
-    return value
 
 
 def load_config_packages(raw_cfg: dict[str, object]) -> list[str]:
@@ -235,6 +226,18 @@ def load_mesh_hubs_and_access_endpoints(
     seen_slugs: dict[str, str] = {}
     seen_listen_ips: dict[str, str] = {}
 
+    for router in raw_cfg.get(CONFIG_KEY_ROUTERS, []):
+        if "public_endpoint" not in router:
+            continue
+        name = router[CONFIG_KEY_NAME]
+        ip = normalize_listen_ip(
+            router["public_endpoint"], f"routers[{name}].public_endpoint"
+        )
+        if not ip or ip in seen_listen_ips:
+            die(f"invalid or duplicate public endpoint for {name}: {ip}")
+        seen_listen_ips[ip] = name
+        access_endpoints[name] = ip
+
     raw_list = raw_cfg.get(CONFIG_KEY_MESH_HUBS, [])
     if not isinstance(raw_list, list):
         die("config key 'mesh_hubs' must be a list")
@@ -265,26 +268,9 @@ def load_mesh_hubs_and_access_endpoints(
         seen_names.add(name)
         seen_slugs[slug] = name
 
-        access_only = load_bool(raw.get(CONFIG_KEY_ACCESS_ONLY), f"{where}.access_only")
-        listen_ip = normalize_listen_ip(
-            raw.get(CONFIG_KEY_LISTEN_IP),
-            f"{where}.listen_ip",
-        )
+        listen_ip = access_endpoints.get(name)
         if not listen_ip:
-            die(f"{where}.listen_ip must be a non-empty IPv4 address")
-        other_name = seen_listen_ips.get(listen_ip)
-        if other_name is not None:
-            die(
-                f"duplicate mesh_hubs.listen_ip {listen_ip}: "
-                f"{name} conflicts with {other_name}"
-            )
-        seen_listen_ips[listen_ip] = name
-        access_endpoints[name] = listen_ip
-
-        if access_only:
-            # Access-only entries provide public endpoints for access services,
-            # but they are not real mesh hubs and do not consume infra AWG ports.
-            continue
+            die(f"{where}: router needs public_endpoint")
 
         require_linux_iface_name(
             f"{name}Out",

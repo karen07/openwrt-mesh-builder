@@ -14,55 +14,54 @@ router's global EXIT policy, not per-LAN-device settings. See [firewall](firewal
 
 `config_builder.py#build_config_data`, `config_loaders.py`, `access_model.py`
 validate group name, protocol, policy, port, subnet, users and ACL. Router
-must have public access endpoint (spine or access_only). WG, AWG, OpenVPN x
+must declare `public_endpoint`; membership in `mesh_hubs` is not required.
+WG, AWG, OpenVPN x
 trusted/transit are supported. Group ports unique per router and outside
 20000-32767 infrastructure range; names and user IDs validated, duplicate
 users rejected. Explicit remote ACL targets must exist and cannot name the
 serving router. JSON subnet is canonical a.b.c.0/24; typed AccessGroup stores
 a.b.c. LAN and Access must not overlap any other client or service network.
 `awg` belongs only to protocol amneziawg, nonempty base jc/jmin/jmax/s1-s4/h1-h4
-required; omitted optional 3.x parameters derived and validated by awg_model.
+required. `header_protection_key`, `rekey_after_time`, `rekey_timeout`,
+`reject_after_time`, `keepalive_timeout`, `max_handshake_attempts` and
+`persistent_keepalive` must be explicitly present. Optional signature strings,
+padding and booleans default in `awg_model.py`/`default.py`; no Access-specific
+automatic derivation in normal generation.
 
 ## Profile generation and retention
 
-`generate_access.py#build_access_state` creates WG/AWG server .1/24,
-client .(2 + user index)/32 and one routed allowed-IP per peer. Existing
-server material comes from UCI; client material from named profile; existing
-peer public key can be reused. Reordering users can change IP without
-changing keys. `generate_clients.py#build_wireguard_client_conf` emits public
-endpoint/port, router LAN .1 DNS, 1400 MTU and allowed IPs 0.0.0.0/0 and ::/0.
-Those client settings are not IPv6 EXIT support. Group/profile reconciliation
-removes stale files. `generate.py#main` uses access_force=False even with
-infrastructure force. See [materials](materials.md).
+Required: individual Access identities are fixed in config and independent of
+user order or deletion of other users. `config_builder.py#build_config_data`
+requires each WG/AWG user to contain exactly name and ip; IP is a unique IPv4
+host within .2-.254 of the group /24. OpenVPN users contain exactly name and cn;
+CNs are valid identifiers, unique per group, and must not equal `server`.
+Empty user lists are accepted. Names are exact unique path segments per group.
 
-OpenVPN has separate generation (`generate_clients.py#generate_openvpn_access`,
-`openvpn_model.py`, `openvpn_pki.py`). `local_ca_material` keeps per-group
-Ed25519 CA key/certificate, signs using temporary 0600 plaintext key files.
-`ensure_openvpn_server_conf` reuses existing inline cert/key unless absent or
-forced. `ensure_openvpn_client_material` reuses named profile; new CN is
-positional clientN. `validate_keys.py#validate_openvpn_certs` verifies CA,
-key correspondence, chain and expected CN in current order. Reordering can
-therefore cause CN mismatch with reused certs. TUN/subnet server pushes
-redirect-gateway def1 and LAN DNS; not a WG static IP allocator. Removal of
-a profile is not proof of certificate revocation on an already deployed server.
-Export decrypted profiles only to intended users.
+`generate_access.py#build_access_state` returns network blocks and per-router
+peer states. It creates WG/AWG server .1/24, explicit
+client IP/32 and one routed allowed-IP per peer. Server and client private
+keys come from separate named files in `materials/`; derive public keys from
+private keys, not previous generated peers. `generate_clients.py` emits the
+configured endpoint/port, router LAN .1 DNS, 1400 MTU and allowed IPs
+0.0.0.0/0 and ::/0. Those settings are not IPv6 EXIT support. Group/client
+directories are rebuilt, including empty groups. `generate.py#main` uses
+access_force=False even with infrastructure force. Persistent materials are
+not pruned when groups/users disappear. See [materials](materials.md).
+
+OpenVPN has one Ed25519 CA per group in the same permanent Access group
+layout as WG/AWG (see [materials](materials.md)). `local_ca_material`
+loads or creates CA key/certificate, signs using temporary 0600 plaintext
+key files. Server and named client certificate/key pairs are read from
+separate persistent files. New client certificates use the explicitly
+configured CN. `validate_keys.py#validate_openvpn_certs` verifies CA, key
+correspondence, chain and configured CN. Changing a user's CN while keeping
+an existing pair does not reissue automatically; validation fails. TUN/subnet
+server allocates client IPs dynamically and pushes redirect-gateway def1 and
+LAN DNS; not a WG static IP allocator. Removal of a profile is not proof of
+certificate revocation on an already deployed server. Export decrypted
+profiles only to intended users.
 
 ## Profile edge cases and external authentication
-
-`config_builder.py#build_config_data` requires the users field to be a list,
-rejects exact duplicate user names, and accepts an empty list. No explicit
-maximum user count is enforced there; the sequential WG host allocator in
-`generate_access.py#build_access_state` has no independent capacity guard.
-Do not assume the model ensures a usable /24 address for arbitrary list size.
-WG/AWG peer identity prefers existing UCI public key only when the matching
-client private profile exists; otherwise a new pair is generated. A stale
-public key with a valid private profile can fail the later correspondence
-validator. `generate_clients.py#generate_wireguard_client_files` reconciles
-group directories from peer states, so zero-user groups can have an interface
-but no retained client directory. `generated_files.py#validate_generated_files_exist`
-requires that directory even for an empty user list: generation/validation
-are inconsistent for this model-accepted case. OpenVPN groups generate a server even
-without client profiles. Protocol changes must reconcile both directory trees.
 
 `openvpn_model.py` builds proto none/device=<group> for netifd and an enabled
 OpenVPN UCI instance pointing to /etc/openvpn/<group>/server.ovpn. It embeds
@@ -90,7 +89,7 @@ reservation names case-insensitively, distinct IP/MAC, MAC format, available
 canonical LAN IP (not network/broadcast/.1). Optional dhcp_options must be
 nonempty CODE,VALUE strings, \<=256 printable ASCII excluding single quote;
 tag is lower-case host name with dns suffix if all option codes are 6,
-otherwise dhcp. `generate_dhcp.py` emits managed dhcp_part; local DNS naming
+otherwise dhcp. `generate_dhcp.py` emits generated dhcp_part; local DNS naming
 is owned by [dns](dns.md). Do not edit generated sections as source.
 
 Wi-Fi blocks wifi_2g/wifi_5g/wifi_6g configure SSID/key; omission disables
@@ -115,8 +114,7 @@ forward authorization at the destination, not a local route installation.
 Access interface names must be valid Linux interface names and unique per
 router. AWG base integer fields are coerced with int(), not strict JSON
 integer type checks; optional strings are stripped/coerced, bool flags require
-actual bool. Explicit null string option falls back to empty/default rather
-than the derived value. The same port cannot be used by another Access group even if TCP/UDP
+actual bool. Explicit null string option falls back to empty/default. The same port cannot be used by another Access group even if TCP/UDP
 differ. Port validation uses isinstance(int), unlike PPPoE MTU's exact int
 check; bool is not explicitly excluded by that predicate. See schema for
 accepted shapes. `awg_model.py#validate_awg_options` enforces runtime Jc/Jmin/
@@ -141,7 +139,7 @@ Match board WLAN path as scalar or array member, then band (2G/5G/6G). Try
 EHT, HE, VHT, HT in that order, each with 320/160/80/40/20 MHz in descending
 order; first mode present in info.modes wins. Emit UCI htmode and optional
 board default_channel, then stop at the matched board entry. Output is applied
-by firstboot UCI batch; no disabled flag or max_width check exists in ucode.
+by `97-owmb-defaults` UCI batch; no disabled flag or max_width check exists in ucode.
 It does not itself enable a radio. `load_wifi_config` only checks nonempty
 SSID/key; no radio discovery or passphrase-length enforcement in that loader.
 DHCP tag syntax checks CODE,VALUE and safe printable text, not semantic validity

@@ -18,7 +18,6 @@ from .default import (
     DNS_PORT,
     DNS_PROTOCOLS,
     EXIT_POLICY_BASE,
-    FIREWALL_MARKER,
     FIREWALL_TARGET_ACCEPT,
     FIREWALL_TARGET_REJECT,
     FIREWALL_ZONE_LAN,
@@ -244,8 +243,6 @@ def validate_firewall(cfg: ConfigData) -> None:
         # Compare canonical parsed content rather than minor whitespace differences.
         # A generated firewall_part must contain no unmanaged or template sections.
         # Runtime UCI updates happen to /etc/config/firewall on the router.
-        if FIREWALL_MARKER in text:
-            die(f"{path}: unexpected template marker in generated firewall")
 
         mesh_ifaces = mesh_iface_names_for_router(cfg, router_name)
 

@@ -5,6 +5,7 @@ sys.dont_write_bytecode = True
 from pathlib import Path
 
 from .default import (
+    MATERIALS_ROOT,
     REL,
     ROUTERS_ROOT,
     SERVER_BABELD_CONF_PREFIX,
@@ -33,8 +34,12 @@ def router_openvpn_iface_dir(cfg: object, router: str, iface_name: str) -> Path:
     return router_openvpn_root(cfg, router) / iface_name
 
 
+def router_access_material_dir(router: str, iface_name: str) -> Path:
+    return MATERIALS_ROOT / "routers" / router.lower() / "access" / iface_name
+
+
 def router_openvpn_ca_dir(cfg: object, router: str, iface_name: str) -> Path:
-    return router_openvpn_iface_dir(cfg, router, iface_name) / "ca"
+    return router_access_material_dir(router, iface_name) / "ca"
 
 
 def router_openvpn_server_conf_path(
