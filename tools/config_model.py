@@ -152,6 +152,8 @@ class AccessGroup:
     subnet: str
     port: int
     users: list[str]
+    user_ips: dict[str, str]
+    user_cns: dict[str, str]
     awg: AwgOptions | None = None
 
 

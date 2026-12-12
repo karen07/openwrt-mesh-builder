@@ -6,7 +6,6 @@ import re
 import shutil
 from pathlib import Path
 
-from .change_report import log_change
 from .config_exit_model import server_client_networks, server_exit_subnets
 from .config_model import ConfigData, ExitHub, RouterExitState
 from .default import (
@@ -19,22 +18,18 @@ from .default import (
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
     SERVER_ENV_IPSET_NAME,
-    SERVER_ROOT,
     SERVER_ROUTE_PROBE_IP,
     SERVER_TEMPLATE_DIR,
-    SERVER_TEMPLATE_NAME,
     UPDATE_IPSETS_CURL_CONNECT_TIMEOUT,
     UPDATE_IPSETS_CURL_MAX_TIME,
     UPDATE_IPSETS_CURL_RETRY,
     URL_IPINFO_LITE_CSV_GZ,
     URL_IPVERSE_ASN,
 )
-from .file_ops import cp_tree, rm
 from .layout import (
     server_amneziawg_dir,
     server_babeld_conf_remote_path,
     server_client_conf_path,
-    server_dir_name,
     server_exit_dir,
     server_path,
 )
@@ -121,25 +116,9 @@ def build_server_env(
     return "\n".join(lines)
 
 
-def reconcile_server_dirs(keep_exit_names: set[str]) -> None:
-    SERVER_ROOT.mkdir(parents=True, exist_ok=True)
-    protected = {server_dir_name(name) for name in keep_exit_names}
-    protected.add(SERVER_TEMPLATE_NAME)
-
-    for child in SERVER_ROOT.iterdir():
-        if child.is_dir() and child.name not in protected:
-            rm(child)
-
-
 def ensure_server_layout(exit_name: str) -> None:
     dst = server_exit_dir(exit_name)
-    if not dst.exists():
-        if not SERVER_TEMPLATE_DIR.is_dir():
-            die(f"missing server example directory: {SERVER_TEMPLATE_DIR}")
-        log_change(f"Creating {dst} from {SERVER_TEMPLATE_DIR}")
-        shutil.copytree(SERVER_TEMPLATE_DIR, dst, copy_function=shutil.copy2)
-    else:
-        cp_tree(SERVER_TEMPLATE_DIR, dst)
+    shutil.copytree(SERVER_TEMPLATE_DIR, dst, copy_function=shutil.copy2)
 
     for p in (
         server_path(exit_name, "etc"),
@@ -155,20 +134,6 @@ def ensure_server_layout(exit_name: str) -> None:
         die(f"missing shared update-ipsets.sh: {update_src}")
     update_dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(update_src, update_dst)
-
-
-def remove_stale_server_amneziawg_confs(exit_name: str, keep_aliases: set[str]) -> None:
-    conf_dir = server_amneziawg_dir(exit_name)
-    conf_dir.mkdir(parents=True, exist_ok=True)
-    keep_files = {f"{alias}.conf" for alias in keep_aliases}
-
-    for child in conf_dir.iterdir():
-        if (
-            child.is_file()
-            and child.name.endswith(".conf")
-            and child.name not in keep_files
-        ):
-            rm(child)
 
 
 SERVER_FIREWALL_FILES = ("iptables.rules", "ip6tables.rules", "nat.rules")

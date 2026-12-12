@@ -29,10 +29,7 @@ def normalize_private_key(private_key: str) -> str:
     if len(unique) == 1:
         return unique[0]
 
-    preview = text.replace("\n", "\\n")
-    if len(preview) > 80:
-        preview = preview[:77] + "..."
-    raise ValueError(f"not a single WireGuard private key: {preview!r}")
+    raise ValueError("not a single WireGuard private key")
 
 
 def derive_public_key(private_key: str) -> str:

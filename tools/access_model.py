@@ -13,5 +13,5 @@ def router_public_host_for_access(cfg: object, router_name: str) -> str:
 
     die(
         f"access router {router_name}: cannot determine public host; "
-        f"add a mesh_hubs entry with listen_ip, or use access_only=true"
+        f"set router.public_endpoint"
     )

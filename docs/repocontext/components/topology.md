@@ -20,9 +20,9 @@ Observed in `tools/config_loaders.py#load_mesh_hubs_and_access_endpoints` and
 | Reverse EXIT | Every EXIT x public spine | EXIT |
 | EXIT ring | Global AUTO order filtered to public EXIT | Clockwise |
 
-`access_only` belongs to access_endpoints but not mesh_hubs; it is a leaf in
-the infrastructure graph. Each access endpoint has a unique nonempty IPv4
-listen address within that collection. A reverse-only EXIT is excluded from
+`routers[].public_endpoint` supplies a unique nonempty IPv4 address to the
+access_endpoints map. `mesh_hubs[]` contains only names of routers with such
+an endpoint. Public non-hubs are leaves in the infrastructure graph. A reverse-only EXIT is excluded from
 the public EXIT ring. `stable_model.py#ring_link_pairs` emits zero edges for
 one node, one edge for two, otherwise a closed ring. Links are full-duplex.
 
@@ -106,9 +106,8 @@ internet default route. `awg_model.py#awg_for_infra_direction` uses one link
 identity for S1-S4, H1-H4 and HeaderProtectionKey, and ordered source/destination
 for Jc/Jmin/Jmax, I1-I5 and timer ranges. `stable_awg_header_protection_key` is
 HMAC-SHA256 using the materials master key and domain-separated identity,
-encoded Base64. It currently fetches the key via CONFIG_PATH, so arbitrary
-`--config` callers must not assume equivalent key-path handling. Verify before
-changing alternate-config support.
+encoded Base64. It fetches the key via CONFIG_PATH, shared by standard CLI
+entrypoints.
 
 `validate_awg_options` checks option ranges, four disjoint H intervals, unsigned
 16-bit numeric/range fields, decoded 32-byte header key and S1-S4 >=12 with

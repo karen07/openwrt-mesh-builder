@@ -6,23 +6,21 @@ sys.dont_write_bytecode = True
 from .awg_model import awg_uci_options
 from .config_model import AccessGroup, AccessPeerState, AwgOptions, ConfigData
 from .default import (
-    ACCESS_HOST_START,
     ACCESS_SERVER_HOST,
     ACCESS_SUBNET_CIDR,
-    CLIENT_TUNNEL_CIDR,
     KEEPALIVE,
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
     PROTOCOL_WIREGUARD,
 )
-from .layout import router_wireguard_clients_dir
 from .materials import (
-    gen_private_key,
-    parse_existing_tunnel_conf,
+    access_key_path,
     public_key_from_private,
+    router_key_path,
+    tunnel_private_key,
 )
 from .net_model import host_ip_in_prefix
-from .network_config import find_access_peer_block, get_interface_private_key, uci_block
+from .network_config import uci_block
 from .openvpn_model import build_openvpn_access_interface_block
 from .process import die
 from .tunnel_model import mtu_uci_options
@@ -87,23 +85,17 @@ def build_access_peer_block(state: AccessPeerState) -> str:
 
 def build_access_state(
     cfg: ConfigData,
-    existing_all: dict[str, dict[str, dict[str, object]]],
     access_groups: dict[str, list[AccessGroup]],
     force: bool,
     verbose: bool,
-) -> tuple[dict[str, str], dict[str, list[AccessPeerState]], set[str]]:
+) -> tuple[dict[str, str], dict[str, list[AccessPeerState]]]:
     network_blocks = {router: "" for router in access_groups}
     states_by_router: dict[str, list[AccessPeerState]] = {
         router: [] for router in access_groups
     }
-    managed_names: set[str] = set()
 
     for router_name, groups in access_groups.items():
-        cfg_by_name = existing_all[router_name]
-
         for group in groups:
-            managed_names.add(group.name)
-
             if group.protocol == PROTOCOL_OPENVPN:
                 network_blocks[router_name] += build_openvpn_access_interface_block(
                     group.name
@@ -119,11 +111,9 @@ def build_access_state(
                 group.subnet, ACCESS_SERVER_HOST, ACCESS_SUBNET_CIDR
             )
 
-            existing_iface_priv = get_interface_private_key(cfg_by_name, group.name)
-            if existing_iface_priv is not None and not force:
-                server_priv = existing_iface_priv
-            else:
-                server_priv = gen_private_key()
+            server_priv = tunnel_private_key(
+                router_key_path(router_name, group.name, "access"), force=force
+            )
 
             server_pub = public_key_from_private(server_priv)
 
@@ -136,41 +126,12 @@ def build_access_state(
                 group.port,
             )
 
-            for idx, user_name in enumerate(group.users):
-                host = ACCESS_HOST_START + idx
-                client_ip4 = host_ip_in_prefix(group.subnet, host, CLIENT_TUNNEL_CIDR)
-
-                if force:
-                    client_priv = gen_private_key()
-                    client_pub = public_key_from_private(client_priv)
-                else:
-                    client_conf = (
-                        router_wireguard_clients_dir(cfg, router_name, group.name)
-                        / f"{user_name}.conf"
-                    )
-                    old_priv, old_pub_from_conf = parse_existing_tunnel_conf(
-                        client_conf
-                    )
-
-                    peer_block = find_access_peer_block(
-                        cfg_by_name, group.name, user_name, group.protocol
-                    )
-                    old_pub_from_uci = None
-                    if peer_block:
-                        old_pub_from_uci = peer_block.get("options", {}).get(
-                            "public_key"
-                        )
-
-                    if old_priv:
-                        client_priv = old_priv
-                        client_pub = (
-                            old_pub_from_uci
-                            or old_pub_from_conf
-                            or public_key_from_private(client_priv)
-                        )
-                    else:
-                        client_priv = gen_private_key()
-                        client_pub = public_key_from_private(client_priv)
+            for user_name in group.users:
+                client_ip4 = group.user_ips[user_name] + "/32"
+                client_priv = tunnel_private_key(
+                    access_key_path(router_name, group.name, user_name), force=force
+                )
+                client_pub = public_key_from_private(client_priv)
 
                 state = AccessPeerState(
                     router_name=router_name,
@@ -197,4 +158,4 @@ def build_access_state(
                         f"protocol={group.protocol:<10} user={user_name:<12} ip={client_ip4}"
                     )
 
-    return network_blocks, states_by_router, managed_names
+    return network_blocks, states_by_router

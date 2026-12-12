@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 from pathlib import Path
 
@@ -66,11 +69,6 @@ def parse_args() -> argparse.Namespace:
         )
     )
     ap.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to config.json (default: config.json)",
-    )
-    ap.add_argument(
         "--ssh-timeout",
         type=int,
         default=SSH_TIMEOUT,
@@ -87,7 +85,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    cfg = load_json_config(Path(args.config))
+    cfg = load_json_config(CONFIG_PATH)
     routers = build_router_order(cfg)
 
     if not routers:
@@ -98,13 +96,13 @@ def main() -> None:
             routers=routers,
             command=command_from_argv(args.command),
             ssh_timeout=args.ssh_timeout,
-            config_path=args.config,
+            config_path=CONFIG_PATH,
         )
     else:
         rc = show_router_versions(
             routers=routers,
             ssh_timeout=args.ssh_timeout,
-            config_path=args.config,
+            config_path=CONFIG_PATH,
         )
 
     sys.exit(rc)

@@ -26,9 +26,7 @@ from .default import (
 from .file_ops import read, rm, write
 from .layout import (
     router_openvpn_ca_dir,
-    router_openvpn_clients_dir,
     router_openvpn_iface_dir,
-    router_openvpn_root,
     router_openvpn_server_conf_path,
 )
 from .materials import (
@@ -46,10 +44,6 @@ FORCED_CA_ONCE: set[str] = set()
 
 def openvpn_server_cn(_router_name: str, _iface_name: str) -> str:
     return OPENVPN_SERVER_CN
-
-
-def openvpn_client_cn(client_index_1based: int) -> str:
-    return f"client{client_index_1based}"
 
 
 def extract_inline_block(text: str, tag: str) -> str | None:
@@ -236,31 +230,6 @@ def render_openvpn_uci_text(
     return f"\npackage openvpn\n\n{body}\n" if body else ""
 
 
-def reconcile_router_openvpn_layout(
-    cfg: object, router_name: str, iface_name: str
-) -> None:
-    iface_dir = router_openvpn_iface_dir(cfg, router_name, iface_name)
-    iface_dir.mkdir(parents=True, exist_ok=True)
-    (iface_dir / "ca").mkdir(parents=True, exist_ok=True)
-    (iface_dir / "clients").mkdir(parents=True, exist_ok=True)
-
-
-def reconcile_router_openvpn_dirs(
-    cfg: object,
-    router_name: str,
-    keep_iface_names: set[str],
-) -> None:
-    root = router_openvpn_root(cfg, router_name)
-    if not keep_iface_names:
-        rm(root)
-        return
-
-    root.mkdir(parents=True, exist_ok=True)
-    for child in root.iterdir():
-        if child.is_dir() and child.name not in keep_iface_names:
-            rm(child)
-
-
 def ensure_openvpn_server_conf(
     cfg: object,
     router_name: str,
@@ -279,8 +248,11 @@ def ensure_openvpn_server_conf(
     server_conf = router_openvpn_server_conf_path(
         cfg, router_name, getattr(group, "name")
     )
-    existing_text = read(server_conf) if server_conf.exists() else ""
-    _ca, existing_cert, existing_key = openvpn_inline_material(existing_text)
+    material_dir = ca_dir.parent / "server"
+    cert_path = material_dir / "cert.pem"
+    key_path = material_dir / "private.key"
+    existing_cert = read(cert_path) if cert_path.exists() else None
+    existing_key = read(key_path) if key_path.exists() else None
 
     if force or not existing_cert or not existing_key:
         server_key_text, server_cert_text = generate_ed25519_cert_signed_by_ca(
@@ -293,6 +265,8 @@ def ensure_openvpn_server_conf(
         server_cert_text = existing_cert
         server_key_text = existing_key
 
+    write_material_file(key_path, server_key_text)
+    write(cert_path, server_cert_text)
     write(
         server_conf,
         build_openvpn_server_conf(
@@ -310,29 +284,23 @@ def ensure_openvpn_client_material(
     router_name: str,
     iface_name: str,
     user_name: str,
-    client_index_1based: int,
+    cn: str,
     *,
     force: bool,
 ) -> tuple[str, str]:
-    clients_dir = router_openvpn_clients_dir(cfg, router_name, iface_name)
-    clients_dir.mkdir(parents=True, exist_ok=True)
-
-    ovpn_path = clients_dir / f"{user_name}.ovpn"
-    if ovpn_path.exists() and not force:
-        existing = read(ovpn_path)
-        _ca, existing_cert, existing_key = openvpn_inline_material(existing)
-        if existing_cert and existing_key:
-            require_encrypted_material(existing_key, str(ovpn_path))
-            return existing_key, existing_cert
-
     ca_dir = router_openvpn_ca_dir(cfg, router_name, iface_name)
+    directory = ca_dir.parent / "clients" / user_name
+    key_path = directory / "private.key"
+    cert_path = directory / "cert.pem"
+    if key_path.exists() and cert_path.exists() and not force:
+        key = read(key_path)
+        require_encrypted_material(key, str(key_path))
+        return key, read(cert_path)
     ca_key, ca_pem = local_ca_material(ca_dir=ca_dir, force=force)
-
-    return generate_ed25519_cert_signed_by_ca(
-        ca_key=ca_key,
-        ca_pem=ca_pem,
-        cn=openvpn_client_cn(client_index_1based),
-    )
+    key, cert = generate_ed25519_cert_signed_by_ca(ca_key, ca_pem, cn=cn)
+    write_material_file(key_path, key)
+    write(cert_path, cert)
+    return key, cert
 
 
 def verify_cert(ca_pem: Path, cert_pem: Path) -> None:

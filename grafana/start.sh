@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 
 OWMB_UID=$(id -u)
 OWMB_GID=$(id -g)
@@ -38,7 +38,7 @@ PYTHON
         else
             echo "Grafana: http://$bind:$port"
         fi
-        echo 'First login: admin / admin (change password). Logs: ./start-grafana.sh logs'
+        echo 'First login: admin / admin (change password). Logs: ./grafana/start.sh logs'
         ;;
     stop)
         compose stop

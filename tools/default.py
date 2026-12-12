@@ -9,15 +9,18 @@ LOCAL_TEMP_ROOT = Path.cwd()
 
 CONFIG_PATH = Path("config.json")
 
-ROUTERS_ROOT = Path("routers")
-SERVER_ROOT = Path("servers")
-SERVER_TEMPLATE_NAME = "example"
-SERVER_TEMPLATE_DIR = SERVER_ROOT / SERVER_TEMPLATE_NAME
-
-ROUTER_EXAMPLE_DIR = ROUTERS_ROOT / "example"
+GENERATED_ROOT = Path("generated")
+ROUTERS_ROOT = GENERATED_ROOT / "routers"
+SERVER_ROOT = GENERATED_ROOT / "servers"
+SERVER_TEMPLATE_DIR = Path("templates/server")
+ROUTER_EXAMPLE_DIR = Path("templates/router")
+MATERIALS_ROOT = Path("materials")
+CUSTOM_ROOT = Path("custom")
 ROUTER_FILES_DIRNAME = "files"
 ROUTER_PACKAGES_DIRNAME = "packages"
-PACKAGE_SOURCE_ROOT = Path("packages")
+PACKAGE_ROOT = Path("packages")
+PACKAGE_CACHE_ROOT = PACKAGE_ROOT / "cache"
+PACKAGE_LOCAL_ROOT = PACKAGE_ROOT / "local"
 IMAGES_DIR = Path("images")
 LINK_SPEEDS_DIR = Path("link-speeds")
 LINK_SPEEDS_TEXT_PATH = LINK_SPEEDS_DIR / "link-speeds.txt"
@@ -58,7 +61,6 @@ CONFIG_KEY_USERNAME = "username"
 CONFIG_KEY_PASSWORD = "password"
 CONFIG_KEY_MTU = "mtu"
 CONFIG_KEY_LISTEN_IP = "listen_ip"
-CONFIG_KEY_ACCESS_ONLY = "access_only"
 CONFIG_KEY_EXIT_IP = "exit_ip"
 CONFIG_KEY_PROTOCOL = "protocol"
 CONFIG_KEY_POLICY = "policy"
@@ -120,7 +122,7 @@ REL_NETWORK = Path("files/etc/config/network_part")
 REL_BABELD = Path("files/etc/config/babeld")
 REL_FIREWALL = Path("files/etc/config/firewall_part")
 REL_DHCP = Path("files/etc/config/dhcp_part")
-REL_BOOTSTRAP = Path("files/etc/uci-defaults/99-firstboot-custom")
+REL_BOOTSTRAP = Path("files/etc/uci-defaults/98-owmb-router")
 REL_OPENVPN_ROOT = Path("files/etc/openvpn")
 REL_OPENVPN_UCI = Path("files/etc/config/openvpn")
 REL_WIREGUARD_ROOT = Path("files/etc/wireguard")
@@ -149,28 +151,6 @@ REL = {
     "openvpn": REL_OPENVPN_ROOT,
     "openvpn_uci": REL_OPENVPN_UCI,
     "wireguard": REL_WIREGUARD_ROOT,
-}
-
-# ============================================================
-# SYNC RULES
-# ============================================================
-
-SYNC_COPY_DIRS = {
-    Path("files/etc/crontabs"),
-    Path("files/etc/init.d"),
-    Path("files/etc/scripts"),
-}
-
-SYNC_COPY_FILES = {
-    Path("files/etc/config/https-dns-proxy"),
-}
-
-SYNC_MERGE_FILES = {
-    REL_BOOTSTRAP,
-}
-
-EXPECTED_MANAGED_ROUTER_DIRS = {
-    PACKAGE_SOURCE_ROOT,
 }
 
 # ============================================================
@@ -208,10 +188,8 @@ PPPOE_MTU_MIN = 1280
 PPPOE_MTU_MAX = 1492
 
 KEEPALIVE = 1
-ACCESS_HOST_START = 2
 ACCESS_SERVER_HOST = 1
 ACCESS_SUBNET_CIDR = 24
-CLIENT_TUNNEL_CIDR = 32
 
 IPV4_OCTET_COUNT = 4
 IPV4_OCTET_MIN = 0
@@ -244,7 +222,6 @@ ACCESS_POLICY_TRANSIT = "transit"
 # FIREWALL / UCI CONVENTIONS
 # ============================================================
 
-FIREWALL_MARKER = "# Unique part up to this line"
 TRANSIT_ACCESS_DNS_RULE_NAME = "Allow-DNS-TransitAccess"
 
 ZONE_MESH = "Mesh"

@@ -90,30 +90,3 @@ def copy_file_if_changed(src: Path, dst: Path) -> None:
 
     log_change(f"Updating {dst}")
     shutil.copy2(src, dst)
-
-
-def cp_tree(src: Path, dst: Path) -> None:
-    if not src.exists():
-        return
-    if not src.is_dir():
-        die(f"template path is not a directory: {src}")
-
-    for item in src.rglob("*"):
-        out = dst / item.relative_to(src)
-        if item.is_dir():
-            out.mkdir(parents=True, exist_ok=True)
-            continue
-        if item.is_file():
-            out.parent.mkdir(parents=True, exist_ok=True)
-            if out.exists() and item.read_bytes() == out.read_bytes():
-                continue
-            log_change(f"Updating {out}")
-            shutil.copy2(item, out)
-
-
-def is_under(relpath: Path, parent: Path) -> bool:
-    try:
-        relpath.relative_to(parent)
-        return True
-    except ValueError:
-        return False

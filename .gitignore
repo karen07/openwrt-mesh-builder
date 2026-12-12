@@ -3,6 +3,9 @@ images/*
 link-speeds/*
 openwrt-imagebuilder-*
 
+# Downloaded OpenWrt ImageBuilder files
+/imagebuilders/
+
 # Local temporary staging
 .ca-*
 .cert-*

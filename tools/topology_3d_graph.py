@@ -9,6 +9,7 @@ from typing import Any
 from .config_builder import build_config_data
 from .config_io import load_json_config
 from .config_model import ConfigData
+from .default import CONFIG_PATH
 from .link_model import exit_exit_link_pairs, public_exit_hub_names
 from .process import die
 from .stable_model import ring_link_pairs
@@ -370,7 +371,7 @@ def graph_from_rows(
 
 def load_graph_data(args: argparse.Namespace) -> dict[str, Any]:
     cfg: ConfigData | None = None
-    config_path = Path(args.config)
+    config_path = CONFIG_PATH
     if config_path.exists():
         cfg = build_config_data(load_json_config(config_path))
 

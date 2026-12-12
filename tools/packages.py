@@ -43,10 +43,3 @@ def read_apk_metadata(path: Path) -> ApkMeta:
     if not all(isinstance(value, str) and value for value in (name, version, arch)):
         die(f"invalid APK identity fields for {path}")
     return ApkMeta(name=name, version=version, arch=arch)
-
-
-def apk_canonical_name(path: Path, expected_arch: str) -> str:
-    meta = read_apk_metadata(path)
-    if meta.arch not in {expected_arch, "noarch"}:
-        die(f"{path}: bad APK arch: expected {expected_arch}, got {meta.arch}")
-    return f"{meta.name}-{meta.version}.apk"

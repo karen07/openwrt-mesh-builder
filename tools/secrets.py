@@ -3,6 +3,7 @@ import sys
 
 sys.dont_write_bytecode = True
 import base64
+import json
 import os
 import re
 from pathlib import Path
@@ -13,7 +14,7 @@ except Exception as e:  # pragma: no cover - import-time dependency error
     print(f"ERROR: missing Python dependency cryptography: {e}", file=sys.stderr)
     sys.exit(1)
 
-from .config_io import MARKER_NAME_RE
+from .config_io import MARKER_NAME_RE, unique_json_pairs
 from .default import (
     CONFIG_KEY_MATERIALS_KEY_PATH,
     CONFIG_KEY_SECRETS_KEY_PATH,
@@ -77,7 +78,8 @@ def expand_config_path(raw: str, *, config_path: Path) -> Path:
 def load_config(path: Path) -> dict[str, object]:
     from .config_io import load_json_config
 
-    return load_json_config(path)
+    # Key lookup must work while config.json is in the explicit editing format.
+    return load_json_config(path, allow_plain_markers=True)
 
 
 def config_key_path(config_key: str, *, config_path: Path) -> Path:
@@ -101,7 +103,7 @@ def _marker_for_key_path(config_key: str) -> str:
     die(f"unknown master-key config key: {config_key}")
 
 
-def ensure_master_key_file(path: Path, marker: str) -> bytes:
+def ensure_master_key_file(path: Path, marker: str, *, create: bool) -> bytes:
     if path.exists():
         if not path.is_file():
             die(f"master-key path exists but is not a file: {path}")
@@ -115,6 +117,9 @@ def ensure_master_key_file(path: Path, marker: str) -> bytes:
         if len(key) != KEY_SIZE:
             die(f"bad master-key size in {path}: expected {KEY_SIZE} bytes")
         return key
+
+    if not create:
+        die(f"missing master-key file: {path}")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -130,9 +135,11 @@ def ensure_master_key_file(path: Path, marker: str) -> bytes:
     return key
 
 
-def master_key(config_key: str, *, config_path: Path = CONFIG_PATH) -> bytes:
+def master_key(
+    config_key: str, *, config_path: Path = CONFIG_PATH, create: bool = True
+) -> bytes:
     path = config_key_path(config_key, config_path=config_path)
-    return ensure_master_key_file(path, _marker_for_key_path(config_key))
+    return ensure_master_key_file(path, _marker_for_key_path(config_key), create=create)
 
 
 def marker_config_key(marker: str) -> str:
@@ -182,7 +189,7 @@ def decrypt_payload(payload: str, marker: str, *, config_path: Path) -> str:
     if len(data) <= NONCE_SIZE:
         die("encrypted payload is too short")
     nonce, cipher = data[:NONCE_SIZE], data[NONCE_SIZE:]
-    key = master_key(marker_config_key(marker), config_path=config_path)
+    key = master_key(marker_config_key(marker), config_path=config_path, create=False)
     try:
         plain = ChaCha20Poly1305(key).decrypt(nonce, cipher, marker.encode("ascii"))
     except Exception as e:
@@ -273,6 +280,15 @@ def iter_files(paths: list[Path]):
 
 
 def decrypt_file(path: Path, *, config_path: Path = CONFIG_PATH) -> bool:
+    if path.suffix.lower() == ".json":
+        return transform_file(
+            path,
+            direction="decrypt",
+            include_secrets=True,
+            include_materials=True,
+            config_path=config_path,
+            wrap=0,
+        )
     data = path.read_bytes()
     if not MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore")):
         return False
@@ -293,11 +309,30 @@ def decrypt_tree(paths: list[Path], *, config_path: Path = CONFIG_PATH) -> None:
         decrypt_file(path, config_path=config_path)
 
 
+def json_has_markers(value: object) -> bool:
+    if isinstance(value, str):
+        return contains_any_marker(value)
+    if isinstance(value, list):
+        return any(json_has_markers(item) for item in value)
+    if isinstance(value, dict):
+        return any(
+            json_has_markers(key) or json_has_markers(item)
+            for key, item in value.items()
+        )
+    return False
+
+
 def assert_no_markers(paths: list[Path]) -> None:
     found = False
     for path in iter_files(paths):
         data = path.read_bytes()
-        if MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore")):
+        has_marker = contains_any_marker(data.decode("utf-8", errors="ignore"))
+        if path.suffix.lower() == ".json" and not has_marker:
+            try:
+                has_marker = json_has_markers(json.loads(data))
+            except ValueError:
+                pass
+        if has_marker:
             print(f"secret/key marker left in {path}", file=sys.stderr)
             found = True
     if found:
@@ -339,6 +374,10 @@ def transform_markers(
                 return match.group(0)
             plain_marker = plaintext_marker_for_encrypted(marker)
             plain = decrypt_payload(payload, marker, config_path=config_path)
+            if "}" in plain or (is_secret and plain != plain.strip()):
+                die(
+                    "value cannot be represented by a plaintext marker; use decrypt/encrypt"
+                )
             return format_marker(plain_marker, plain, 0)
         if direction == "decrypt":
             if marker in PLAIN_MARKERS:
@@ -351,15 +390,42 @@ def transform_markers(
     return MARKER_RE.sub(repl, text)
 
 
+def transform_json_values(value: object, **kwargs) -> object:
+    if isinstance(value, str):
+        return transform_markers(value, **kwargs)
+    if isinstance(value, list):
+        return [transform_json_values(item, **kwargs) for item in value]
+    if isinstance(value, dict):
+        return {
+            key: transform_json_values(item, **kwargs) for key, item in value.items()
+        }
+    return value
+
+
 def transform_file(path: Path, **kwargs) -> bool:
     data = path.read_bytes()
-    if not MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore")):
+    has_marker = MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore"))
+    is_json = path.suffix.lower() == ".json"
+    if not has_marker and not is_json:
         return False
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
+        if not has_marker:
+            return False
         die(f"{path}: marker found in non-UTF-8 file")
-    new_text = transform_markers(text, config_path=kwargs.pop("config_path"), **kwargs)
+    if is_json:
+        # JSON escaping can hide the marker from a raw-text scan (e.g. --wrap).
+        try:
+            value = json.loads(text, object_pairs_hook=unique_json_pairs)
+        except ValueError:
+            die(f"{path}: invalid or duplicate-key JSON; no file changes")
+        new_value = transform_json_values(value, **kwargs)
+        if new_value == value:
+            return False
+        new_text = json.dumps(new_value, indent=4) + "\n"
+    else:
+        new_text = transform_markers(text, **kwargs)
     if new_text == text:
         return False
     path.write_text(ensure_final_newline(new_text), encoding="utf-8")

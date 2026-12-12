@@ -5,96 +5,126 @@
 `config.json`, shared templates and generators are the desired state; generated
 node trees are not independent config sources. No central runtime dependency.
 Keep schema, typed ConfigData, generation, runtime and validators consistent.
+One repository has one config.json; all standard CLI entrypoints use it.
+No alternate configuration CLI option, including coverage and topology.
+Migration reads the explicit source repository config.json. Acceptance: all
+former entrypoints reject alternate-config options and default behavior holds.
 Only current formats are supported. Validate current source and retained material;
 regenerate disposable outputs without inspecting historical layout names.
 Preserve reusable identity and customization; see [materials](materials.md).
+Track successful generated node trees in private Git, not public Git.
+Versioning these outputs does not make them an independent source of truth.
+The shared .gitignore must not exclude generated/ or either package branch.
+ImageBuilder download caches are ignored. Downloaded and local APKs and
+APK copies inside generated router trees are versioned in private Git.
+Neither package branch is synchronized to public. Local APKs are persistent
+inputs. ImageBuilder staging trees are ignored and may contain decrypted
+material after a failed build; check for leftovers before committing.
 
 ## Model and schema
 
 `config_io.py#load_json_config` parses unique_json_pairs, root object and
-supported marker names; not full schema/secret validation.
+supported marker names; not full schema/secret validation. Only key lookup
+for explicit editing permits plaintext markers (see materials).
 `config_builder.py#build_config_data`, config_loaders and config_model load
 typed routers, endpoints, EXIT allocation, routing, Access, DHCP, Wi-Fi, PPPoE,
 ACLs, package policy and nonoverlapping networks. `config_schema.py` defines
 known key sets, shapes and choices. The model builder checks the current
 schema before constructing the model, including unknown fields at all covered
 levels. `validate.py#main` also checks encrypted secrets and generated files.
-Model validation before cleanup is not complete artifact validation; later
+Model validation before replacement is not complete artifact validation; later
 material or artifact errors may leave regenerated files.
 
-Root: ssh_key_dir, secrets_key_path, materials_key_path, openwrt_version,
+Root: layout_version (integer 2), ssh_key_dir, secrets_key_path, materials_key_path, openwrt_version,
 packages, device_profiles, main_router, routers, mesh_hubs, exit_hubs,
 exit_route. Device profiles map board+arch. main_router and mesh hub names
 refer to configured routers. Router fields name, device_profile, subnet,
-optional version/packages, exit_route, ACLs, Wi-Fi, PPPoE, dhcp_hosts, access.
-Root access invalid. Mesh hub name/listen_ip/access_only; EXIT name/listen_ip/
-exit_ip. Public EXIT can SNAT or MASQUERADE, reverse-only name has no listen_ip.
+optional public_endpoint, version/packages, exit_route, ACLs, Wi-Fi, PPPoE,
+dhcp_hosts, access. Root access invalid. Mesh hub entry is only name and must
+refer to a router with public_endpoint; Access also requires that endpoint.
+EXIT name/listen_ip/exit_ip. Public EXIT can SNAT or MASQUERADE, reverse-only name has no listen_ip.
 Publicly routed /24s not forbidden; operator must avoid foreign conflicts.
 Example EGR01/EGR02, PUB01, REV01/REV02 cover three variants. Defaults, pools,
 timers and sources live in tools/default.py. Relative imports inside tools;
-root scripts import tools, internal CLI python -m tools.X.
+scripts/ entrypoints import tools from project root, internal CLI python -m tools.X.
 
 ## Normal generation (observed)
 
-`generate_configs.py#main` resolves national registries unless skip/clean/
-package update, loads and validates the current model, ensures
-mandatory APK before changing generated trees, snapshots prior state, cleans,
-creates router dirs from example, synchronizes packages/common files, calls
-tools/generate.py, ensures SSH keys, validates artifacts and reports unmanaged
-files. `generate.py` assembles mesh/EXIT/Access, networkd/Babel/server rules,
-router UCI/firewall/DHCP/bootstrap/OpenVPN and IP lists. Compare final bytes
-and modes to prior state, including authorized_keys; intermediate cleanup
-writes are not intended report changes. Not one transaction across mesh;
-inspect actual diff on error.
+`scripts/generate_configs.py#main` resolves national registries unless skip or
+package update, loads one `ConfigData`, resolves mandatory APK downloads before
+replacing the generated tree, snapshots the entire generated tree for reporting,
+rejects a symlinked generated root, removes `generated/`, copies router
+`templates/router/` and synchronizes packages. Calls `tools/generate.py#main`
+with the already built model; `ensure_server_layout` copies `templates/server/`
+into each new server directory. Generation writes mesh/EXIT/Access, networkd,
+Babel, server rules, router UCI/firewall/DHCP/bootstrap/OpenVPN and IP lists.
+Ensures SSH keys, validates generated artifacts. SSH key and validator CLIs
+independently load the model. Report compares final bytes/modes of all generated files with the previous
+snapshot even on failure, including files of removed nodes. It does not merge
+or recover the old generated tree. A failure
+can leave partial outputs; do not deploy after failed generation.
 
-`network_part`, `firewall_part`, `dhcp_part`, `exit_route` fully generated.
-`99-firstboot-custom` preserves user part and customization() before
-FIREWALL_MARKER; known generated subnet/hostname/Wi-Fi/PPPoE/DoH settings
-removed/rebuilt; tail replaced. Missing marker aborts, potentially after
-other changes. `sync_rules.py`, `managed_blocks.py`, `file_ops.py` implement
-merge/copy; copy_dir removes destination-only files. show_unmanaged and
-show_unmanaged_collect report same ownership boundary. generated_files/layout
-own paths. Runtime UCI never updates source automatically.
+`network_part`, `firewall_part`, `dhcp_part`, `exit_route` are fully generated.
+`generated/routers/<slug>` and `generated/servers/<slug>` are disposable;
+`materials/`, `custom/<slug>/custom.sh`, config, templates, external SSH/master
+keys, package cache, images and monitoring history are independent. Keep
+all configured SSH/master-key paths outside the repository. Validate them
+before downloads or removal of generated/. See [materials](materials.md).
+Before generation, reject old interface-material directories for configured
+routers and servers; see [materials](materials.md) for the split layout and
+explicit micro-migration. No automatic material pruning. `--force` rotates infrastructure private keys, not Access.
+`--skip-direct-downloads` skips country/ASN and national zone retrieval, not APK.
+Normal generation has no legacy merge, cleanup-only or unmanaged scan mode.
 
-## Standalone modes and material retention
+## Package update and explicit migration
 
-`--clean`: clean_generated.py validates current retained material and symlink
-roots/material paths; plans retained data before replacement. Disposable
-outputs are not parsed for historical layout recognition or conversion.
-Unknown node dirs abort; explicitly archive before removing. Retain minimal
-encrypted private_key network_part and server PrivateKey configs, OpenVPN CA
-key/cert/serial, server cert/key and active client profiles; bootstrap user
-part. Delete other derived files, including arbitrary extras in node trees.
-External SSH/master keys, config, templates, local package cache and monitoring
-history untouched. Clean alone not deployable; run normal generation next.
-Per-root replacement is not global transaction.
+Both `packages/cache/` (downloaded) and `packages/local/` (operator-owned)
+use `<version>/<board>/<arch>/`. Local APKs are optional, read-only inputs.
+Validate APK metadata and architecture; reject duplicate package names in
+one source, prefer local by metadata name regardless of version, and skip
+release downloads for locally supplied names. The selected APKs populate
+`generated/routers/<slug>/packages/` using canonical name-version filenames.
+Config package selection is unchanged; local availability is not an install
+request. Reject old/unclassified entries at the package root before cleanup;
+operators explicitly move their own APKs to local and discard old downloads.
+`--update-packages` clears only the cache and generated router APK directories,
+then fetches/distributes releases and local APKs; failure no rollback. Normal
+generation reuses nonempty cached APKs and downloads missing. Private sanitize
+preserves local APKs, removes cache, rejects unclassified package root entries.
+Restore committed cache with `git restore packages/cache/` before generation
+if it was removed and the path was committed. Missing cached APKs are still
+downloaded automatically. Explicit refresh changes versioned cache bytes.
+Root package names and router +/- overrides are unchanged (`package_model.py`).
+Required packages cannot be removed. SNAPSHOT supported subject to availability.
 
-`--update-packages` clears common APK cache and per-router APK copies, then
-fetches/distributes current releases; failure no rollback. Normal generation
-reuses nonempty cached APKs and downloads missing. `sync_router_packages`
-normalizes names and removes indexes/extras in managed package dirs. Root
-packages are plain names, router packages +/- overrides (`package_model.py`);
-required managed packages cannot be removed. Effective version per router
-selects version+architecture cache; SNAPSHOT supported subject to availability.
---clean and --update-packages standalone, reject combinations with generation
-flags. --force infrastructure keys only, --details expands unmanaged report;
---skip-direct-downloads skips country/ASN and national zone retrieval, not APK.
+`scripts/migrate_layout.py SOURCE DESTINATION` is the only explicit v1 reader.
+Destination must not exist and must be outside source after symlink resolution. It converts endpoint and
+mesh role, reads existing WG/AWG client addresses and OpenVPN certificate CNs
+(or reconstructs the former positional values when absent), derives previous
+individual Access AWG defaults with the existing master key, copies available
+encrypted tunnel material and PKI into named paths, preserves external key locations
+and rejects internal key locations in either source or destination before
+reading old material. Relative external paths are anchored to the old root;
+absolute and home-relative spellings are retained. The operator must manually
+move any old internal keys outside the repository and adjust v1 config before
+migration. It extracts the user part of the old bootstrap
+into custom.sh. If v1 has a packages directory, copy its entire regular tree
+into packages/cache in the overlay, retaining bytes and relative paths.
+Reject symlinks, special files and non-directory package roots. No package
+classification: the operator must move owned APKs to packages/local before
+cache refresh or sanitize. Missing packages is valid; no local tree is
+created automatically. The comparison tool checks generated APK copies, not
+the disposable cache. Builds the model before writing; creates a temporary overlay
+and renames it into place on success. No mutation of source or generation of
+new cryptographic keys/certificates during migration. Missing old artifacts
+can be skipped; a real migration must verify expected material inventory and
+compare client identities before generation. Old encrypted markers and
+custom script extraction are migration-only. New custom scripts are copied
+byte-for-byte in normal generation. No automatic invocation of migration. Missing source profiles/keys can cause
+subsequent generation to create different identity; the real migration
+comparison is a required operator gate, not inferred from successful exit.
 
-## Cleanup atomicity and validation order
-
-`clean_generated.py#staging_directory` materializes the complete retained
-file plan into a sibling .owmb-clean-stage-\* directory with preserved modes.
-`replace_with_stage` renames an existing root to .owmb-clean-backup-\*, installs
-the stage, restores backup on the install rename exception, then removes
-backup. This is per-root exception recovery, not crash-safe or multi-node
-transaction. Derived EXIT UCI is discarded and rebuilt from the current
-model; generated UCI is validated after generation. Retention of
-private material validates encrypted marker shape; cryptographic/key-pair
-validation comes later. `sync_rules.py#merge_after_mark` keeps destination
-through marker and replaces tail; `write_text_if_changed` replaces from a
-same-directory temporary file, retaining previous mode if present. Directory
-copy prunes destination-only children. These are distinct from clean's
-whole-root stage.
+## Validation order and failure boundary
 
 `validate.py#main` order: current schema/model, encrypted-secret/package checks,
 external tool availability, generated files/OpenVPN UCI, network parse,
@@ -108,18 +138,28 @@ server guard configuration.
 
 ## First boot and runtime handoff
 
-`routers/example/files/etc/uci-defaults/99-firstboot-custom` appends and removes
-network_part/dhcp_part/firewall_part. Creates doh user/group 4453, sets
-noresolv=1, filter_aaaa=1 and initial 127.0.0.1#5060 upstream, configures
-https-dns-proxy user/group, applies deploy_version to release/banner, sets
-log_size=10240, MSK-3 / Europe/Moscow, deletes uhttpd HTTPS listener, disables
-wan6 autostart and WAN DHCP Client Identifier, patches procd respawn to
-3600 30 0, executes firstboot-maximize-wifi.uc through UCI batch, invokes
-customization(), commits UCI. This is a first-boot script, not a transactional
-migration of live UCI. See DNS and Access owners for runtime behavior.
-Required packages in default.py and package_model.py must remain available;
-per-router overrides cannot remove them. Generated UCI files babeld,
-exit_route, dns_failover, update_ipsets, ping_reboot are runtime contracts.
+The native OpenWrt uci-defaults order is the only orchestrator:
+
+- `templates/router/files/etc/uci-defaults/97-owmb-defaults` appends and removes
+  network_part/dhcp_part/firewall_part. Creates doh user/group 4453, sets
+  noresolv=1, filter_aaaa=1 and initial 127.0.0.1#5060 upstream, configures
+  https-dns-proxy user/group, applies deploy_version to release/banner, sets
+  log_size=10240, MSK-3 / Europe/Moscow, deletes uhttpd HTTPS listener, disables
+  wan6 autostart and WAN DHCP Client Identifier, patches procd respawn to
+  3600 30 0, executes firstboot-maximize-wifi.uc through UCI batch, commits UCI.
+- `98-owmb-router` generated by `generate_router_misc.py#update_bootstrap`:
+  LAN address, hostname, optional PPPoE, DoH source and DNS zone, Wi-Fi, commit.
+- Optional `99-owmb-custom` copied from `custom/<slug>/custom.sh` with executable
+  mode, unmodified bytes and no appended exit. Operator owns commands and
+  return status; no wrapper function or generated intermediate script.
+
+OpenVPN hotplug `/etc/hotplug.d/iface/99-babeld-openvpn` is built into the image
+for routers with OpenVPN groups, not installed by a firstboot script.
+Firstboot is not a transactional migration of live UCI. See DNS and Access
+owners for runtime behavior. Required packages in default.py and package_model.py
+must remain available; per-router overrides cannot remove them. Generated UCI
+files babeld, exit_route, dns_failover, update_ipsets, ping_reboot are runtime
+contracts.
 
 ## Firmware and target validation
 
@@ -149,10 +189,11 @@ reuses nonempty cached simple package names. Download helper curl -fL retries
 empty, renames on success; failed download removes staging, no checksum check
 here. `packages.py#read_apk_metadata` uses only `apk adbdump --format json` and
 reads name/version/arch from the package info object. Missing/invalid fields
-or command failure abort; accepts expected arch or noarch. Copy canonical
-name-version.apk only after metadata map is built; duplicate canonical names,
-empty source and non-APK source entries fail after removal of packages.adb.
-Remove destination extras. Root package entries unique plain names; router +/- overrides applied
+or command failure abort; accepts expected arch or noarch. Build each source
+map by package name, reject duplicates or unexpected non-APK entries, ignore
+known index files in local without changing them, remove cache indexes.
+Copy canonical name-version.apk after merging maps (local overrides cache).
+An empty combined repository fails. Remove destination extras. Root package entries unique plain names; router +/- overrides applied
 in order: add present no-op, remove missing or required fails. Required Access
 packages derive from configured protocol. See `package_model.py`.
 
@@ -176,18 +217,13 @@ runs sysupgrade -n, discards output. Start summary is submission only, not
 firmware validation/reboot success. Check independent access and version after
 upgrade; no automatic retry or rollback.
 
-`sync_rules.py#sync_router` directory-copy, individual-file-copy, then marker
-merge; initial copy only for absent node directory. Existing prefix through
-FIREWALL_MARKER retained, suffix sourced from example. Missing source or marker
-aborts; no global transaction. Expected exact files and allowed managed dirs
-are derived in generated_files; OpenVPN UCI/CA/profiles conditional on group,
-Linux server files conditional on oriented aliases. Managed-block comparison
-decrypts marker-bearing text for equality, consumes expected UCI blocks as
-a multiset (one occurrence each) and reports original stored text; duplicate
-or modified blocks remain unmanaged. The reporting path uses generated
-expected names and managed dir exclusions, not a second configuration source.
-Change report hashes file bytes/modes or symlink target before/after; its
-finally runs even on failed generation, so output may describe partial changes.
+Fresh template copy and complete output replacement make old managed-block
+reconciliation unnecessary. `generated_files.py` validates required generated
+files and the expected WG/OpenVPN client and server alias sets; CA checks use
+permanent material paths. Change report hashes file bytes/modes or symlink
+target before/after for the entire generated tree, including removed nodes;
+its finally runs on generation failure.
+
 `copy_file_if_changed` compares bytes only, so mode-only drift is not repaired
 by that helper. `validate_router_files`
 rejects duplicate interfaces and duplicate peer descriptions for Access,
@@ -198,26 +234,32 @@ expected file bodies and env keys; ipset validator checks exact file set,
 nonempty text and runtime UCI equality; it does not compare the contents
 of main/direct across nodes or verify all prefix semantics. Without online country mapping,
 provider_domain syntax/order/uniqueness across routers is checked, not external
-registry completeness. `validate.py` has --config and -v, not a separate
+registry completeness. `validate.py` has -v, not a separate
 --skip-direct-downloads switch; that switch belongs to generate_configs.py.
 Passing model/schema/artifact checks does not certify external runtime tools.
 
 ## Configuration coverage and acceptance
 
-`check_config_coverage.py` uses CONFIG_OBJECT_KEYS, CONFIG_FIELD_CHOICES,
-CONFIG_FIELD_CONDITIONS from schema. Default config.json or repeated --config.
+`check_config_coverage.py` loads and validates the repository example with ConfigData,
+then uses CONFIG_OBJECT_KEYS, CONFIG_FIELD_CHOICES,
+CONFIG_FIELD_CONDITIONS from schema. The CLI reads the repository config.json.
 Expand array/map paths recursively; null not counted. Repeated paths cover
 each finite choice, singleton one valid choice; global exit conditional field
 excluded for AUTO/DIRECT. If any relevant example requires the conditional
 field, every relevant example must supply a non-null value. An inapplicable
 object containing the conditional field is invalid. Choice types are checked
 before normalization (booleans are not integers).
-Exit 0 complete, 1 missing, 2 invalid key/choice/shape;
-loader handles parse errors. No model build/input mutation/key generation.
-119/119 schema coverage is not branch/combinatorial/runtime coverage.
+A second independent report covers router roles, EXIT types, all six Access
+protocol/policy pairs, explicit/omitted overrides, Wi-Fi, PPPoE, DHCP, version
+and package forms and ACL shapes/scopes. Demo: 120/120 schema, 50/50 selected
+scenario examples; the top-level EXIT target is N/A in AUTO mode. Singleton
+choices can be covered in other valid examples, not all in one object.
+Exit 0 both complete, 1 missing, 2 invalid model/key/choice/shape. No input
+mutation/key generation. Neither metric is exhaustive combinatorial, branch
+or runtime coverage.
 
 New field: trace raw keys, shape, typed default/override, generators,
-template consumers, validators, cleanup if material, README. Verify negative
+template consumers, validators, material lifecycle, README. Verify negative
 input, inheritance, repeat generation, key/custom preservation, actual
 firstboot/image. No synthetic fixtures just for score. Full generation, firmware and target execution remain separate acceptance
 checks in COVERAGE.

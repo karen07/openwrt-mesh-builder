@@ -5,8 +5,9 @@ sys.dont_write_bytecode = True
 import re
 from pathlib import Path
 
-from .default import OWMB_ENC_MATERIAL_MARKER
+from .default import MATERIALS_ROOT, OWMB_ENC_MATERIAL_MARKER
 from .file_ops import has_any_owmb_marker, read, write
+from .layout import router_access_material_dir
 from .process import die
 from .secrets import decrypt_value as decrypt_owmb_value
 from .secrets import encrypt_material_value
@@ -89,7 +90,9 @@ def stored_key_material(value: str) -> str:
     cached_marker = _ENCRYPTED_MATERIAL_BY_PLAINTEXT.get(plain)
     if cached_marker is not None:
         return cached_marker
-    return encrypt_material_value(plain)
+    marker = encrypt_material_value(plain)
+    remember_encrypted_material(marker, plain)
+    return marker
 
 
 def write_material_file(path: Path, plaintext: str) -> None:
@@ -106,19 +109,95 @@ def material_file_for_tool(path: Path, tmp_dir: Path, name: str) -> Path:
     return out
 
 
-def parse_existing_tunnel_conf(path: Path) -> tuple[str | None, str | None]:
-    if not path.exists():
-        return None, None
-    value = extract_tunnel_private_key_value(read(path))
-    if value:
-        require_encrypted_material(value, str(path))
-    priv = wireguard_private_key_plaintext(value) if value else None
-    return priv, (public_key_from_private(priv) if priv else None)
-
-
 def gen_private_key() -> str:
     return generate_private_key()
 
 
 def public_key_from_private(private_key: str) -> str:
     return derive_public_key(wireguard_private_key_plaintext(private_key))
+
+
+def router_key_path(router: str, iface: str, peer_kind: str) -> Path:
+    if peer_kind == "access":
+        return router_access_material_dir(router, iface) / "server.key"
+    return MATERIALS_ROOT / "routers" / router.lower() / peer_kind / f"{iface}.key"
+
+
+def router_material_kind(
+    iface: str, router_names: set[str], server_names: set[str], access_names: set[str]
+) -> str:
+    kinds = []
+    if iface in access_names:
+        kinds.append("access")
+    if iface.endswith(("In", "Out")):
+        peer = iface[:-2] if iface.endswith("In") else iface[:-3]
+        if peer in router_names:
+            kinds.append("routers")
+        if peer in server_names:
+            kinds.append("servers")
+    if len(kinds) != 1:
+        raise ValueError(f"unknown or ambiguous router key interface: {iface}")
+    return kinds[0]
+
+
+def access_key_path(router: str, iface: str, user: str) -> Path:
+    return router_access_material_dir(router, iface) / "clients" / f"{user}.key"
+
+
+def server_key_path(server: str, peer: str, direction: str, peer_kind: str) -> Path:
+    return (
+        MATERIALS_ROOT
+        / "servers"
+        / server.lower()
+        / peer_kind
+        / f"{peer}-{direction}.key"
+    )
+
+
+def validate_material_layout(router_names: list[str], server_names: list[str]) -> None:
+    for kind, names, allowed in (
+        ("routers", router_names, {"routers", "servers", "access"}),
+        ("servers", server_names, {"routers", "servers"}),
+    ):
+        for name in names:
+            root = MATERIALS_ROOT / kind / name.lower()
+            if root.is_symlink() or (root.exists() and not root.is_dir()):
+                die(f"expected material directory: {root}")
+            if root.is_dir():
+                for path in root.iterdir():
+                    if (
+                        path.name not in allowed
+                        or path.is_symlink()
+                        or not path.is_dir()
+                    ):
+                        die(
+                            f"unexpected material path: {path}; migrate before generation"
+                        )
+            access = root / "access"
+            if kind == "routers" and access.is_dir():
+                for group in access.iterdir():
+                    if group.is_symlink() or not group.is_dir():
+                        die(
+                            f"unexpected material path: {group}; migrate before generation"
+                        )
+                    for path in group.iterdir():
+                        valid = (
+                            path.is_file()
+                            if path.name == "server.key"
+                            else path.name in {"ca", "server", "clients"}
+                            and path.is_dir()
+                        )
+                        if path.is_symlink() or not valid:
+                            die(
+                                f"unexpected material path: {path}; migrate before generation"
+                            )
+
+
+def tunnel_private_key(path: Path, *, force: bool = False) -> str:
+    if path.exists() and not force:
+        value = read(path)
+        require_encrypted_material(value, str(path))
+        return wireguard_private_key_plaintext(value)
+    private = gen_private_key()
+    write_material_file(path, private)
+    return private

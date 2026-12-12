@@ -4,8 +4,6 @@ import sys
 sys.dont_write_bytecode = True
 import re
 
-from .default import FIREWALL_MARKER
-
 
 def split_uci_blocks(text: str) -> list[str]:
     lines = text.splitlines(keepends=True)
@@ -19,16 +17,9 @@ def split_uci_blocks(text: str) -> list[str]:
             current = []
 
     for line in lines:
-        stripped = line.strip()
-
         if line.startswith("config "):
             flush()
             current = [line]
-            continue
-
-        if stripped == FIREWALL_MARKER:
-            flush()
-            blocks.append(line)
             continue
 
         if current:

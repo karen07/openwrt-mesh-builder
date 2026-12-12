@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 import os
 import shutil
@@ -398,11 +401,6 @@ def main() -> None:
         ),
     )
     parser.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
-    parser.add_argument(
         "-j",
         "--jobs",
         type=positive_jobs,
@@ -415,7 +413,7 @@ def main() -> None:
 
     args = parser.parse_args()
 
-    config_path = Path(args.config)
+    config_path = CONFIG_PATH
     cfg_data = load_config(config_path)
 
     routers = cfg_data.routers

@@ -412,12 +412,16 @@ def stable_awg_header_protection_key(link_key: str) -> str:
 
 
 def stable_awg_v3_params(
-    link_key: str, direction_key: str | None = None
+    link_key: str, direction_key: str | None = None, *, header_key: str | None = None
 ) -> dict[str, object]:
     local_key = direction_key or link_key
     return {
         "header_protection_key": (
-            stable_awg_header_protection_key(link_key)
+            (
+                header_key
+                if header_key is not None
+                else stable_awg_header_protection_key(link_key)
+            )
             if AWG_HEADER_PROTECTION_ENABLED
             else ""
         ),
@@ -512,16 +516,24 @@ def peer_endpoint(
     return listen_ip, port
 
 
-def load_awg_options(
-    raw: object, where: str, *, auto_key: str | None = None
-) -> AwgOptions:
+def load_awg_options(raw: object, where: str) -> AwgOptions:
     if raw is None:
         die(f"{where}.awg is required for AmneziaWG links")
     if not isinstance(raw, dict):
         die(f"{where}.awg must be an object")
     _require_known_keys(raw, f"{where}.awg", AWG_KEYS)
 
-    auto = stable_awg_v3_params(auto_key) if auto_key else {}
+    individual = {
+        "header_protection_key",
+        "rekey_after_time",
+        "rekey_timeout",
+        "reject_after_time",
+        "keepalive_timeout",
+        "max_handshake_attempts",
+        "persistent_keepalive",
+    }
+    if missing := individual - set(raw):
+        die(f"{where}.awg: missing explicit parameters: {', '.join(sorted(missing))}")
 
     def get_int(key: str) -> int:
         if key not in raw:
@@ -532,13 +544,13 @@ def load_awg_options(
             die(f"{where}.awg.{key} must be an integer")
 
     def get_str(key: str, default: str = "") -> str:
-        value = raw.get(key, auto.get(key, default))
+        value = raw.get(key, default)
         if value is None:
             return default
         return str(value).strip()
 
     def get_bool(key: str, default: bool) -> bool:
-        value = raw.get(key, auto.get(key, default))
+        value = raw.get(key, default)
         if not isinstance(value, bool):
             die(f"{where}.awg.{key} must be a boolean")
         return value

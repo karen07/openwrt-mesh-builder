@@ -1,13 +1,13 @@
 ---
 name: repocontext
 description: >-
-  Use RepoContext 0.6.1 for documentation-driven repository development,
+  Use RepoContext 0.7.0 for documentation-driven repository development,
   selective context loading, contract maintenance, verification and handoff.
 ---
 
 # RepoContext
 
-Local workflow based on RepoContext 0.6.1. Start with
+Local workflow based on RepoContext 0.7.0. Start with
 [CORE](references/CORE.md) for authority, scope, evidence, lifecycle,
 safety, freshness and delivery rules. Use the actual workflow for the task:
 

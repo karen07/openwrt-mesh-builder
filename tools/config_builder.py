@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import ipaddress
+
 from .awg_model import infra_awg_port_range, load_awg_options
 from .config_dhcp_model import load_dhcp_config
 from .config_exit_model import (
@@ -59,8 +61,13 @@ from .default import (
     PORT_MAX,
     PORT_MIN,
     PROTOCOL_AMNEZIAWG,
+    PROTOCOL_OPENVPN,
 )
-from .identifiers import require_file_identifier, require_linux_iface_name
+from .identifiers import (
+    require_file_identifier,
+    require_file_path_segment,
+    require_linux_iface_name,
+)
 from .net_model import (
     normalize_ipv4_subnet_24_prefix,
     validate_config_networks_do_not_overlap,
@@ -99,6 +106,10 @@ def build_config_data(
 
     exit_hubs = assign_generated_exit_announces(load_exit_hubs(raw_cfg))
     validate_exit_announce_set(exit_hubs)
+    router_slugs = {name.lower() for name in router_names}
+    for hub in exit_hubs:
+        if hub.name.lower() in router_slugs:
+            die(f"router and EXIT hub names must be distinct: {hub.name}")
     exit_hubs_by_name = {h.name: h for h in exit_hubs}
     default_exit_route = load_exit_policy(
         raw_cfg.get(CONFIG_KEY_EXIT_ROUTE, {}),
@@ -210,7 +221,6 @@ def build_config_data(
                 awg = load_awg_options(
                     raw.get(CONFIG_KEY_AWG),
                     where,
-                    auto_key=f"access:{router_name}:{iface_name}",
                 )
             elif raw.get(CONFIG_KEY_AWG) is not None:
                 die(f"{where}.awg is only valid when protocol is amneziawg")
@@ -234,25 +244,47 @@ def build_config_data(
             users_raw = raw.get(CONFIG_KEY_USERS)
             if not isinstance(users_raw, list):
                 die(f"routers[{router_name}].access[{idx}].users must be a list")
-            users = []
-            seen_users: set[str] = set()
-            for user in users_raw:
-                if not isinstance(user, str) or not user:
-                    die(
-                        f"routers[{router_name}].access[{idx}].users must contain non-empty strings"
-                    )
-                require_file_identifier(
-                    user, f"routers[{router_name}].access[{idx}].users"
-                )
-                if user in seen_users:
-                    die(f"duplicate access user on {router_name}/{iface_name}: {user}")
-                seen_users.add(user)
-                users.append(user)
-
             access_subnet = normalize_ipv4_subnet_24_prefix(
                 raw.get(CONFIG_KEY_SUBNET),
-                f"routers[{router_name}].access[{idx}].subnet",
+                f"{where}.subnet",
             )
+            users = []
+            user_ips = {}
+            user_cns = {}
+            for user in users_raw:
+                field = "cn" if protocol == PROTOCOL_OPENVPN else "ip"
+                if not isinstance(user, dict) or set(user) != {"name", field}:
+                    die(f"{where}.users: expected name and {field}")
+                name = user["name"]
+                if not isinstance(name, str) or not name:
+                    die(f"{where}.users.name must be a non-empty string")
+                require_file_path_segment(name, f"{where}.users.name")
+                if name in users:
+                    die(f"{where}: duplicate Access user {name}")
+                users.append(name)
+                value = user[field]
+                if field == "cn":
+                    if not isinstance(value, str) or not value:
+                        die(f"{where}.users.cn must be a non-empty string")
+                    require_file_identifier(value, f"{where}.users.cn")
+                    if value == "server" or value in user_cns.values():
+                        die(f"{where}: duplicate or reserved CN {value}")
+                    user_cns[name] = value
+                else:
+                    if not isinstance(value, str):
+                        die(f"{where}.users.ip must be an IPv4 string")
+                    try:
+                        addr = ipaddress.IPv4Address(value)
+                    except (ValueError, TypeError):
+                        die(f"{where}: invalid Access address {value}")
+                    net = ipaddress.IPv4Network(f"{access_subnet}.0/24")
+                    if addr not in net or int(addr) - int(
+                        net.network_address
+                    ) not in range(2, 255):
+                        die(f"{where}: Access address outside usable range: {addr}")
+                    if str(addr) in user_ips.values():
+                        die(f"{where}: duplicate Access address {addr}")
+                    user_ips[name] = str(addr)
 
             access[router_name].append(
                 AccessGroup(
@@ -263,6 +295,8 @@ def build_config_data(
                     subnet=access_subnet,
                     port=port,
                     users=users,
+                    user_ips=user_ips,
+                    user_cns=user_cns,
                     awg=awg,
                 )
             )
@@ -297,7 +331,7 @@ def build_config_data(
         if groups and router_name not in access_endpoints:
             die(
                 f"access router {router_name}: cannot determine public endpoint; "
-                f"add mesh_hubs entry with listen_ip, or use access_only=true"
+                f"set router.public_endpoint"
             )
 
     validate_router_package_policy(routers, packages, access)

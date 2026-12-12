@@ -2,7 +2,6 @@
 import sys
 
 sys.dont_write_bytecode = True
-from pathlib import Path
 
 from .config_model import ConfigData, ExitHub
 from .default import (
@@ -10,22 +9,12 @@ from .default import (
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
     PROTOCOL_WIREGUARD,
-    REL_DHCP,
-    REL_DIRECT_IPSET,
-    REL_DIRECT_STATIC_IPSET,
-    REL_DROPBEAR_AUTHORIZED_KEYS,
     RUNTIME_DIRECT_OUT_NAME,
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
-    RUNTIME_UCI_FILES,
-    SERVER_TEMPLATE_DIR,
-    SYNC_COPY_DIRS,
-    SYNC_COPY_FILES,
-    SYNC_MERGE_FILES,
 )
 from .generate_server_runtime import SERVER_FIREWALL_FILES, server_network_paths
 from .layout import (
-    router_dir,
     router_openvpn_ca_dir,
     router_openvpn_clients_dir,
     router_openvpn_root,
@@ -35,7 +24,6 @@ from .layout import (
     router_wireguard_root,
     server_amneziawg_dir,
     server_babeld_conf_path,
-    server_client_conf_path,
     server_exit_dir,
     server_path,
 )
@@ -75,109 +63,6 @@ def exit_server_aliases_for_hub(cfg: ConfigData, hub: ExitHub) -> list[str]:
         | set(exit_reverse_aliases_for_hub(cfg, hub))
         | set(exit_exit_aliases_for_hub(cfg, hub))
     )
-
-
-def expected_sync_router_paths() -> tuple[set[Path], set[Path]]:
-    exact = set(SYNC_COPY_FILES) | set(SYNC_MERGE_FILES)
-    dirs = set(SYNC_COPY_DIRS)
-    return exact, dirs
-
-
-def expected_router_generated_exact_paths(
-    cfg: ConfigData,
-    router_name: str,
-) -> set[Path]:
-    root = router_dir(cfg, router_name)
-    expected: set[Path] = {
-        router_path(cfg, router_name, "network").relative_to(root),
-        router_path(cfg, router_name, "firewall").relative_to(root),
-        router_path(cfg, router_name, "bootstrap").relative_to(root),
-        router_path(cfg, router_name, "babeld").relative_to(root),
-        REL_DROPBEAR_AUTHORIZED_KEYS,
-        REL_DIRECT_STATIC_IPSET,
-        *(Path("files/etc/config") / name for name in RUNTIME_UCI_FILES),
-        REL_DIRECT_IPSET,
-        REL_DHCP,
-    }
-
-    if any(g.protocol == PROTOCOL_OPENVPN for g in cfg.access.get(router_name, [])):
-        expected.add(router_path(cfg, router_name, "openvpn_uci").relative_to(root))
-
-    for group in cfg.access.get(router_name, []):
-        if group.protocol == PROTOCOL_OPENVPN:
-            ca_dir = router_openvpn_ca_dir(cfg, router_name, group.name).relative_to(
-                root
-            )
-            clients_dir = router_openvpn_clients_dir(
-                cfg, router_name, group.name
-            ).relative_to(root)
-
-            expected.add(
-                router_openvpn_server_conf_path(
-                    cfg, router_name, group.name
-                ).relative_to(root)
-            )
-            expected |= {
-                ca_dir / "ca.key",
-                ca_dir / "ca.pem",
-            }
-
-            for user in group.users:
-                expected.add(clients_dir / f"{user}.ovpn")
-
-        elif group.protocol in {PROTOCOL_WIREGUARD, PROTOCOL_AMNEZIAWG}:
-            clients_dir = router_wireguard_clients_dir(
-                cfg, router_name, group.name
-            ).relative_to(root)
-
-            for user in group.users:
-                expected.add(clients_dir / f"{user}.conf")
-
-    return expected
-
-
-def expected_server_exact_paths(cfg: ConfigData) -> set[Path]:
-    expected: set[Path] = set()
-
-    example_root = SERVER_TEMPLATE_DIR
-    template_rel_files: set[Path] = set()
-    if example_root.exists():
-        for p in example_root.rglob("*"):
-            if p.is_file():
-                expected.add(p)
-                template_rel_files.add(p.relative_to(example_root))
-
-    for hub in cfg.exit_hubs:
-        exit_root = server_exit_dir(hub.name)
-
-        for rel in template_rel_files:
-            expected.add(exit_root / rel)
-
-        aliases = exit_server_aliases_for_hub(cfg, hub)
-        expected |= {
-            server_babeld_conf_path(hub.name),
-            exit_root / "etc/awg-server.env",
-            *(
-                exit_root / "etc/openwrt-mesh" / filename
-                for filename in SERVER_FIREWALL_FILES
-            ),
-            *(
-                exit_root / "etc" / filename
-                for filename in server_network_paths(aliases)
-            ),
-            exit_root / "etc/update-ipsets.env",
-            exit_root / "etc/scripts/update-ipsets.sh",
-            exit_root / RUNTIME_IPSETS_DIR.lstrip("/") / RUNTIME_DIRECT_STATIC_NAME,
-            exit_root / RUNTIME_IPSETS_DIR.lstrip("/") / RUNTIME_DIRECT_OUT_NAME,
-            exit_root / "root/.ssh/authorized_keys",
-        }
-
-        expected |= {
-            server_client_conf_path(hub.name, alias)
-            for alias in exit_server_aliases_for_hub(cfg, hub)
-        }
-
-    return expected
 
 
 def validate_generated_files_exist(cfg: ConfigData) -> None:

@@ -2,6 +2,9 @@
 import sys
 
 sys.dont_write_bytecode = True
+from pathlib import Path as _Path
+
+sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 import argparse
 import shlex
 import shutil
@@ -43,14 +46,7 @@ def server_deploy_version() -> str:
 
 
 def project_root() -> Path:
-    return Path(__file__).resolve().parent
-
-
-def resolve_config_path(config_path: str) -> Path:
-    path = Path(config_path)
-    if path.is_absolute():
-        return path
-    return project_root() / path
+    return Path(__file__).resolve().parent.parent
 
 
 def copy_server_tree(src: Path, dst: Path) -> None:
@@ -456,11 +452,6 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         nargs="*",
         help="server names to deploy/undeploy; defaults to all generated servers",
     )
-    parser.add_argument(
-        "--config",
-        default=str(CONFIG_PATH),
-        help="path to JSON config file (default: config.json)",
-    )
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument(
         "--check",
@@ -503,7 +494,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 def main(argv: list[str]) -> None:
     args = parse_args(argv)
     need("scp", "ssh")
-    config_path = resolve_config_path(args.config)
+    config_path = project_root() / CONFIG_PATH
     cfg = load_json_config(config_path)
 
     servers = selected_servers(cfg, args.servers)
