@@ -219,7 +219,8 @@ upgrade; no automatic retry or rollback.
 
 Fresh template copy and complete output replacement make old managed-block
 reconciliation unnecessary. `generated_files.py` validates required generated
-files and the expected WG/OpenVPN client and server alias sets; CA checks use
+files and the expected WG/OpenVPN client, OpenVPN CCD and server alias sets;
+CA checks use
 permanent material paths. Change report hashes file bytes/modes or symlink
 target before/after for the entire generated tree, including removed nodes;
 its finally runs on generation failure.

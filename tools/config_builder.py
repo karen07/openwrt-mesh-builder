@@ -58,16 +58,13 @@ from .default import (
     CONFIG_KEY_ROUTERS,
     CONFIG_KEY_SUBNET,
     CONFIG_KEY_USERS,
+    OPENVPN_SERVER_CN,
     PORT_MAX,
     PORT_MIN,
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
 )
-from .identifiers import (
-    require_file_identifier,
-    require_file_path_segment,
-    require_linux_iface_name,
-)
+from .identifiers import require_file_path_segment, require_linux_iface_name
 from .net_model import (
     normalize_ipv4_subnet_24_prefix,
     validate_config_networks_do_not_overlap,
@@ -266,8 +263,11 @@ def build_config_data(
                 if field == "cn":
                     if not isinstance(value, str) or not value:
                         die(f"{where}.users.cn must be a non-empty string")
-                    require_file_identifier(value, f"{where}.users.cn")
-                    if value == "server" or value in user_cns.values():
+                    require_file_path_segment(value, f"{where}.users.cn")
+                    if (
+                        value in (OPENVPN_SERVER_CN, "DEFAULT")
+                        or value in user_cns.values()
+                    ):
                         die(f"{where}: duplicate or reserved CN {value}")
                     user_cns[name] = value
                 else:

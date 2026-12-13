@@ -50,6 +50,10 @@ def router_openvpn_server_conf_path(
     return router_openvpn_iface_dir(cfg, router, iface_name) / "server.ovpn"
 
 
+def router_openvpn_ccd_dir(cfg: object, router: str, iface_name: str) -> Path:
+    return router_openvpn_iface_dir(cfg, router, iface_name) / "ccd"
+
+
 def router_openvpn_clients_dir(cfg: object, router: str, iface_name: str) -> Path:
     return router_openvpn_iface_dir(cfg, router, iface_name) / "clients"
 

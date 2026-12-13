@@ -15,6 +15,7 @@ from .default import (
     DEFAULT_ALLOWED_IPS_TEXT,
     KEEPALIVE,
     OPENVPN_CLIENT_PROTO,
+    OPENVPN_SERVER_CN,
     OPENVPN_SERVER_PROTO,
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
@@ -249,10 +250,24 @@ def validate_openvpn_access(cfg: ConfigData) -> None:
                 str(server_conf),
             )
 
+            require_openvpn_option_line(
+                text,
+                "client-config-dir",
+                f"/etc/openvpn/{group.name}/ccd",
+                str(server_conf),
+            )
+            require_openvpn_line(text, r"^ccd-exclusive[ \t]*$", str(server_conf))
+
             clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
             for user_name in group.users:
                 client_conf = clients_dir / f"{user_name}.ovpn"
                 client_text = read(client_conf)
+                require_openvpn_option_line(
+                    client_text,
+                    "verify-x509-name",
+                    f"{OPENVPN_SERVER_CN} name",
+                    str(client_conf),
+                )
                 require_openvpn_option_line(
                     client_text, "proto", OPENVPN_CLIENT_PROTO, str(client_conf)
                 )

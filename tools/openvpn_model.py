@@ -155,6 +155,8 @@ def build_openvpn_server_conf(
         "dh none\n\n"
         f"topology {OPENVPN_TOPOLOGY}\n"
         f"server {server_net} 255.255.255.0\n\n"
+        f"client-config-dir /etc/openvpn/{getattr(group, 'name')}/ccd\n"
+        "ccd-exclusive\n\n"
         'push "redirect-gateway def1"\n'
         f'push "dhcp-option DNS {dns_ip}"\n\n'
         f"keepalive {OPENVPN_KEEPALIVE}\n"
@@ -189,7 +191,8 @@ def build_openvpn_client_conf(
         "client\n"
         f"dev {OPENVPN_DEV_TYPE}\n"
         f"proto {OPENVPN_CLIENT_PROTO}\n\n"
-        f"remote {remote_host} {remote_port}\n\n"
+        f"remote {remote_host} {remote_port}\n"
+        f"verify-x509-name {OPENVPN_SERVER_CN} name\n\n"
         f"data-ciphers {OPENVPN_DATA_CIPHERS}\n\n"
         "resolv-retry infinite\n"
         "nobind\n"
