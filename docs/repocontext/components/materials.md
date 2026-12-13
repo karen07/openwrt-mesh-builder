@@ -95,7 +95,8 @@ creation. This avoids needless diffs, not deterministic ciphertext. `material_fi
 0600 file; caller owns cleanup. Persistent key/cert pair files are independent
 of generated files. Missing cert/key in a leaf pair generates a new pair;
 existing mismatching pairs can fail validation. No automatic pruning of old
-material or certificate revocation. No CA private key in generated images.
+material or CRL generation. CN authorization after redeployment is owned by
+[access](access.md). No CA private key in generated images.
 
 `generate.py#main` uses secrets_force for infrastructure, access_force=False.
 Client IP and OpenVPN CN are explicit in config; see [access](access.md).

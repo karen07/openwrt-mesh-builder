@@ -156,7 +156,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md.",
+            "freshness": "Scoped OpenVPN CN authorization and server identity changes inspected and tested on synthetic artifacts; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining target scope.",
             "evidence_baseline": {
                 "source_hashes": {
                     "routers/example/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
@@ -311,7 +311,7 @@
                 "docs/repocontext/components/monitoring.md"
             ],
             "review_status": "partial",
-            "freshness": "Current source compared with the verified previous snapshot; changed Python files differ only in formatting (identical ASTs). Historical owner evidence baseline retained; operator migration evidence and remaining verification are recorded in COVERAGE.md.",
+            "freshness": "Scoped OpenVPN CN authorization and server identity changes inspected and tested on synthetic artifacts; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining target scope.",
             "evidence_baseline": {
                 "source_hashes": {
                     ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
@@ -431,7 +431,7 @@
                 "docs/repocontext/components/server-deployment.md"
             ],
             "review_status": "partial",
-            "freshness": "Current source compared with the verified previous snapshot; changed Python files differ only in formatting (identical ASTs). Historical owner evidence baseline retained; operator migration evidence and remaining verification are recorded in COVERAGE.md.",
+            "freshness": "Source unchanged in OpenVPN authorization update; material reuse verified on synthetic generation and removal fixtures. Historical owner evidence baseline retained; see COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
                     "tools/ensure_ssh_keys.py": "ce330739aa57804847dd3b9f40a6970eb2c32bb2257a09ed680a236afb4e4451",
@@ -585,7 +585,7 @@
             }
         }
     ],
-    "fingerprint": "5a6004597809cc654826aa6ff0f7b82accbe7a11db0a14c3be6ca266632f1caa",
+    "fingerprint": "b94a731223b682bcd120de7581e0025719662ce20aa4a7c01b6e42eb339454ba",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "3af4e836d28d449058233d0525903af346f2420ff4e90342860abe6972035215",
@@ -638,7 +638,7 @@
         "tools/change_report.py": "60cffa6d536fe902bbc49b202fb960b4e5abc1564e49cc2fb56aff73ed4d689e",
         "tools/check_config_coverage.py": "f2c0dfbcfd9dba0c3921895162dd106080172150d31bad6bb358a05303b26d5b",
         "tools/cli_common.py": "d3106ce52ca6054fa47c430b27471610e5eec4d507033dea04dcf9c118cdb1f7",
-        "tools/config_builder.py": "9a12f73265f2523c5d1a8c834c008e52c23a7dedb404f0463270a173e5f68cad",
+        "tools/config_builder.py": "a7ec80dc832419a6b822a20dd3dad35a7aa778fe883ada012722b41415d82c7d",
         "tools/config_dhcp_model.py": "62cfca30699b910e50ad617bdab75ae6a8452094976e2f7a9ad0914e4f91bd53",
         "tools/config_exit_model.py": "43aef02493cfb00983c98fe2ac4c58b279db7802e5702f3e023955adc037722c",
         "tools/config_firewall_model.py": "313ed684870421a5fcead54d81ceaf757df4fded37c32ae781c54057edac73c8",
@@ -653,7 +653,7 @@
         "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
         "tools/generate.py": "da54357dcb53882fc7cf918d619efe6ce6a0a2ab42e8bf38997484054de25523",
         "tools/generate_access.py": "86e1033bf6bbb1e20c468be6b011def77c9d94186e33c54f6d65216c0bd4e3cb",
-        "tools/generate_clients.py": "7d2be6c0cf9edfb91e8d5d1b28b33ddd057cab4d025099fc11bb4dea56411b56",
+        "tools/generate_clients.py": "3ba973f0684be75dc3191e90f2c24235a4cf82f0601ad58244c2288de7729184",
         "tools/generate_dhcp.py": "1a690fbd38966f24c2f6c5c555fafa81bb9415c7ddd494e6f50a031b44b13720",
         "tools/generate_exit.py": "60c6a06af11a5462486803109a2e1eb26d31dd5f233b3af5399394d4cd35806a",
         "tools/generate_firewall.py": "d6437417611bcba03c533e180fd8a2a49b7aa373fcce6aacd5019ae22fdf5bb2",
@@ -662,17 +662,17 @@
         "tools/generate_router_misc.py": "90ec7856c01258d38e5ee660632551b2d7f37d895cf8a4daa7891e6651dfce99",
         "tools/generate_runtime.py": "2f332dbaeb27da7fe1c01ce85c67b76031ef8014d45b9467e92a4c90022df846",
         "tools/generate_server_runtime.py": "2b736adc4000d030caceae650595f1727e21b2210530b2e13c523adcd3211265",
-        "tools/generated_files.py": "97a502486a57870d9c63ca35126de56ea085e88bfc46fdb5af8a61c77dd19495",
+        "tools/generated_files.py": "2e84dbe31a2566ccb075d13b4a5d25276586e0cfddb4d1d3e25456afa76261a6",
         "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
         "tools/identifiers.py": "a97c8383e8be96310f43894e6ac3526b0855a9899397cdfe39eb2a1a67bb5a31",
-        "tools/layout.py": "ded09ac63d482e6b4b1c8a5a8515b253450799a4b692a2429c688de09776d6f6",
+        "tools/layout.py": "6d1d9502801bc147d771378f85d453b8c2b9d352c9657bdc10cd3acc717f5e3d",
         "tools/link_alias_model.py": "e3dd6a6f54fff22ee80b54490ce496bc50128cdec3c05a3d2f32ae867cbfe101",
         "tools/link_model.py": "03aa6e5269f6c5b86e6ac225bf49aa93b87a588310c31b896fb186e3880289e0",
         "tools/link_speed_model.py": "95d3009795c577eab10abb1f667f7bfa61e38a717bebf1731e2818c3e78de2b4",
         "tools/materials.py": "acb11c9f698317bc2ab70274be5b921b9305fbd261395fccf777703356f59508",
         "tools/net_model.py": "cd129dfa46b154b85d1fecd678e97b64ef254ccd6d2305365b63a4ff1dfa9c72",
         "tools/network_config.py": "ab6e5e895994a486c7870ae25c51070426b06e6b6fa33b4419d261627f708a00",
-        "tools/openvpn_model.py": "0e31f02299e11adfa68df5cb293db0c86961b3fd4e83bab9564adb0714dcfe87",
+        "tools/openvpn_model.py": "4149260d82042a3bed711044139306cf8cdcaa7031c41a264bb11448afa4fef9",
         "tools/openvpn_pki.py": "caebf13a798b04c185e5f2f605a918cdd0d3c24033c799635e3621896fadd167",
         "tools/package_model.py": "2ccd1f2551b4d7ed6503002f062e018d24408a16ca54b15f705053c4fce8d606",
         "tools/packages.py": "e2db7f0ff7c199d0d8fce2ce493c22fd58ac6f35ab1f5b0e05956f8c8e98e597",
@@ -704,7 +704,7 @@
         "tools/tunnel_model.py": "00b5903ffa82c4667356723bd73a904bc0bb13df44f33f3bfac28a80f3464281",
         "tools/uci.py": "e33d05f79b2b4583b8406c54006bd7ab8a5d06570a4ec62d7ba4278412ebc2b0",
         "tools/validate.py": "bbbf6e66b97472d1a5a9d1b42b01cfea616191fec0c52d65cbd51b31947817f2",
-        "tools/validate_access.py": "f6b8848de7631e444f0d4ee1999b73985b683442cf22f8de6022ccd23850e0f6",
+        "tools/validate_access.py": "dca6a956244319378af6072a05a588545a8b52a0510a757127d8cf3f2c29ae87",
         "tools/validate_awg_helpers.py": "cf2cb30e84164cef9d49f39d52feeb4ebc175f31390117019192d0883e7b98b7",
         "tools/validate_context.py": "3e3c97e14d3fa261835bbd35b9cfc1bb8a1a805a470762d29c4df5a7374a2093",
         "tools/validate_firewall.py": "21550dcaeefd200784d4b4e8e688618718e5d9a366d8844dda30b8196a265903",
@@ -718,6 +718,6 @@
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
         "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after operator formatting. All seven changed Python files have identical ASTs and formatting-only diffs against the verified preceding snapshot. Historical owner evidence baselines remain distinct; private migration evidence is recorded in COVERAGE.md. Full semantic review and target verification remain pending.",
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped OpenVPN CN authorization and server identity changes. Six Python source paths changed against the final synced v2 baseline. Offline generation and artifact checks are recorded in COVERAGE.md; historical owner evidence baselines remain distinct. Full semantic review and target verification remain pending.",
     "review_status": "partial"
 }

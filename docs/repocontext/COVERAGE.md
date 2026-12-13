@@ -1,12 +1,12 @@
 # Coverage and evidence
 
-Scope: v2 layout transition and public configuration example, with v1 archive
+Historical scope: v2 layout transition and public configuration example, with v1 archive
 `openwrt-mesh-builder.tar(3).gz` as source baseline and the first v2 candidate
 as the immediate change baseline. The agreed transition is the authority for
 changed layout, Access identity and material lifecycle. Do not interpret
 snapshot hashes or example coverage as proof of all code paths.
 
-## Current status
+## Status before the OpenVPN authorization change
 
 - Source inventory: 129/129 paths, ten primary owners, no duplicate ownership.
 - Architecture documentation: v2 contract synchronization by source comparison
@@ -465,6 +465,50 @@ was identified in that comparison; executable permission of the relocated
 hotplug, independent historical key/cache verification and live acceptance
 remain open. The existing skip-direct-downloads validation issue is unchanged
 and outside this formatting/documentation scope. OpenVPN certificate
-revocation remains a documented implementation limitation, not a passed
-security check. Snapshot synchronization is COMPLETE; broader semantic
+revocation was a documented implementation limitation at that baseline, not a
+passed security check. Snapshot synchronization was COMPLETE; broader semantic
 review and product/runtime acceptance remain PARTIAL. No automatic refactor.
+
+## OpenVPN CN authorization and server identity
+
+Baseline: `openwrt-mesh-builder-v2-final-synced.tar.gz`. The two approved
+changes are described in [access](components/access.md). Six Python paths
+changed: config_builder, layout, openvpn_model, generate_clients,
+generated_files and validate_access. PKI, material storage, WG/AWG,
+network, firewall, runtime templates and server deployment code are unchanged.
+No config schema or persistent material format change, no migration, no CRL.
+The current snapshot records these six implementation changes; historical
+owner evidence baselines are retained and not promoted to full reviews.
+
+Executed checks (isolated public example, no private data):
+
+- Full offline baseline and candidate generation with artifact validation:
+  9 routers, 5 EXITs. All 159 permanent material files have identical bytes
+  and modes. Of 472 original generated files, only 5 OpenVPN profiles/configs
+  changed; 3 empty CCD files were added. All 467 other generated files have
+  identical bytes and modes. OpenSSL actually generated and validated PKI;
+  X25519 substitutes for unavailable wg, synthetic SSH authorized_keys and
+  direct-list entries substitute for SSH key generation and downloads. No
+  APK/ImageBuilder or remote execution. The initial subprocess-based wg
+  substitute timed out; the in-process substitute completed the checks.
+- Clean regeneration after removing one user and emptying another group:
+  removed profile and CCD entry absent, empty CCD/client directories exist,
+  remaining profiles and all 159 materials identical; artifact validation
+  passed. The host nobody user can read the remaining CCD entry and traverse
+  the empty directory. ImageBuilder/target permission propagation not tested.
+- 20 negative checks rejected: 8 invalid/reserved CNs, duplicate CN, stale
+  CN and DEFAULT entries, missing CCD entry, incorrect file/directory modes,
+  nonempty file, symlink, missing empty CCD directory, and each missing
+  security directive. Restored valid artifacts accepted.
+- Schema/scenario checker: 120/120 and 50/50. Python AST 94/94, JSON 5/5,
+  BusyBox ash syntax 14/14; Python/shell line limit checked. Operator formatter
+  full run blocked by missing black, mdformat, prettier, ruff, shellcheck,
+  shfmt and yamlfmt; built-in checks run separately under the repository name
+  with its original README exclusion. No claim of full formatting/lint pass.
+
+Scope is PARTIAL for target acceptance: actual OpenVPN handshakes, removal
+and wrong-server-CN rejection on OpenWrt, and real firmware builds are not
+executed. Reusing an old authorized CN reauthorizes its old certificate;
+use a new identity and CN for a compromised key. Old client profiles require
+one-time update. Empty generated directories must be recreated by generation
+before building after Git checkout. Other outstanding baseline risks remain.

@@ -34,7 +34,8 @@ Required: individual Access identities are fixed in config and independent of
 user order or deletion of other users. `config_builder.py#build_config_data`
 requires each WG/AWG user to contain exactly name and ip; IP is a unique IPv4
 host within .2-.254 of the group /24. OpenVPN users contain exactly name and cn;
-CNs are valid identifiers, unique per group, and must not equal `server`.
+CNs are valid path segments, unique per group, and must not equal `server`
+or `DEFAULT`.
 Empty user lists are accepted. Names are exact unique path segments per group.
 
 `generate_access.py#build_access_state` returns network blocks and per-router
@@ -57,8 +58,11 @@ configured CN. `validate_keys.py#validate_openvpn_certs` verifies CA, key
 correspondence, chain and configured CN. Changing a user's CN while keeping
 an existing pair does not reissue automatically; validation fails. TUN/subnet
 server allocates client IPs dynamically and pushes redirect-gateway def1 and
-LAN DNS; not a WG static IP allocator. Removal of a profile is not proof of
-certificate revocation on an already deployed server. Export decrypted
+LAN DNS; not a WG static IP allocator. After clean generation and router
+redeployment, only configured CNs may connect. Material retention is
+intentional; reauthorizing an old CN also
+reauthorizes old certificates with that CN. For a compromised key, remove
+the old CN and issue a new identity with a new CN and key. Export decrypted
 profiles only to intended users.
 
 ## Profile edge cases and external authentication
@@ -67,18 +71,27 @@ profiles only to intended users.
 OpenVPN UCI instance pointing to /etc/openvpn/<group>/server.ovpn. It embeds
 CA/cert/key, uses TUN/subnet and TCP (`tcp-server`/`tcp-client`), pushes IPv4
 redirect-gateway and DNS,
-with persistent key/tun and configured data ciphers (see default.py). The
-client template has no explicit server-role verification directive such as
-remote-cert-tls server; certificate verification scope is not a security
-certification. Removing a named client file does not create a CRL or revoke
-an issued cert. `openvpn_pki.py#issue_ed25519_cert` creates serial state in a
-temporary directory, not the retained ca.srl file. Missing CA or inline
+with persistent key/tun and configured data ciphers (see default.py).
+Server config requires `client-config-dir /etc/openvpn/<group>/ccd` and
+`ccd-exclusive`. The generated CCD directory is 0755, with exactly one
+empty 0644 file per configured CN, including no files for an empty group.
+No DEFAULT fallback file is generated. Files must be readable by the
+unprivileged OpenVPN process. Regenerate before building from a Git checkout
+if empty generated directories are missing. Client profiles require
+`verify-x509-name server name` in addition to CA verification; existing
+profiles must be replaced or edited once. No CA or certificate rotation,
+CRL or live revocation mechanism is introduced.
+`openvpn_pki.py#issue_ed25519_cert` creates serial state in a temporary
+directory, not the retained ca.srl file. Missing CA or inline
 material may trigger generation; a partial CA replacement with old leaf certs
 can later fail validation. See [materials](materials.md) for key handling.
 
 `validate_access.py` validates server/client interface and peer options,
 address, endpoint, port, keepalive, key correspondence and selected OpenVPN
-config lines/UCI sections. It does not negotiate a connection or inspect
+config lines/UCI sections, including both CCD directives and exact server
+CN verification. The generated-files validator checks exact CCD membership,
+regular empty files and directory/file permissions. It does not negotiate
+a connection or inspect
 installed firewall behavior. DHCP MACs normalize uppercase; reservation
 names are case-insensitive, unlike exact user-name duplicate detection.
 
@@ -154,5 +167,8 @@ ACL/firewall -> Babel redistribution -> exact EXIT union -> counter ranges
 Validate `validate_access_links`, `validate_router_keys`, `validate_openvpn_certs`
 and tunnel correspondence. Exercise all six protocol/policy pairs, real
 trusted/transit INPUT, LAN and remote ACL both directions, address changes,
-client deletion and revocation. Real clients, certificate revocation and all
-profile combinations are not verified in this review.
+client deletion, empty groups, and server impersonation using a client cert.
+Acceptance: unchanged CA/leaf materials on regeneration; removed CN rejected
+after redeploy; remaining clients connect; wrong server CN rejected; no
+changes to other protocols. Actual VPN handshakes and target permissions
+remain unverified in this review.

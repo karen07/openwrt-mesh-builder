@@ -16,6 +16,7 @@ from .default import (
 from .generate_server_runtime import SERVER_FIREWALL_FILES, server_network_paths
 from .layout import (
     router_openvpn_ca_dir,
+    router_openvpn_ccd_dir,
     router_openvpn_clients_dir,
     router_openvpn_root,
     router_openvpn_server_conf_path,
@@ -127,6 +128,25 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
                 ):
                     if not path.exists():
                         die(f"missing generated OpenVPN file: {path}")
+
+                ccd_dir = router_openvpn_ccd_dir(cfg, router_name, group.name)
+                if (
+                    ccd_dir.is_symlink()
+                    or not ccd_dir.is_dir()
+                    or ccd_dir.stat().st_mode & 0o777 != 0o755
+                ):
+                    die(f"{ccd_dir}: expected OpenVPN CCD directory with mode 0755")
+                expected_cns = set(group.user_cns.values())
+                if {p.name for p in ccd_dir.iterdir()} != expected_cns:
+                    die(f"{ccd_dir}: CCD entries do not match configured CNs")
+                for path in ccd_dir.iterdir():
+                    if (
+                        path.is_symlink()
+                        or not path.is_file()
+                        or path.stat().st_size != 0
+                        or path.stat().st_mode & 0o777 != 0o644
+                    ):
+                        die(f"{path}: expected empty regular CCD file with mode 0644")
 
                 clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
                 expected_files = {f"{user}.ovpn" for user in group.users}

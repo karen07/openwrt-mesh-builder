@@ -17,6 +17,7 @@ from .default import (
 from .file_ops import read, rm, write
 from .layout import (
     router_openvpn_ca_dir,
+    router_openvpn_ccd_dir,
     router_openvpn_clients_dir,
     router_path,
     router_wireguard_clients_dir,
@@ -58,6 +59,14 @@ def generate_openvpn_access(cfg: ConfigData, force: bool, verbose: bool) -> None
                 dns_ip=f"{lan_subnet_prefix(cfg, router_name)}.1",
                 force=force,
             )
+
+            ccd_dir = router_openvpn_ccd_dir(cfg, router_name, group.name)
+            ccd_dir.mkdir(parents=True, exist_ok=True)
+            ccd_dir.chmod(0o755)
+            for cn in group.user_cns.values():
+                path = ccd_dir / cn
+                write(path, "")
+                path.chmod(0o644)
 
             if verbose:
                 print(
