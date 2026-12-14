@@ -705,7 +705,7 @@ def apply(stage, name):
         write_json(MANIFEST, {"server": name, "files": sorted(files)})
         print("==> Start mesh services", flush=True)
         run("sh", "/root/deploy.sh", "activate")
-        for unit in (NETWORK, BABELD, TARGET):
+        for unit in (NETWORK, BABELD, TARGET, *TIMERS):
             run("systemctl", "is-active", "--quiet", unit)
         aliases = sorted(awg_names(new))
         active = 0

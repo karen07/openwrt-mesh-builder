@@ -67,11 +67,11 @@ def open_db(path):
     return db
 
 
-def snapshots(text):
+def snapshots(lines):
     """Validate complete frames before importing; missing/partial data is not zero."""
     current = None
-    for line in text.splitlines():
-        fields = line.split("\t")
+    for line in lines:
+        fields = line.rstrip("\r\n").split("\t")
         kind = fields[0]
         if kind == "S" and len(fields) == 4 and current is None:
             _, ts, boot, epoch = fields
@@ -97,10 +97,10 @@ def snapshots(text):
         raise ValueError("incomplete snapshot")
 
 
-def import_history(db, name, text):
+def import_history(db, name, lines):
     count = 0
     with db:
-        for ts, boot, epoch, traffic, metrics in snapshots(text):
+        for ts, boot, epoch, traffic, metrics in snapshots(lines):
             result = db.execute(
                 "INSERT OR IGNORE INTO samples VALUES(?,?,?,?)", (name, ts, boot, epoch)
             )

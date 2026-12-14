@@ -512,3 +512,77 @@ executed. Reusing an old authorized CN reauthorizes its old certificate;
 use a new identity and CN for a compromised key. Old client profiles require
 one-time update. Empty generated directories must be recreated by generation
 before building after Git checkout. Other outstanding baseline risks remain.
+
+## Server activation: optional iperf3 and mandatory owned timers
+
+Baseline: `openwrt-mesh-builder-v2-openvpn-final-repocontext.tar.gz`, identical
+in bytes to the operator's `openwrt-mesh-builder.tar(6).gz`. Contract and
+acceptance criteria are in [deployment](components/server-deployment.md).
+Only `templates/server/root/deploy.sh` and `tools/server_deploy_guard.py`
+change among 129 material source paths. Existing unit definitions, manifest
+ownership, firewall, packages, router generation, OpenVPN and history protocol
+are unchanged. The stock iperf3 service is optional and is never stopped or
+removed by OWMB. The newly enabled listener can be exposed on WAN if the
+host firewall permits it; no WAN allowance or bind-setting change is made.
+Both managed timers are now checked after activation. Inactive timers fail
+apply, not forwarding; deployment version output is still written during
+activation before final service checks, as in the baseline.
+
+Executed checks (isolated temporary fixture; no real service or network changes):
+
+- BusyBox ash with mocked ss/systemctl: 8/8 cases passed (occupied listener,
+  free port/start, active service without listener, start failure, missing
+  listener after successful start, first/second probe failure, listener
+  appears during active-service check). No restart or enable of an existing
+  listener/active service. Failure paths are warnings with status 0.
+- Python mock of `server_deploy_guard.apply`: 7/7 cases passed (all active,
+  each of the five mandatory services/timers inactive individually, all
+  configured AWG instances inactive). The initial fixture lacked an ipset
+  field; corrected the mock of ipset_names and reran all cases. These checks
+  execute the actual activation verification logic, not real systemd.
+- `python -B tools/check_config_coverage.py`: 120/120 schema and 50/50
+  scenarios, no missing items. Python AST 94/94, BusyBox ash syntax 14/14,
+  JSON parse 5/5, shell/Python line limit passed. Operator formatter built-in
+  file checks and classification passed for all 153 files (141 formatting
+  tasks); full formatter run exited 1 before formatting because black,
+  mdformat, prettier, ruff, shellcheck, shfmt and yamlfmt are unavailable.
+- Snapshot SHA-256 and exact primary owner partition 129/129; historical
+  owner evidence baselines retained. Local knowledge-pack links checked.
+  Same-session static navigation from INDEX to deployment, operations and
+  monitoring; no independent cold-start run. No new private material included.
+
+Scoped SYNC records the current contracts, source hashes and evidence.
+Product acceptance remains PARTIAL: real Ubuntu activation/reboot, service
+bind settings, peer iperf measurements, timer execution and shared-host
+behavior have not been tested here. Previous OpenVPN acceptance gaps remain.
+
+## Monitoring: compressed streaming and idle timeout
+
+Baseline: `openwrt-mesh-builder-v2-server-services-fix.tar.gz`. Only
+`scripts/collect_traffic.py` and `tools/traffic.py` change among the 129 material
+source paths. The current snapshot is not a full owner re-review. The collector
+reads the existing published gzip files directly over SSH; the server producer,
+manual history command, schema, cursor and Grafana are unchanged. No server
+redeploy is necessary. A failed transfer restarts the batch on the next alias;
+partial downloads are not resumed. Retention and clock limitations remain.
+
+Executed isolated checks using the actual collector and parser, a local shell
+fixture for remote history and a fake SSH executable (no actual remote hosts):
+
+- File selection by cursor, exact compressed-byte header and empty history.
+- Slow transfer continuing beyond the idle timeout while bytes arrive; stall,
+  short/oversized response, invalid header, nonzero exit, SSH failure and
+  cancellation. Initial subsecond idle-timeout fixture was too sensitive to
+  process scheduling; rerun with longer test limits passed.
+- Concurrent two-EXIT import, alias fallback and repeated empty collection with
+  no duplicates; corrupt gzip rejected. Truncated gzip, incomplete frame and
+  out-of-range SQLite integer roll back earlier frames in the same transaction.
+- Schema/scenario checker: 120/120 and 50/50. Python AST 94/94, JSON 5/5,
+  BusyBox ash syntax of .sh files 9/9, Python/shell line limit checked.
+  Built-in formatter file checks and classification passed (153 files, 141
+  tasks). Full operator formatter blocked by missing black, mdformat,
+  prettier, ruff, shellcheck, shfmt and yamlfmt. Source hashes and exact
+  primary owner partition verified 129/129.
+
+Target acceptance PARTIAL: actual SSH to production EXITs, slow real network,
+terminal rendering under interactive load and real Grafana refresh not tested.

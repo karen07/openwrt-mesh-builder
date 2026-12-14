@@ -31,6 +31,28 @@ update_deploy_version() {
     rm -f "$tmp_version"
 }
 
+ensure_iperf3() {
+    if ! listeners="$(ss -H -ltn 'sport = :5201')"; then
+        echo "WARNING: cannot check iperf3 listener on 5201" >&2
+        return 0
+    fi
+    [ -z "$listeners" ] || return 0
+
+    # Measurements are optional. Preserve existing listeners and active services.
+    if ! systemctl is-active --quiet iperf3.service; then
+        if ! systemctl enable --now iperf3.service; then
+            echo "WARNING: cannot enable/start iperf3.service" >&2
+            return 0
+        fi
+    fi
+
+    if ! listeners="$(ss -H -ltn 'sport = :5201')"; then
+        echo "WARNING: cannot check iperf3 listener on 5201" >&2
+    elif [ -z "$listeners" ]; then
+        echo "WARNING: no iperf3 listener on 5201; inspect iperf3.service" >&2
+    fi
+}
+
 activate() {
     if [ -f /etc/awg-server.sh ]; then
         chmod 0755 /etc/awg-server.sh
@@ -44,14 +66,10 @@ activate() {
 
     systemctl daemon-reload || fail "daemon-reload failed"
 
-    # Do not manage a shared iperf3.service. Package defaults or the host owner
-    # determine whether it is running; measurements are optional.
-    if ! ss -H -ltn 'sport = :5201' | grep -q .; then
-        echo "NOTICE: no iperf3 listener on 5201; enable it separately if needed" >&2
-    fi
     networkctl reload || fail "networkd reload failed"
     systemctl enable owmb-mesh.target || fail "enable mesh target failed"
     systemctl start owmb-mesh.target || fail "mesh target start failed"
+    ensure_iperf3
     update_deploy_version || fail "deploy version update failed"
     echo "OK: mesh deployed without reboot"
 }

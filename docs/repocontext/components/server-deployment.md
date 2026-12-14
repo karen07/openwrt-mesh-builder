@@ -90,8 +90,8 @@ blocks replacement. Remove old managed netdev definitions before reload/
 deletion and verify old links/chains gone. Destroy obsolete owned sets and files only. Copy new artifacts,
 AWG 0600 and networkd 0644. Write /etc/owmb-managed-files.json before activation
 for retry bookkeeping, not rollback. root/deploy.sh activates owmb-mesh.target.
-No apt/build/reboot during apply. Mandatory network/Babel/target active;
-failed individual AWG unit warning; when configured AWG instances exist, at
+No apt/build/reboot during apply. Mandatory network/Babel/target and both
+owned timers active; failed individual AWG unit warning; when configured AWG instances exist, at
 least one must be active or apply fails. Empty AWG sets remain valid.
 
 `submit_stage` runs independent Type=oneshot systemd unit TimeoutStartSec=45min.
@@ -117,8 +117,24 @@ and removal. A failed/inactive unit with a remaining owned link is retried
 using its installed config; persistent failures abort. No broad deletion. Accept repeated deploy, stop/start and removal with no
 leftover own links; live verification required. Target Wants each AWG,
 Requires network/firewall; Babel foreground restart on failure and tolerates
-partial AWG failure. Timers attached to target. Existing iperf3.service not
-managed; operator may enable listener separately. Own netdev deletion is explicit. See [firewall](firewall.md)
+partial AWG failure. Timers attached to target. Activation checks both owned
+`exit-direct-guard.timer` and `mesh-traffic.timer` independently; inactive
+units fail apply without stopping the already running mesh or rolling back.
+
+Required measurement-service policy (approved deployment change): after the
+mesh target starts, `deploy.sh#ensure_iperf3` checks TCP port 5201. Preserve
+any existing listener and do not restart an active iperf3.service. If the
+port is free and the service inactive, enable and start the installed stock
+iperf3.service; recheck the listener. Probe/start/listener failure is a
+warning, not a mesh deployment failure. No new unit, ownership manifest
+entry, firewall rule or modification of existing iperf3 configuration.
+Leave the package service running/enabled on redeploy and removal. A listener
+is not proof of iperf protocol or peer reachability; the host firewall and
+service bind settings govern WAN exposure. Acceptance: mocked occupied/free
+port and failed-service paths, each timer inactive independently; real
+systemd and mesh iperf connection tests remain necessary.
+
+Own netdev deletion is explicit. See [firewall](firewall.md)
 for packet boundary and [monitoring](monitoring.md) for timer/history.
 
 ## Removal and keys
