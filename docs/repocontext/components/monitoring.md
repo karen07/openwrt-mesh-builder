@@ -30,6 +30,8 @@ filter can omit accounting and sampling skips without ready.
 ## Snapshot and history protocol (observed)
 
 mesh-traffic.timer OnCalendar=minutely, AccuracySec=1s, oneshot sample.
+Apply requires the timer to be active (see [deployment](server-deployment.md));
+this does not certify individual snapshot success.
 `sample` purges history \*.tsv.gz older than 10080 minutes by mtime, obtains
 shared /run/awg-server.lock with 2 s timeout, skips if busy or not ready.
 Uses date +%s for timestamp/filename, boot_id and epoch. Scan full bitmap via
@@ -53,12 +55,21 @@ protect rate computation, not recovery of older skipped frames.
 `collect_traffic.py#main`: default config.json and traffic/traffic.sqlite,
 --servers omitted selects all; nonempty comma/space list selects configured
 names case-insensitively. --server-ssh-mode auto|node|public, --db.
-Each cycle reads max(ts) per EXIT (0 if none), up to 8 concurrent history
-pulls with 90 s command timeout, then serial imports in selected order.
-`remote_exec.py#run_captured_remote` retries next alias on nonzero status;
-history is read-only. Report failure per EXIT; one-shot returns 1 for any
-handled remote/import error, including OverflowError and sqlite3.Error;
-watch continues and sleeps 60 s after cycle.
+Each cycle reads max(ts) per EXIT (0 if none), up to 8 concurrent SSH pulls
+of existing gzip files, with serial SQLite imports as downloads finish.
+The collector selects files newer than the cursor in one remote shell command,
+reports their total compressed byte count, then cats the same list. No server
+redeploy is needed; the server's TSV history command remains a manual diagnostic.
+SSH connect timeout 10 s, keepalive 15 s x 3; 60 s without new stdout bytes
+fails that attempt, no total transfer deadline. Node/public fallback restarts
+the missing batch and reports each failure. Require successful SSH exit and exact
+byte count before importing. Temporary files are private and removed on exit;
+gzip CRC, UTF-8 and frame validation occur in the existing single transaction.
+TTY status shows per-EXIT byte progress, rate and ETA; non-TTY periodic logs.
+One-shot returns 1 for any handled failure; watch sleeps 60 s after each cycle.
+Acceptance: unchanged schema and cursor, no new server packages or runtime changes;
+slow progressing transfers finish, stalled ones fail/fallback, invalid/truncated
+responses never advance the cursor, empty history succeeds, Ctrl-C cleans up.
 No local service; no destructive synchronization between collectors.
 
 `tools/traffic.py#snapshots` validates S/T/M/E framing, positive timestamp,
@@ -144,11 +155,11 @@ Timestamp filenames use wall time, so clock rollback and repeat second are
 not recoverable through max(ts) cursor. History streams glob order, accepts
 nonnegative digit-only cursor (invalid -> 2); absent or empty argument defaults
 to 0. Missing files return empty.
-Collector's 90-second command timeout is passed into run_ssh as connect timeout
-plus outer grace, not an exact end-to-end hard 90-second wall deadline. `pool.map`
-pulls in parallel but yields in selected order; imports and their transactions
-are serial. Handled error returns 1 for one-shot; watch does not exit for that
-error. Exceptions raised by pull itself outside result handling can abort cycle.
+The collector's remote listing and transfer share the same fixed file list.
+Retention or replacement during the read can fail the byte-count/SSH checks;
+there is no history lock or resume within a batch. Failed imports roll back;
+next invocation/watch cycle retries from the committed cursor. No attempt is
+made to recover files already deleted by retention. Ctrl-C cancels SSH workers.
 No automatic pruning of host SQLite; seven-day retention is EXIT history only.
 
 All three dashboard JSONs use datasource uid owmb-mesh-sqlite, interpolated

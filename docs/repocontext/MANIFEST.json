@@ -384,7 +384,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md.",
+            "freshness": "Scoped iperf3 activation and owned timer checks reviewed and tested with mocked system commands. Historical owner evidence baseline retained; live deployment remains unverified. See COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
                     "deploy_servers.py": "f2c9b7e3149d8ebf5ae055df69d97d3cb3b6776dfbe85e1dccfbc961af16e0d6",
@@ -478,7 +478,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
                     "collect_traffic.py": "ce444ef73fe8d76182be1e24b6d2ad7fc3273d6fd3e20490144fdb5295ef539c",
@@ -548,7 +548,7 @@
                 "docs/repocontext/components/materials.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
                     "collect_link_speeds.py": "dcc9a27519731e7045d30b3e207f5066cae20ba2d72ab1c85ce37fa109e72ef5",
@@ -585,7 +585,7 @@
             }
         }
     ],
-    "fingerprint": "b94a731223b682bcd120de7581e0025719662ce20aa4a7c01b6e42eb339454ba",
+    "fingerprint": "bf2d63e4fc6da05f5c6723c25bacaae5ca838d49b30b70cfd6c97ba05289d372",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "3af4e836d28d449058233d0525903af346f2420ff4e90342860abe6972035215",
@@ -600,7 +600,7 @@
         "grafana/start.sh": "a7ee5c4b516977e5a0f85285f0677a0aca3f5e1faf3ff111775dc66525295450",
         "scripts/build_router_images.py": "da29b5ef72cc139114c79fc12c40b644748fa1b21b4baf7a9a9286d4e2aa1faf",
         "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
-        "scripts/collect_traffic.py": "6880fbe51aa88b7d67637f89a8899d48c6de343c8b0cb6d3adb962bfc05d0a04",
+        "scripts/collect_traffic.py": "f1ce8bb8d72e38a2c42ccb16dbcc426cac3c0962d3f2c1058764b7d33bd927e9",
         "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
         "scripts/generate_configs.py": "e173cfdf12159ac35a59e159459624c58db1bb89a2c27d23731d35ddedafe7aa",
         "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
@@ -630,7 +630,7 @@
         "templates/server/etc/systemd/system/mesh-traffic.service": "68decadb14817ba7462c556937794e69696c14e409902193713bd3b1a5002f10",
         "templates/server/etc/systemd/system/mesh-traffic.timer": "58a3003e92a3f4618f53ee19ba966d1b787b5b062c89b6771a0ca3e6aba5b6ff",
         "templates/server/etc/traffic-monitor.sh": "5fe6c9a659f703622d50e5e5886f284cf48f632683b03e9f5b1c96ed533e4179",
-        "templates/server/root/deploy.sh": "07ce124a046b086f8b583670648e0f0ec5a24209252053a8ab3576992872a230",
+        "templates/server/root/deploy.sh": "cd9976a28355e544700331234735b2ac1e74d802f3bb01c81da268892002035e",
         "templates/server/root/prepare-server.sh": "17d56296b6bf671792256eb49afec03f6bff1208131d87ee1e2d5efaaae53538",
         "tools/__init__.py": "4a0688b4332b45db1eec45066acf5bc56c709190c1145c6915405de9d0884b4a",
         "tools/access_model.py": "27057fe9426468b1057aa4264c36b73b56ce47b72ff283a29ef2eb65ba116b6d",
@@ -682,7 +682,7 @@
         "tools/router_order.py": "eaa1e0e2a3be036f7ec9a0f97db14105eba4790a2d94e3aa89844c0859854399",
         "tools/secrets.py": "9ef8e3e3b91557874c1f73de51fa8942a605e07e4a393eecfbaed9432a9db083",
         "tools/secrets_cli.py": "7dd03bdaed7c37e937e28afe82fe5b276d3f4b3b91a7f810131b007355d91bbe",
-        "tools/server_deploy_guard.py": "22d0e5275ea3fe7134be9ebc35f47743af03cb99060cf38fac1a345cc794a5a3",
+        "tools/server_deploy_guard.py": "364bdbb27f552cb39540e5307abdce5b0367c6b58e0ed0fe01be127e09858a76",
         "tools/ssh_keys.py": "77323dbf731c3c9fbcc7dd58c7429bdc267950e8b2200a7f544e324787e86251",
         "tools/stable_model.py": "76b05564698ad00e8ce54dc2be7b0b60f7e5a11baf64984c42bf83aeba91b99b",
         "tools/targets.py": "1a7631db9c7d0a38de6784e0149071a83dec4ebb20daff53b65c27d4abbd1128",
@@ -700,7 +700,7 @@
         "tools/topology_svg_colors.py": "eeb802af8ae32c3d6980a00a55488ba4415e53251870a2a187736e2b4795000f",
         "tools/topology_svg_geometry.py": "da8803c17f045e20d28bb89d84ee3334d8a01edbabc3f055f10c7838c29f9892",
         "tools/topology_svg_theme.py": "665e2166e3d4520b906ef1528f985b34b16ff2b00438ea173e1218bc66cf63f0",
-        "tools/traffic.py": "afde5e3fd4a89b92486a6f7ca31e177ec628448ed82efe6d99772834e45fab96",
+        "tools/traffic.py": "56a47357ca9e57fdd71636c11d68648d99b012eb682f444f7d84fc8c902cd4c5",
         "tools/tunnel_model.py": "00b5903ffa82c4667356723bd73a904bc0bb13df44f33f3bfac28a80f3464281",
         "tools/uci.py": "e33d05f79b2b4583b8406c54006bd7ab8a5d06570a4ec62d7ba4278412ebc2b0",
         "tools/validate.py": "bbbf6e66b97472d1a5a9d1b42b01cfea616191fec0c52d65cbd51b31947817f2",
@@ -718,6 +718,6 @@
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
         "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped OpenVPN CN authorization and server identity changes. Six Python source paths changed against the final synced v2 baseline. Offline generation and artifact checks are recorded in COVERAGE.md; historical owner evidence baselines remain distinct. Full semantic review and target verification remain pending.",
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped monitoring transfer change. Only the changed collector and parser contracts were revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
     "review_status": "partial"
 }

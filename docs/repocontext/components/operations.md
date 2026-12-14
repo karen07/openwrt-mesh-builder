@@ -78,8 +78,9 @@ trigger reboot; success clears failure streak. Hard unarmed fallback after
 probes without reboot, run is procd loop. Do not equate an iperf failure with
 watchdog evidence. Coarse reboot cannot resolve provider outage. DoH recovery
 is separately defined in [dns](dns.md). iperf3-server procd registers iperf3 -s;
-registration not proof listener works. Existing Linux iperf3 listener may
-need operator enablement.
+registration not proof listener works. Linux deployment attempts to enable
+the stock iperf3 service when no listener exists; see [deployment](server-deployment.md)
+for shared-host ownership and warning semantics.
 
 ## Remote execution, scheduling and visualization boundaries (observed)
 
