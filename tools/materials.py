@@ -2,15 +2,26 @@
 import sys
 
 sys.dont_write_bytecode = True
+import os
 import re
 from pathlib import Path
 
-from .default import MATERIALS_ROOT, OWMB_ENC_MATERIAL_MARKER
+from .config_model import ConfigData
+from .default import MATERIALS_ROOT, OWMB_ENC_MATERIAL_MARKER, PROTOCOL_OPENVPN
 from .file_ops import has_any_owmb_marker, read, write
 from .layout import router_access_material_dir
+from .link_model import (
+    client_iface_name_for_target,
+    exit_exit_link_pairs,
+    exit_in_iface_name,
+    exit_out_iface_name,
+    mesh_link_specs,
+    mesh_server_iface_name_for_target,
+)
 from .process import die
 from .secrets import decrypt_value as decrypt_owmb_value
 from .secrets import encrypt_material_value
+from .tunnel_model import exit_hub_is_public, router_is_public_mesh_hub
 from .wg_keys import (
     derive_public_key,
     generate_private_key,
@@ -154,43 +165,119 @@ def server_key_path(server: str, peer: str, direction: str, peer_kind: str) -> P
     )
 
 
-def validate_material_layout(router_names: list[str], server_names: list[str]) -> None:
-    for kind, names, allowed in (
-        ("routers", router_names, {"routers", "servers", "access"}),
-        ("servers", server_names, {"routers", "servers"}),
-    ):
-        for name in names:
-            root = MATERIALS_ROOT / kind / name.lower()
-            if root.is_symlink() or (root.exists() and not root.is_dir()):
-                die(f"expected material directory: {root}")
-            if root.is_dir():
-                for path in root.iterdir():
-                    if (
-                        path.name not in allowed
-                        or path.is_symlink()
-                        or not path.is_dir()
-                    ):
-                        die(
-                            f"unexpected material path: {path}; migrate before generation"
-                        )
-            access = root / "access"
-            if kind == "routers" and access.is_dir():
-                for group in access.iterdir():
-                    if group.is_symlink() or not group.is_dir():
-                        die(
-                            f"unexpected material path: {group}; migrate before generation"
-                        )
-                    for path in group.iterdir():
-                        valid = (
-                            path.is_file()
-                            if path.name == "server.key"
-                            else path.name in {"ca", "server", "clients"}
-                            and path.is_dir()
-                        )
-                        if path.is_symlink() or not valid:
-                            die(
-                                f"unexpected material path: {path}; migrate before generation"
-                            )
+def _add_parent_dirs(path: Path, dirs: set[Path]) -> None:
+    parent = path.parent
+    while parent == MATERIALS_ROOT or MATERIALS_ROOT in parent.parents:
+        dirs.add(parent)
+        if parent == MATERIALS_ROOT:
+            break
+        parent = parent.parent
+
+
+def _expected_material_paths(cfg: ConfigData) -> tuple[set[Path], set[Path]]:
+    files: set[Path] = set()
+    dirs: set[Path] = {
+        MATERIALS_ROOT,
+        MATERIALS_ROOT / "routers",
+        MATERIALS_ROOT / "servers",
+    }
+    for router in cfg.routers:
+        root = MATERIALS_ROOT / "routers" / router.slug
+        dirs.update({root, root / "routers", root / "servers", root / "access"})
+    for hub in cfg.exit_hubs:
+        root = MATERIALS_ROOT / "servers" / hub.name.lower()
+        dirs.update({root, root / "routers", root / "servers"})
+
+    def add_file(path: Path) -> None:
+        files.add(path)
+        _add_parent_dirs(path, dirs)
+
+    for hub_name, target_name in mesh_link_specs(cfg):
+        add_file(
+            router_key_path(
+                hub_name,
+                mesh_server_iface_name_for_target(target_name),
+                "routers",
+            )
+        )
+        add_file(
+            router_key_path(
+                target_name,
+                client_iface_name_for_target(cfg, target_name, hub_name),
+                "routers",
+            )
+        )
+    for hub in cfg.exit_hubs:
+        for router in cfg.routers:
+            if exit_hub_is_public(hub):
+                add_file(
+                    router_key_path(
+                        router.name, exit_out_iface_name(hub.name), "servers"
+                    )
+                )
+                add_file(server_key_path(hub.name, router.name, "in", "routers"))
+            if router_is_public_mesh_hub(cfg, router.name):
+                add_file(
+                    router_key_path(
+                        router.name, exit_in_iface_name(hub.name), "servers"
+                    )
+                )
+                add_file(server_key_path(hub.name, router.name, "out", "routers"))
+    for left_name, right_name in exit_exit_link_pairs(cfg):
+        add_file(server_key_path(left_name, right_name, "out", "servers"))
+        add_file(server_key_path(right_name, left_name, "in", "servers"))
+    for router in cfg.routers:
+        for group in cfg.access.get(router.name, []):
+            base = router_access_material_dir(router.name, group.name)
+            if group.protocol == PROTOCOL_OPENVPN:
+                add_file(base / "ca" / "ca.key")
+                add_file(base / "ca" / "ca.pem")
+                add_file(base / "ca" / "ca.srl")
+                add_file(base / "server" / "private.key")
+                add_file(base / "server" / "cert.pem")
+                dirs.add(base / "clients")
+                for user in group.users:
+                    add_file(base / "clients" / user / "private.key")
+                    add_file(base / "clients" / user / "cert.pem")
+            else:
+                add_file(router_key_path(router.name, group.name, "access"))
+                for user in group.users:
+                    add_file(access_key_path(router.name, group.name, user))
+    return files, dirs
+
+
+def validate_material_layout(cfg: ConfigData) -> None:
+    if MATERIALS_ROOT.is_symlink():
+        die(
+            f"unexpected material path: {MATERIALS_ROOT}; "
+            "remove or migrate before generation"
+        )
+    if MATERIALS_ROOT.exists() and not MATERIALS_ROOT.is_dir():
+        die(f"expected material directory: {MATERIALS_ROOT}")
+    if not MATERIALS_ROOT.is_dir():
+        return
+    expected_files, expected_dirs = _expected_material_paths(cfg)
+    unexpected: list[Path] = []
+    for dirpath, dirnames, filenames in os.walk(MATERIALS_ROOT, followlinks=False):
+        dirnames.sort()
+        base = Path(dirpath)
+        for name in sorted(dirnames + filenames):
+            path = base / name
+            if path.is_symlink():
+                unexpected.append(path)
+            elif path.is_dir():
+                if path not in expected_dirs:
+                    unexpected.append(path)
+            elif path.is_file():
+                if path not in expected_files:
+                    unexpected.append(path)
+            else:
+                unexpected.append(path)
+    if unexpected:
+        paths = ", ".join(str(path) for path in sorted(unexpected))
+        die(
+            f"unexpected material path: {paths}; " "remove or migrate before generation"
+        )
 
 
 def tunnel_private_key(path: Path, *, force: bool = False) -> str:

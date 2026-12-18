@@ -71,8 +71,11 @@ keys, package cache, images and monitoring history are independent. Keep
 all configured SSH/master-key paths outside the repository. Validate them
 before downloads or removal of generated/. See [materials](materials.md).
 Before generation, reject old interface-material directories for configured
-routers and servers; see [materials](materials.md) for the split layout and
-explicit micro-migration. No automatic material pruning. `--force` rotates infrastructure private keys, not Access.
+routers and servers, and any existing material path not expected from the
+current configuration; see [materials](materials.md) for the split layout,
+closure validation and explicit micro-migration. Missing expected keys are
+generated. No automatic material pruning. `--force` rotates infrastructure
+private keys, not Access.
 `--skip-direct-downloads` skips country/ASN and national zone retrieval, not APK.
 Normal generation has no legacy merge, cleanup-only or unmanaged scan mode.
 

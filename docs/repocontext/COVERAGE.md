@@ -586,3 +586,33 @@ fixture for remote history and a fake SSH executable (no actual remote hosts):
 
 Target acceptance PARTIAL: actual SSH to production EXITs, slow real network,
 terminal rendering under interactive load and real Grafana refresh not tested.
+
+## Unexpected material path rejection
+
+Baseline: `6a298ee` (operator deployment commit). Full-tree material path
+closure added in `tools/materials.py` and wired into
+`scripts/generate_configs.py`; contracts updated in materials, provisioning,
+access and README. Validation runs before package resolution and generated
+output cleanup. Missing expected paths remain generatable; unexpected files,
+directories, symlinks and special files fail; the recognized OpenVPN CA
+serial file is allowed. No pruning or migration was added.
+
+Executed on this candidate:
+
+- Direct `validate_material_layout(cfg)` with the current config: passes on
+  the existing materials tree (326 files, with optional `ca.srl` absent).
+- Added `materials/routers/semen/routers/JunkIn.key`; ran
+  `./scripts/generate_configs.py`: exit 1 with
+  `ERROR: unexpected material path: materials/routers/semen/routers/JunkIn.key; remove or migrate before generation`. `generated/` status was unchanged and
+  the junk file remained.
+- Removed the junk file; direct validation passes again.
+- Positive run of `./scripts/generate_configs.py`: generation finished
+  successfully and produced exactly the committed generated tree. The SSH
+  helper needed an escalated shell because `~/.ssh/mesh` is read-only in the
+  workspace sandbox; `python3 -B -m tools.ensure_ssh_keys` and
+  `python3 -B -m tools.validate` then passed.
+- Python AST parse and \<=100-column check for both changed Python files;
+  `git diff --check`.
+
+Not executed: router image builds and live deployment. Full semantic review
+of unrelated owners and historical target behavior remains outside this scope.

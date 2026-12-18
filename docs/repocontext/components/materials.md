@@ -8,6 +8,17 @@ sensitive AWG dumps. Access identity survives infrastructure force. Regeneration
 must preserve current reusable material and user customizations; see
 [provisioning](provisioning.md) and [access](access.md).
 
+## Unexpected material rejection (required)
+
+Before generated-output cleanup, generation validates every existing path
+under `materials/` against the paths derived from the current configuration:
+routers, servers, links, access groups/users and the recognized OpenVPN CA
+serial file. Any unexpected file, directory or symlink fails generation;
+`generated/` is not changed. Missing expected material is still generated and
+valid existing material is preserved. Rejection does not prune or migrate
+anything. Acceptance: adding an unexpected file under `materials/` fails
+generation before output changes; removing it allows normal generation.
+
 The operator requires all three configured SSH/master-key locations to be
 outside the repository, not merely outside generated/. Relative and expanded
 paths and symlink targets must be checked before generation or key writes.
