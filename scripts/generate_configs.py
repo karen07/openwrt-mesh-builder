@@ -317,9 +317,7 @@ def main() -> None:
         refresh_all_packages(cfg_data, routers)
         return
 
-    validate_material_layout(
-        cfg_data.router_names, [hub.name for hub in cfg_data.exit_hubs]
-    )
+    validate_material_layout(cfg_data)
 
     # Resolve external packages before touching existing generated trees.
     # Their download can fail independently of configuration generation.

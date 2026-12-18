@@ -47,7 +47,8 @@ configured endpoint/port, router LAN .1 DNS, 1400 MTU and allowed IPs
 0.0.0.0/0 and ::/0. Those settings are not IPv6 EXIT support. Group/client
 directories are rebuilt, including empty groups. `generate.py#main` uses
 access_force=False even with infrastructure force. Persistent materials are
-not pruned when groups/users disappear. See [materials](materials.md).
+not pruned when groups/users disappear; their remaining paths fail generation
+until removed or migrated. See [materials](materials.md).
 
 OpenVPN has one Ed25519 CA per group in the same permanent Access group
 layout as WG/AWG (see [materials](materials.md)). `local_ca_material`

@@ -156,7 +156,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Scoped OpenVPN CN authorization and server identity changes inspected and tested on synthetic artifacts; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining target scope.",
+            "freshness": "Material leftovers after user/group removal now stop generation; contract dependency on materials closure updated, checks recorded in COVERAGE.md. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     "routers/example/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
@@ -311,7 +311,7 @@
                 "docs/repocontext/components/monitoring.md"
             ],
             "review_status": "partial",
-            "freshness": "Scoped OpenVPN CN authorization and server identity changes inspected and tested on synthetic artifacts; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining target scope.",
+            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
@@ -431,7 +431,7 @@
                 "docs/repocontext/components/server-deployment.md"
             ],
             "review_status": "partial",
-            "freshness": "Source unchanged in OpenVPN authorization update; material reuse verified on synthetic generation and removal fixtures. Historical owner evidence baseline retained; see COVERAGE.md.",
+            "freshness": "Unexpected material path closure added; full-tree validation verified with positive and negative generation checks, documented in COVERAGE.md. Historical owner evidence baseline retained; target/runtime scope remains unverified.",
             "evidence_baseline": {
                 "source_hashes": {
                     "tools/ensure_ssh_keys.py": "ce330739aa57804847dd3b9f40a6970eb2c32bb2257a09ed680a236afb4e4451",
@@ -585,7 +585,7 @@
             }
         }
     ],
-    "fingerprint": "bf2d63e4fc6da05f5c6723c25bacaae5ca838d49b30b70cfd6c97ba05289d372",
+    "fingerprint": "7205f17b5770e4db5b5c53bc07fbf8f82405c47e549afcfda57ba0f3afcc31de",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "3af4e836d28d449058233d0525903af346f2420ff4e90342860abe6972035215",
@@ -602,7 +602,7 @@
         "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
         "scripts/collect_traffic.py": "f1ce8bb8d72e38a2c42ccb16dbcc426cac3c0962d3f2c1058764b7d33bd927e9",
         "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
-        "scripts/generate_configs.py": "e173cfdf12159ac35a59e159459624c58db1bb89a2c27d23731d35ddedafe7aa",
+        "scripts/generate_configs.py": "d855cc2508c6f5b66cbc9990e3ba10a7a4f2db359ca0e6de3df5b8d4fd8e5ced",
         "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
         "scripts/render_topology_2d.py": "9e0732404b31dc61b993f6a97eafa4f7cac136ca6feaa8c032faf05d83553693",
         "scripts/render_topology_3d.py": "a11218bc7a5f56d977fc68137b19bf7e034ca240fd203f0091ba865405fa0c68",
@@ -669,7 +669,7 @@
         "tools/link_alias_model.py": "e3dd6a6f54fff22ee80b54490ce496bc50128cdec3c05a3d2f32ae867cbfe101",
         "tools/link_model.py": "03aa6e5269f6c5b86e6ac225bf49aa93b87a588310c31b896fb186e3880289e0",
         "tools/link_speed_model.py": "95d3009795c577eab10abb1f667f7bfa61e38a717bebf1731e2818c3e78de2b4",
-        "tools/materials.py": "acb11c9f698317bc2ab70274be5b921b9305fbd261395fccf777703356f59508",
+        "tools/materials.py": "d7ade311520f5d81847864173228f8eb4a03f4d55f64516c66f52b670c93d423",
         "tools/net_model.py": "cd129dfa46b154b85d1fecd678e97b64ef254ccd6d2305365b63a4ff1dfa9c72",
         "tools/network_config.py": "ab6e5e895994a486c7870ae25c51070426b06e6b6fa33b4419d261627f708a00",
         "tools/openvpn_model.py": "4149260d82042a3bed711044139306cf8cdcaa7031c41a264bb11448afa4fef9",
@@ -718,6 +718,6 @@
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
         "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped monitoring transfer change. Only the changed collector and parser contracts were revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped material-path closure change. Only the changed material validation, generation guard and affected contracts were revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
     "review_status": "partial"
 }
