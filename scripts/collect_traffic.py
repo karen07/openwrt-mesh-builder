@@ -26,6 +26,7 @@ from tools.remote_exec import ssh_config_args
 from tools.remote_hosts import server_ssh_hosts
 from tools.targets import selected_servers
 from tools.traffic import import_history, open_db
+from tools.traffic_names import refresh_names
 
 CONNECT_TIMEOUT = 10
 IDLE_TIMEOUT = 60
@@ -255,14 +256,14 @@ def main():
     )
     parser.add_argument("--watch", action="store_true", help="repeat every minute")
     args = parser.parse_args()
-    names = selected_servers(
-        load_json_config(CONFIG_PATH), [args.servers] if args.servers else []
-    )
     os.umask(0o077)
     args.db.parent.mkdir(parents=True, exist_ok=True)
     db = open_db(args.db)
     try:
         while True:
+            cfg = load_json_config(CONFIG_PATH)
+            refresh_names(db, cfg)
+            names = selected_servers(cfg, [args.servers] if args.servers else [])
             failed = collect_cycle(db, names, args.server_ssh_mode)
             if not args.watch:
                 return int(failed)

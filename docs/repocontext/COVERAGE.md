@@ -732,3 +732,45 @@ bind mounts of `grafana/dashboards` and `grafana/provisioning` directories
 that were replaced on the host after it started, so provisioning could not
 read them. After the container was recreated, provisioning finished without
 errors and the API reported the 10 panels.
+
+## Config-derived names in dashboards
+
+Baseline: `75dde39` plus the operator's working tree. Operator request: show
+who is behind a subnet and a device in Grafana, mark Access, and show device
+names from config.json. `tools/traffic.py` adds `ip_names` and
+`subnet_names`; `tools/traffic_names.py#name_rows` derives labels from the
+typed model (router LAN subnet -> router name, gateway -> name with (router),
+Access subnet -> router: group, Access user -> user,
+DHCP host -> name) and `refresh_names` rewrites the tables only when rows
+change. `collect_traffic.py` reloads config.json and refreshes names every
+cycle. Dashboards LEFT JOIN the tables, keep the raw CIDR/IP columns for data
+links, and the subnet/ip variables return `__text`/`__value`.
+
+Executed checks:
+
+- Collector restarted with the new code: `ip_names` 68 rows, `subnet_names`
+  31 rows. DEFECT found and fixed: AccessGroup.subnet is a /24 prefix, not a
+  CIDR; the first refresh stored keys like 192.168.9, then the rows were fixed
+  to 192.168.9.0/24 and the table rewritten.
+- The changed panel queries sent to the running Grafana datasource plugin as
+  anonymous Viewer returned names: Subnet column shows Elisey, EmilMama, Anna,
+  Cher and Cher: Family; Device shows Mac, Ksusha, and the IP
+  for unknown addresses. Variables return \_\_text/\_\_value pairs (27 subnets,
+  254 ips) with names.
+- Provisioned dashboards report the named panels in Overview, EXIT Details and
+  Device Traffic.
+- `format.py` cannot finish on the workspace because the operator's
+  `amneziawg-openwrt-package/.i18n-work` tree (408 files) now fails checks;
+  router-autoinstall has no violations.
+
+The Access subnet label was later shortened from `<router>: Access <group>` to `<router>: <group>` and the (access) suffix was dropped from Access user names; the Overview and EXIT Details Top devices tables and Device Traffic Selected devices gained a Subnet name column so LAN and Access stay distinguishable.
+
+## First sample in EXIT sample status
+
+Operator request: show when the stored history begins. The Overview EXIT
+sample status query adds `datetime(MIN(ts),'unixepoch')` as First sample UTC
+before Last sample UTC; the panel still covers all stored samples for the
+selected EXITs. No schema change. Verified through the running datasource
+plugin: columns are exit, First sample UTC, Last sample UTC, Age, Samples.
+
+Not executed: rendering in a browser.

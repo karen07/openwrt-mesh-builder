@@ -4,7 +4,7 @@
     "content_language": "en",
     "scope": {
         "root": ".",
-        "material_paths": 130,
+        "material_paths": 131,
         "exclusions": [
             {
                 "path": "topology/",
@@ -470,7 +470,8 @@
                 "templates/server/etc/systemd/system/mesh-traffic.service",
                 "templates/server/etc/systemd/system/mesh-traffic.timer",
                 "templates/server/etc/traffic-monitor.sh",
-                "tools/traffic.py"
+                "tools/traffic.py",
+                "tools/traffic_names.py"
             ],
             "dependencies": [
                 "docs/repocontext/components/firewall.md",
@@ -479,22 +480,24 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md. Host state moved to $OWMB_STATE_DIR outside the repository and optional user services added; changed paths statically revalidated and checked in isolation; stale baseline key start-grafana.sh replaced by grafana/start.sh. See COVERAGE.md. Anonymous Viewer access enabled in the Grafana compose file and checked in a throwaway container; see COVERAGE.md. Device Traffic gained per-EXIT top download tables; queries checked against the operator database and the running datasource plugin. See COVERAGE.md. The subnet table query was rewritten after a 43 s plan; see COVERAGE.md. The Device Traffic top tables rank by peak download speed; see COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md. Host state moved to $OWMB_STATE_DIR outside the repository and optional user services added; changed paths statically revalidated and checked in isolation; stale baseline key start-grafana.sh replaced by grafana/start.sh. See COVERAGE.md. Anonymous Viewer access enabled in the Grafana compose file and checked in a throwaway container; see COVERAGE.md. Device Traffic gained per-EXIT top download tables; queries checked against the operator database and the running datasource plugin. See COVERAGE.md. The subnet table query was rewritten after a 43 s plan; see COVERAGE.md. The Device Traffic top tables rank by peak download speed; see COVERAGE.md. Dashboards show config-derived names from ip_names and subnet_names; see COVERAGE.md. Access user names lost the (access) suffix and device tables gained a Subnet column; see COVERAGE.md. EXIT sample status also shows First sample UTC; see COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
                     "collect_traffic.py": "50bf9efd6494b3192f0c10cf11f6e2d5de0e6e925ef7eb8f6fad559e14723bc0",
                     "grafana/compose.yaml": "9a06223053f653de4d76768497b624d7e083cb7832287a493ea5b62412f154e8",
-                    "grafana/dashboards/01-mesh-overview.json": "1c8d9f27efbad3cd8240cb6b22acab892659ae86c6587cdffc81f01b2297e4fc",
-                    "grafana/dashboards/02-exit-details.json": "014b2bd5facbdba3b8d223411b76c46626ab1062d14335c06a0f60824d3c191a",
-                    "grafana/dashboards/03-device-traffic.json": "664ae9f41632285c88df0586777f2fd20d54ac7c3bfbc4c97b319b15213fd7de",
+                    "grafana/dashboards/01-mesh-overview.json": "7ec999e84a074a239385b3c554f3dbda851ab3af216bea0ac21127163b10bbc4",
+                    "grafana/dashboards/02-exit-details.json": "156b305c4625fe58c502a68577eadd7004beea60f135d367f6591fb4a78925b4",
+                    "grafana/dashboards/03-device-traffic.json": "3dd2277a2ffe7c2913b92fe3fcf62e7aa46037cb82639e07b023890d942edcc7",
                     "grafana/provisioning/dashboards/mesh.yaml": "cc74bd58ab18a6146b014c37fb0787a39b3e068e0bfd03b23140e97e65ebb9a2",
                     "grafana/provisioning/datasources/mesh.yaml": "ed23364acd967b5e0028f764297d95d545aca609112edce220426c63687d86d5",
                     "grafana/start.sh": "b92ac64b493f734c7426d99e19620baf58f127065bb70060442a83093eb00888",
+                    "scripts/collect_traffic.py": "2816630ad61650339c22dda7d52f5ec8c11b7c8fca4b701f197de3cce44a12b0",
                     "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
                     "servers/example/etc/systemd/system/mesh-traffic.service": "68decadb14817ba7462c556937794e69696c14e409902193713bd3b1a5002f10",
                     "servers/example/etc/systemd/system/mesh-traffic.timer": "58a3003e92a3f4618f53ee19ba966d1b787b5b062c89b6771a0ca3e6aba5b6ff",
                     "servers/example/etc/traffic-monitor.sh": "5fe6c9a659f703622d50e5e5886f284cf48f632683b03e9f5b1c96ed533e4179",
-                    "tools/traffic.py": "afde5e3fd4a89b92486a6f7ca31e177ec628448ed82efe6d99772834e45fab96"
+                    "tools/traffic.py": "e67ff269468d7db4256f97a625d7442e13634cc76169cf852b324ac4ff6c058e",
+                    "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
                 },
                 "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
             }
@@ -587,22 +590,22 @@
             }
         }
     ],
-    "fingerprint": "144b865cdc520ff354342446676542f53a8b0d91c82c2e8625226def0a724ea3",
+    "fingerprint": "2421afd4aecae09727b3710a5ca5c320c473fa99b84af43a31ee2734e9c43a8b",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
         "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
         "config.json": "161becf6a582dfd24e2c04938fe83b8e644d7532b85501653b84910dcb6ef5ec",
         "grafana/compose.yaml": "9a06223053f653de4d76768497b624d7e083cb7832287a493ea5b62412f154e8",
-        "grafana/dashboards/01-mesh-overview.json": "1c8d9f27efbad3cd8240cb6b22acab892659ae86c6587cdffc81f01b2297e4fc",
-        "grafana/dashboards/02-exit-details.json": "014b2bd5facbdba3b8d223411b76c46626ab1062d14335c06a0f60824d3c191a",
-        "grafana/dashboards/03-device-traffic.json": "664ae9f41632285c88df0586777f2fd20d54ac7c3bfbc4c97b319b15213fd7de",
+        "grafana/dashboards/01-mesh-overview.json": "7ec999e84a074a239385b3c554f3dbda851ab3af216bea0ac21127163b10bbc4",
+        "grafana/dashboards/02-exit-details.json": "156b305c4625fe58c502a68577eadd7004beea60f135d367f6591fb4a78925b4",
+        "grafana/dashboards/03-device-traffic.json": "3dd2277a2ffe7c2913b92fe3fcf62e7aa46037cb82639e07b023890d942edcc7",
         "grafana/provisioning/dashboards/mesh.yaml": "cc74bd58ab18a6146b014c37fb0787a39b3e068e0bfd03b23140e97e65ebb9a2",
         "grafana/provisioning/datasources/mesh.yaml": "ed23364acd967b5e0028f764297d95d545aca609112edce220426c63687d86d5",
         "grafana/start.sh": "b92ac64b493f734c7426d99e19620baf58f127065bb70060442a83093eb00888",
         "scripts/build_router_images.py": "da29b5ef72cc139114c79fc12c40b644748fa1b21b4baf7a9a9286d4e2aa1faf",
         "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
-        "scripts/collect_traffic.py": "50bf9efd6494b3192f0c10cf11f6e2d5de0e6e925ef7eb8f6fad559e14723bc0",
+        "scripts/collect_traffic.py": "2816630ad61650339c22dda7d52f5ec8c11b7c8fca4b701f197de3cce44a12b0",
         "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
         "scripts/generate_configs.py": "d855cc2508c6f5b66cbc9990e3ba10a7a4f2db359ca0e6de3df5b8d4fd8e5ced",
         "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
@@ -702,7 +705,7 @@
         "tools/topology_svg_colors.py": "eeb802af8ae32c3d6980a00a55488ba4415e53251870a2a187736e2b4795000f",
         "tools/topology_svg_geometry.py": "da8803c17f045e20d28bb89d84ee3334d8a01edbabc3f055f10c7838c29f9892",
         "tools/topology_svg_theme.py": "665e2166e3d4520b906ef1528f985b34b16ff2b00438ea173e1218bc66cf63f0",
-        "tools/traffic.py": "56a47357ca9e57fdd71636c11d68648d99b012eb682f444f7d84fc8c902cd4c5",
+        "tools/traffic.py": "e67ff269468d7db4256f97a625d7442e13634cc76169cf852b324ac4ff6c058e",
         "tools/tunnel_model.py": "00b5903ffa82c4667356723bd73a904bc0bb13df44f33f3bfac28a80f3464281",
         "tools/uci.py": "e33d05f79b2b4583b8406c54006bd7ab8a5d06570a4ec62d7ba4278412ebc2b0",
         "tools/validate.py": "bbbf6e66b97472d1a5a9d1b42b01cfea616191fec0c52d65cbd51b31947817f2",
@@ -719,8 +722,9 @@
         "tools/validate_tunnel_files.py": "ef101d93189187e861927d435c9cd077b2cf633fbb44dcedf566d986010c541c",
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
         "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418",
-        "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443"
+        "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
+        "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
     },
-    "freshness_semantics": "Fingerprint covers the recorded file_hashes table after moving host monitoring state outside the repository, adding optional user services, enabling anonymous Grafana access and adding top download tables. Only the changed monitoring paths and the affected contracts were revalidated; the config.json entry predates the operator's current config.json and was not revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
+    "freshness_semantics": "Fingerprint covers the recorded file_hashes table after host monitoring state, optional user services, anonymous Grafana, top speed tables and config-derived address names. Only the changed monitoring paths and affected contracts were revalidated; the config.json entry predates the operator's current config.json and was not revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
     "review_status": "partial"
 }

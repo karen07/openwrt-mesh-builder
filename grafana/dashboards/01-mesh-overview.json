@@ -382,8 +382,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "SELECT subnet, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY subnet ORDER BY SUM(bytes) DESC LIMIT 20",
-                    "queryText": "SELECT subnet, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY subnet ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "rawQueryText": "SELECT COALESCE(s.label, r.subnet) AS \"Subnet\", r.subnet AS \"CIDR\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.subnet, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
+                    "queryText": "SELECT COALESCE(s.label, r.subnet) AS \"Subnet\", r.subnet AS \"CIDR\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.subnet, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
                     "timeColumns": []
                 }
             ],
@@ -434,7 +434,7 @@
                     {
                         "matcher": {
                             "id": "byName",
-                            "options": "subnet"
+                            "options": "CIDR"
                         },
                         "properties": [
                             {
@@ -479,8 +479,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
-                    "queryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "rawQueryText": "SELECT COALESCE(n.label, r.ip) AS \"Device\", r.ip AS \"IP\", COALESCE(s.label, r.subnet) AS \"Subnet\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN ip_names n ON n.ip = r.ip LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, n.label, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
+                    "queryText": "SELECT COALESCE(n.label, r.ip) AS \"Device\", r.ip AS \"IP\", COALESCE(s.label, r.subnet) AS \"Subnet\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN ip_names n ON n.ip = r.ip LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, n.label, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
                     "timeColumns": []
                 }
             ],
@@ -531,7 +531,7 @@
                     {
                         "matcher": {
                             "id": "byName",
-                            "options": "ip"
+                            "options": "IP"
                         },
                         "properties": [
                             {
@@ -576,8 +576,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "SELECT exit,datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
-                    "queryText": "SELECT exit,datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
+                    "rawQueryText": "SELECT exit,datetime(MIN(ts),'unixepoch') AS \"First sample UTC\",datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
+                    "queryText": "SELECT exit,datetime(MIN(ts),'unixepoch') AS \"First sample UTC\",datetime(MAX(ts),'unixepoch') AS \"Last sample UTC\",CAST(strftime('%s','now') AS INTEGER)-MAX(ts) AS \"Age\",COUNT(*) AS \"Samples\" FROM samples WHERE exit IN (${exit:sqlstring}) GROUP BY exit ORDER BY exit",
                     "timeColumns": []
                 }
             ],

@@ -95,6 +95,21 @@ epoch), nonnegative delta; RAM/conntrack gauges. `host_health` uses rate ratios
 for CPU/softirq and gauge ratios for RAM/conntrack, WAN bytes converted to bps.
 Do not equate WAN RX/TX with client RX/TX or sum unsynchronized rates blindly.
 
+## Display names for addresses
+
+`ip_names(ip, label, kind)` and `subnet_names(subnet, label, kind)` are host
+tables created by `open_db` with IF NOT EXISTS. `collect_traffic.py` reloads
+config.json and calls `tools/traffic_names.py#refresh_names` each cycle, so a
+config edit and an EXIT list change take effect on the next cycle; the tables
+are rewritten only when their rows change. Labels: router LAN subnet -> router
+name; router LAN gateway -> `<name> (router)`; Access group subnet ->
+`<router>: <group>`; Access user -> `<user>` (kind access); DHCP host -> its
+name. `kind` is lan, access or router. Unknown addresses keep their IP/CIDR.
+Dashboards LEFT JOIN the tables and show a name column beside the raw IP/CIDR
+column; device tables also show the Subnet name; the raw column keeps the data link. The subnet and ip variables return
+`__text` and `__value` columns, so the picker shows names while filters keep
+raw values.
+
 ## Import edge cases and schema evolution
 
 `tools/traffic.py#snapshots` accepts an empty response as zero new frames.
@@ -204,7 +219,8 @@ interval endpoints, join per-EXIT interval validity to traffic_rates sums,
 and show zero for missing matching rows in valid intervals, NULL for invalid
 boot/epoch intervals. This can hide a per-counter reset as zero if no other
 valid rows, not evidence of zero actual packets. Overview sample status uses
-all stored samples for selected EXITs, independent of dashboard time window.
+all stored samples for selected EXITs, independent of dashboard time window;
+its columns are exit, First sample UTC, Last sample UTC, Age and Samples.
 Device filters chain EXIT -> subnet -> IP from counters; averages divide
 selected bytes by total valid observed duration per EXIT (including idle),
 peak is maximum per-EXIT interval aggregate, not simultaneous network-wide peak.

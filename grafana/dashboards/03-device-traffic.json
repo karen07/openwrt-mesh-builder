@@ -55,8 +55,8 @@
                     "type": "frser-sqlite-datasource",
                     "uid": "owmb-mesh-sqlite"
                 },
-                "query": "SELECT DISTINCT subnet FROM counters WHERE exit IN (${exit:sqlstring}) ORDER BY subnet",
-                "definition": "SELECT DISTINCT subnet FROM counters WHERE exit IN (${exit:sqlstring}) ORDER BY subnet",
+                "query": "SELECT DISTINCT COALESCE(s.label, c.subnet) AS __text, c.subnet AS __value FROM counters c LEFT JOIN subnet_names s ON s.subnet = c.subnet WHERE c.exit IN (${exit:sqlstring}) ORDER BY __value",
+                "definition": "SELECT DISTINCT COALESCE(s.label, c.subnet) AS __text, c.subnet AS __value FROM counters c LEFT JOIN subnet_names s ON s.subnet = c.subnet WHERE c.exit IN (${exit:sqlstring}) ORDER BY __value",
                 "refresh": 1,
                 "sort": 1,
                 "multi": true,
@@ -78,8 +78,8 @@
                     "type": "frser-sqlite-datasource",
                     "uid": "owmb-mesh-sqlite"
                 },
-                "query": "SELECT DISTINCT ip FROM counters WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) ORDER BY ip",
-                "definition": "SELECT DISTINCT ip FROM counters WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) ORDER BY ip",
+                "query": "SELECT DISTINCT COALESCE(n.label, c.ip) AS __text, c.ip AS __value FROM counters c LEFT JOIN ip_names n ON n.ip = c.ip WHERE c.exit IN (${exit:sqlstring}) AND c.subnet IN (${subnet:sqlstring}) ORDER BY __value",
+                "definition": "SELECT DISTINCT COALESCE(n.label, c.ip) AS __text, c.ip AS __value FROM counters c LEFT JOIN ip_names n ON n.ip = c.ip WHERE c.exit IN (${exit:sqlstring}) AND c.subnet IN (${subnet:sqlstring}) ORDER BY __value",
                 "refresh": 1,
                 "sort": 1,
                 "multi": true,
@@ -452,8 +452,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
-                    "queryText": "SELECT ip, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS Download, SUM(CASE WHEN direction='tx' THEN bytes ELSE 0 END) AS Upload, SUM(packets) AS Packets FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip ORDER BY SUM(bytes) DESC LIMIT 20",
+                    "rawQueryText": "SELECT COALESCE(n.label, r.ip) AS \"Device\", r.ip AS \"IP\", COALESCE(s.label, r.subnet) AS \"Subnet\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN ip_names n ON n.ip = r.ip LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) GROUP BY r.ip, r.subnet, n.label, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
+                    "queryText": "SELECT COALESCE(n.label, r.ip) AS \"Device\", r.ip AS \"IP\", COALESCE(s.label, r.subnet) AS \"Subnet\", SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS Download, SUM(CASE WHEN r.direction='tx' THEN r.bytes ELSE 0 END) AS Upload, SUM(r.packets) AS Packets FROM traffic_rates r LEFT JOIN ip_names n ON n.ip = r.ip LEFT JOIN subnet_names s ON s.subnet = r.subnet WHERE r.exit IN (${exit:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) GROUP BY r.ip, r.subnet, n.label, s.label ORDER BY SUM(r.bytes) DESC LIMIT 20",
                     "timeColumns": []
                 }
             ],
@@ -504,7 +504,7 @@
                     {
                         "matcher": {
                             "id": "byName",
-                            "options": "ip"
+                            "options": "IP"
                         },
                         "properties": [
                             {
@@ -783,8 +783,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts) SELECT ip, subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM per GROUP BY ip, subnet ORDER BY \"Peak download\" DESC LIMIT 20",
-                    "queryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts) SELECT ip, subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM per GROUP BY ip, subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "rawQueryText": "WITH per AS (SELECT r.ip, r.subnet, r.ts, MAX(r.seconds) AS seconds, SUM(CASE WHEN r.direction='rx' THEN r.bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS rx_bytes FROM traffic_rates r WHERE r.exit IN (${exit:sqlstring}) AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, r.ts) SELECT COALESCE(n.label, p.ip) AS \"Device\", p.ip AS \"IP\", COALESCE(s.label, p.subnet) AS \"Subnet\", MAX(p.rx_bps) AS \"Peak download\", 8.0*SUM(p.rx_bytes)/SUM(p.seconds) AS \"Avg download\" FROM per p LEFT JOIN ip_names n ON n.ip = p.ip LEFT JOIN subnet_names s ON s.subnet = p.subnet GROUP BY p.ip, p.subnet, n.label, s.label ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "queryText": "WITH per AS (SELECT r.ip, r.subnet, r.ts, MAX(r.seconds) AS seconds, SUM(CASE WHEN r.direction='rx' THEN r.bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS rx_bytes FROM traffic_rates r WHERE r.exit IN (${exit:sqlstring}) AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, r.ts) SELECT COALESCE(n.label, p.ip) AS \"Device\", p.ip AS \"IP\", COALESCE(s.label, p.subnet) AS \"Subnet\", MAX(p.rx_bps) AS \"Peak download\", 8.0*SUM(p.rx_bytes)/SUM(p.seconds) AS \"Avg download\" FROM per p LEFT JOIN ip_names n ON n.ip = p.ip LEFT JOIN subnet_names s ON s.subnet = p.subnet GROUP BY p.ip, p.subnet, n.label, s.label ORDER BY \"Peak download\" DESC LIMIT 20",
                     "timeColumns": []
                 }
             ],
@@ -831,7 +831,7 @@
                     {
                         "matcher": {
                             "id": "byName",
-                            "options": "ip"
+                            "options": "IP"
                         },
                         "properties": [
                             {
@@ -879,8 +879,8 @@
                         "uid": "owmb-mesh-sqlite"
                     },
                     "queryType": "table",
-                    "rawQueryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts), net AS (SELECT subnet, ts, MAX(seconds) AS seconds, SUM(rx_bps) AS rx_bps, SUM(rx_bytes) AS rx_bytes FROM per GROUP BY subnet, ts) SELECT subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM net GROUP BY subnet ORDER BY \"Peak download\" DESC LIMIT 20",
-                    "queryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts), net AS (SELECT subnet, ts, MAX(seconds) AS seconds, SUM(rx_bps) AS rx_bps, SUM(rx_bytes) AS rx_bytes FROM per GROUP BY subnet, ts) SELECT subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM net GROUP BY subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "rawQueryText": "WITH per AS (SELECT r.ip, r.subnet, r.ts, MAX(r.seconds) AS seconds, SUM(CASE WHEN r.direction='rx' THEN r.bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS rx_bytes FROM traffic_rates r WHERE r.exit IN (${exit:sqlstring}) AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, r.ts), net AS (SELECT p.subnet, p.ts, MAX(p.seconds) AS seconds, SUM(p.rx_bps) AS rx_bps, SUM(p.rx_bytes) AS rx_bytes FROM per p GROUP BY p.subnet, p.ts) SELECT COALESCE(s.label, net.subnet) AS \"Subnet\", net.subnet AS \"CIDR\", MAX(net.rx_bps) AS \"Peak download\", 8.0*SUM(net.rx_bytes)/SUM(net.seconds) AS \"Avg download\" FROM net LEFT JOIN subnet_names s ON s.subnet = net.subnet GROUP BY net.subnet, s.label ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "queryText": "WITH per AS (SELECT r.ip, r.subnet, r.ts, MAX(r.seconds) AS seconds, SUM(CASE WHEN r.direction='rx' THEN r.bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN r.direction='rx' THEN r.bytes ELSE 0 END) AS rx_bytes FROM traffic_rates r WHERE r.exit IN (${exit:sqlstring}) AND r.subnet IN (${subnet:sqlstring}) AND r.ip IN (${ip:sqlstring}) AND r.ts >= ${__from}/1000.0 AND r.ts <= ${__to}/1000.0 AND r.ts - r.seconds >= ${__from}/1000.0 GROUP BY r.ip, r.subnet, r.ts), net AS (SELECT p.subnet, p.ts, MAX(p.seconds) AS seconds, SUM(p.rx_bps) AS rx_bps, SUM(p.rx_bytes) AS rx_bytes FROM per p GROUP BY p.subnet, p.ts) SELECT COALESCE(s.label, net.subnet) AS \"Subnet\", net.subnet AS \"CIDR\", MAX(net.rx_bps) AS \"Peak download\", 8.0*SUM(net.rx_bytes)/SUM(net.seconds) AS \"Avg download\" FROM net LEFT JOIN subnet_names s ON s.subnet = net.subnet GROUP BY net.subnet, s.label ORDER BY \"Peak download\" DESC LIMIT 20",
                     "timeColumns": []
                 }
             ],
@@ -927,7 +927,7 @@
                     {
                         "matcher": {
                             "id": "byName",
-                            "options": "subnet"
+                            "options": "CIDR"
                         },
                         "properties": [
                             {
