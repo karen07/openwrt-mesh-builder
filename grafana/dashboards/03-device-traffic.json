@@ -761,6 +761,198 @@
             "maxPerRow": 2
         },
         {
+            "id": 9,
+            "title": "Top devices by speed | $exit",
+            "description": "Top 20 devices by peak download speed in the selected time range and filters. Peak is the highest interval average (about one minute); Avg covers the intervals in which there is traffic. Drag on a graph to zoom into an interval.",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 22,
+                "w": 24,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts) SELECT ip, subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM per GROUP BY ip, subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "queryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts) SELECT ip, subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM per GROUP BY ip, subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Peak download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "bps"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 2
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Avg download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "bps"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 2
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "ip"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open device history",
+                                        "url": "/d/owmb-device-traffic?from=${__from}&to=${__to}&${exit:queryparam}&${subnet:queryparam}&var-ip=${__value.raw}",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            },
+            "repeat": "exit",
+            "repeatDirection": "h",
+            "maxPerRow": 2
+        },
+        {
+            "id": 10,
+            "title": "Top subnets by speed | $exit",
+            "description": "Top 20 /24 subnets by peak download speed in the selected time range and filters. Peak is the highest interval average (about one minute); Avg covers the intervals in which there is traffic. Drag on a graph to zoom into an interval.",
+            "type": "table",
+            "datasource": {
+                "type": "frser-sqlite-datasource",
+                "uid": "owmb-mesh-sqlite"
+            },
+            "gridPos": {
+                "x": 0,
+                "y": 31,
+                "w": 24,
+                "h": 9
+            },
+            "targets": [
+                {
+                    "refId": "A",
+                    "datasource": {
+                        "type": "frser-sqlite-datasource",
+                        "uid": "owmb-mesh-sqlite"
+                    },
+                    "queryType": "table",
+                    "rawQueryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts), net AS (SELECT subnet, ts, MAX(seconds) AS seconds, SUM(rx_bps) AS rx_bps, SUM(rx_bytes) AS rx_bytes FROM per GROUP BY subnet, ts) SELECT subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM net GROUP BY subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "queryText": "WITH per AS (SELECT ip, subnet, ts, MAX(seconds) AS seconds, SUM(CASE WHEN direction='rx' THEN bps ELSE 0 END) AS rx_bps, SUM(CASE WHEN direction='rx' THEN bytes ELSE 0 END) AS rx_bytes FROM traffic_rates WHERE exit IN (${exit:sqlstring}) AND subnet IN (${subnet:sqlstring}) AND ip IN (${ip:sqlstring}) AND ts >= ${__from}/1000.0 AND ts <= ${__to}/1000.0 AND ts-seconds >= ${__from}/1000.0 GROUP BY ip, subnet, ts), net AS (SELECT subnet, ts, MAX(seconds) AS seconds, SUM(rx_bps) AS rx_bps, SUM(rx_bytes) AS rx_bytes FROM per GROUP BY subnet, ts) SELECT subnet, MAX(rx_bps) AS \"Peak download\", 8.0*SUM(rx_bytes)/SUM(seconds) AS \"Avg download\" FROM net GROUP BY subnet ORDER BY \"Peak download\" DESC LIMIT 20",
+                    "timeColumns": []
+                }
+            ],
+            "fieldConfig": {
+                "defaults": {
+                    "unit": "none",
+                    "color": {
+                        "mode": "palette-classic"
+                    }
+                },
+                "overrides": [
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Peak download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "bps"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 2
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "Avg download"
+                        },
+                        "properties": [
+                            {
+                                "id": "unit",
+                                "value": "bps"
+                            },
+                            {
+                                "id": "decimals",
+                                "value": 2
+                            }
+                        ]
+                    },
+                    {
+                        "matcher": {
+                            "id": "byName",
+                            "options": "subnet"
+                        },
+                        "properties": [
+                            {
+                                "id": "links",
+                                "value": [
+                                    {
+                                        "title": "Open subnet history",
+                                        "url": "/d/owmb-device-traffic?from=${__from}&to=${__to}&${exit:queryparam}&var-subnet=${__value.raw}&var-ip=All",
+                                        "targetBlank": false
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "options": {
+                "showHeader": true,
+                "cellHeight": "sm"
+            },
+            "repeat": "exit",
+            "repeatDirection": "h",
+            "maxPerRow": 2
+        },
+        {
             "id": 8,
             "title": "Device packet rate | $exit",
             "description": "",
@@ -771,7 +963,7 @@
             },
             "gridPos": {
                 "x": 0,
-                "y": 22,
+                "y": 40,
                 "w": 24,
                 "h": 8
             },

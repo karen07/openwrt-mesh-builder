@@ -4,7 +4,7 @@
     "content_language": "en",
     "scope": {
         "root": ".",
-        "material_paths": 129,
+        "material_paths": 130,
         "exclusions": [
             {
                 "path": "topology/",
@@ -311,7 +311,7 @@
                 "docs/repocontext/components/monitoring.md"
             ],
             "review_status": "partial",
-            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained.",
+            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained. tools/default.py gained host-state constants and .gitignore dropped dead local state rules; the provisioning claims that reference them were rechecked statically and are unaffected.",
             "evidence_baseline": {
                 "source_hashes": {
                     ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
@@ -466,6 +466,7 @@
                 "grafana/provisioning/datasources/mesh.yaml",
                 "grafana/start.sh",
                 "scripts/collect_traffic.py",
+                "scripts/install_monitoring_services.py",
                 "templates/server/etc/systemd/system/mesh-traffic.service",
                 "templates/server/etc/systemd/system/mesh-traffic.timer",
                 "templates/server/etc/traffic-monitor.sh",
@@ -478,20 +479,21 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md. Host state moved to $OWMB_STATE_DIR outside the repository and optional user services added; changed paths statically revalidated and checked in isolation; stale baseline key start-grafana.sh replaced by grafana/start.sh. See COVERAGE.md. Anonymous Viewer access enabled in the Grafana compose file and checked in a throwaway container; see COVERAGE.md. Device Traffic gained per-EXIT top download tables; queries checked against the operator database and the running datasource plugin. See COVERAGE.md. The subnet table query was rewritten after a 43 s plan; see COVERAGE.md. The Device Traffic top tables rank by peak download speed; see COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "collect_traffic.py": "ce444ef73fe8d76182be1e24b6d2ad7fc3273d6fd3e20490144fdb5295ef539c",
-                    "grafana/compose.yaml": "0a6d9775ca0c9ab2bb117dce688c23552067b675d203d75765144410f503da58",
+                    "collect_traffic.py": "50bf9efd6494b3192f0c10cf11f6e2d5de0e6e925ef7eb8f6fad559e14723bc0",
+                    "grafana/compose.yaml": "9a06223053f653de4d76768497b624d7e083cb7832287a493ea5b62412f154e8",
                     "grafana/dashboards/01-mesh-overview.json": "1c8d9f27efbad3cd8240cb6b22acab892659ae86c6587cdffc81f01b2297e4fc",
                     "grafana/dashboards/02-exit-details.json": "014b2bd5facbdba3b8d223411b76c46626ab1062d14335c06a0f60824d3c191a",
-                    "grafana/dashboards/03-device-traffic.json": "184b2996cbece1bfa26dcac2808d259e3c9b4d86a1425b3b175c7ce1280b421e",
+                    "grafana/dashboards/03-device-traffic.json": "664ae9f41632285c88df0586777f2fd20d54ac7c3bfbc4c97b319b15213fd7de",
                     "grafana/provisioning/dashboards/mesh.yaml": "cc74bd58ab18a6146b014c37fb0787a39b3e068e0bfd03b23140e97e65ebb9a2",
                     "grafana/provisioning/datasources/mesh.yaml": "ed23364acd967b5e0028f764297d95d545aca609112edce220426c63687d86d5",
+                    "grafana/start.sh": "b92ac64b493f734c7426d99e19620baf58f127065bb70060442a83093eb00888",
+                    "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
                     "servers/example/etc/systemd/system/mesh-traffic.service": "68decadb14817ba7462c556937794e69696c14e409902193713bd3b1a5002f10",
                     "servers/example/etc/systemd/system/mesh-traffic.timer": "58a3003e92a3f4618f53ee19ba966d1b787b5b062c89b6771a0ca3e6aba5b6ff",
                     "servers/example/etc/traffic-monitor.sh": "5fe6c9a659f703622d50e5e5886f284cf48f632683b03e9f5b1c96ed533e4179",
-                    "start-grafana.sh": "eeb73fee89841b7e90715939ead2ce7020b3195401e5fb4d65948d816a548d8b",
                     "tools/traffic.py": "afde5e3fd4a89b92486a6f7ca31e177ec628448ed82efe6d99772834e45fab96"
                 },
                 "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
@@ -548,7 +550,7 @@
                 "docs/repocontext/components/materials.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. The tools/default.py path sentence now excludes the host state directory; static recheck only.",
             "evidence_baseline": {
                 "source_hashes": {
                     "collect_link_speeds.py": "dcc9a27519731e7045d30b3e207f5066cae20ba2d72ab1c85ce37fa109e72ef5",
@@ -585,22 +587,22 @@
             }
         }
     ],
-    "fingerprint": "7205f17b5770e4db5b5c53bc07fbf8f82405c47e549afcfda57ba0f3afcc31de",
+    "fingerprint": "144b865cdc520ff354342446676542f53a8b0d91c82c2e8625226def0a724ea3",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
-        ".gitignore": "3af4e836d28d449058233d0525903af346f2420ff4e90342860abe6972035215",
+        ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
         "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
         "config.json": "161becf6a582dfd24e2c04938fe83b8e644d7532b85501653b84910dcb6ef5ec",
-        "grafana/compose.yaml": "0a6d9775ca0c9ab2bb117dce688c23552067b675d203d75765144410f503da58",
+        "grafana/compose.yaml": "9a06223053f653de4d76768497b624d7e083cb7832287a493ea5b62412f154e8",
         "grafana/dashboards/01-mesh-overview.json": "1c8d9f27efbad3cd8240cb6b22acab892659ae86c6587cdffc81f01b2297e4fc",
         "grafana/dashboards/02-exit-details.json": "014b2bd5facbdba3b8d223411b76c46626ab1062d14335c06a0f60824d3c191a",
-        "grafana/dashboards/03-device-traffic.json": "184b2996cbece1bfa26dcac2808d259e3c9b4d86a1425b3b175c7ce1280b421e",
+        "grafana/dashboards/03-device-traffic.json": "664ae9f41632285c88df0586777f2fd20d54ac7c3bfbc4c97b319b15213fd7de",
         "grafana/provisioning/dashboards/mesh.yaml": "cc74bd58ab18a6146b014c37fb0787a39b3e068e0bfd03b23140e97e65ebb9a2",
         "grafana/provisioning/datasources/mesh.yaml": "ed23364acd967b5e0028f764297d95d545aca609112edce220426c63687d86d5",
-        "grafana/start.sh": "a7ee5c4b516977e5a0f85285f0677a0aca3f5e1faf3ff111775dc66525295450",
+        "grafana/start.sh": "b92ac64b493f734c7426d99e19620baf58f127065bb70060442a83093eb00888",
         "scripts/build_router_images.py": "da29b5ef72cc139114c79fc12c40b644748fa1b21b4baf7a9a9286d4e2aa1faf",
         "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
-        "scripts/collect_traffic.py": "f1ce8bb8d72e38a2c42ccb16dbcc426cac3c0962d3f2c1058764b7d33bd927e9",
+        "scripts/collect_traffic.py": "50bf9efd6494b3192f0c10cf11f6e2d5de0e6e925ef7eb8f6fad559e14723bc0",
         "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
         "scripts/generate_configs.py": "d855cc2508c6f5b66cbc9990e3ba10a7a4f2db359ca0e6de3df5b8d4fd8e5ced",
         "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
@@ -647,7 +649,7 @@
         "tools/config_model.py": "bb4e3b2c59fab3e6b5feea4e721c1deebc3500a5e640b532521f1e57efdfafbf",
         "tools/config_schema.py": "c894aec14a3179b3f9946408879c3f6c2fc914279427d31e9310bdb72f37f82b",
         "tools/country_domains.py": "582f99f2aa1b120c7af9c4f9f34af3d8f958355645c2291597187cd1e3457079",
-        "tools/default.py": "079d9d15ec45ba877479412850f018934d7d3f335ca2621ee8ead64b319683de",
+        "tools/default.py": "282081beb8c29582e069b8890efdc52157c1e8b7c9998928c0ef4d0870580264",
         "tools/downloads.py": "acf3ebfe47563cbaf8257762a715a0a07b5c689ff06636931fd29d61bd57529f",
         "tools/ensure_ssh_keys.py": "ca4d678c7263bbeca9e72837afe93baa903dde572dee110bd6e86ff44e435a08",
         "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
@@ -716,8 +718,9 @@
         "tools/validate_secrets.py": "ee7bbc89ba23d1b23300f8fbb7ce3e11fb664b69d40c42b59c1607b96b3f2c58",
         "tools/validate_tunnel_files.py": "ef101d93189187e861927d435c9cd077b2cf633fbb44dcedf566d986010c541c",
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
-        "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418"
+        "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418",
+        "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after the scoped material-path closure change. Only the changed material validation, generation guard and affected contracts were revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
+    "freshness_semantics": "Fingerprint covers the recorded file_hashes table after moving host monitoring state outside the repository, adding optional user services, enabling anonymous Grafana access and adding top download tables. Only the changed monitoring paths and the affected contracts were revalidated; the config.json entry predates the operator's current config.json and was not revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
     "review_status": "partial"
 }

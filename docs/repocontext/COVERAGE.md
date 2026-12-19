@@ -616,3 +616,119 @@ Executed on this candidate:
 
 Not executed: router image builds and live deployment. Full semantic review
 of unrelated owners and historical target behavior remains outside this scope.
+
+## Host state outside the repository and optional user services
+
+Baseline: `8352b33` with a clean tree. Operator request: the collector database
+and Grafana state must not be created inside `router-autoinstall`, because
+`format.py` walks all of `/home/karen/git` without consulting `.gitignore` and
+`git-update.sh` lists ignored files; an always-on background collector was
+requested as well. Approved choices: state in `~/.local/share/owmb` and two
+systemd user units. Changed source paths: `.gitignore`, `grafana/compose.yaml`,
+`grafana/start.sh`, `scripts/collect_traffic.py`, `tools/default.py`; new
+`scripts/install_monitoring_services.py`. Contracts updated in monitoring,
+CONTEXT and operations; README updated. No server, template, schema, generated
+artifact or config.json change. `traffic/` and `.grafana-data/` are no longer
+ignored because nothing creates them in the repository.
+
+Executed checks (isolated fixtures with fake `ssh`, `docker`, `systemctl` and
+`loginctl`; no real EXIT, Docker daemon or systemd manager):
+
+- Defaults: `TRAFFIC_DB_PATH` is `~/.local/share/owmb/traffic/traffic.sqlite`;
+  `OWMB_STATE_DIR` overrides it, an empty value falls back to the default and
+  `~` expands.
+- Collector with a fake SSH returning one gzip frame for both configured EXITs:
+  the first run imported one snapshot per EXIT into
+  `$OWMB_STATE_DIR/traffic/traffic.sqlite` (mode 600), the second run imported
+  none and kept 4 counters and 2 metrics; no `traffic/` or `.grafana-data/`
+  appeared in the repository; explicit `--db` still selects another file.
+- SIGINT during a stalled transfer in `--watch`: exit 130 after 3 s, no
+  leftover `owmb-traffic-*` directory, `PRAGMA integrity_check` ok.
+- `grafana/start.sh` with a fake `docker`: creates `traffic/` and
+  `grafana-data/` (mode 700) and the database under `OWMB_STATE_DIR` and calls
+  `compose -f grafana/compose.yaml up -d` with `OWMB_UID`, `OWMB_GID` and
+  `OWMB_STATE_DIR` exported; `stop`, `status` and `logs` pass the same
+  environment; a relative `OWMB_STATE_DIR` exits 1 without creating anything.
+  Real `docker compose config` renders both bind mounts from `OWMB_STATE_DIR`.
+- Installer: writes both units, then daemon-reload and enable --now for the
+  collector and Grafana in that order; a rerun leaves identical files
+  untouched; a differing file is refused before daemon-reload and replaced
+  with `--force`; an unavailable user manager exits 1 before any write; a
+  failed Grafana enable leaves the collector enabled; disabled linger prints a
+  warning; a repository path with trailing whitespace is rejected.
+  `systemd-analyze verify --user` accepts both generated units.
+- DEFECT found and fixed during verification: a quoted `WorkingDirectory=` is
+  rejected by `systemd-analyze verify` ("path is not absolute"), so the
+  installer writes that value unquoted with `%` doubled and rejects paths with
+  leading or trailing whitespace or non-printable characters. `ExecStart=`
+  paths stay quoted.
+- `python3 format.py --keep-empty-dirs` from `/home/karen/git`: OK, 2447 files,
+  1012 formatting tasks, 0 failed tasks, 0 type mismatches, 0 violations; only
+  the listed router-autoinstall paths differ from the baseline afterwards.
+- `python3 -B -m tools.validate`: OK. `python3 -B tools/check_config_coverage.py`
+  exits 1 with output identical to a baseline worktree of `8352b33`; the
+  operator `config.json` causes it, not this change.
+
+Not executed: starting either unit under a real systemd user manager (the
+isolated workspace cannot create control groups), real SSH collection from
+production EXITs, real `docker compose up` and Grafana UI, boot-time start
+with linger. Unit restart, start limit and stop semantics rest on
+`systemd.service(5)` and `systemd.unit(5)` of systemd 262, not on a run.
+
+## Anonymous Grafana access
+
+Baseline: the working tree with host state outside the repository and optional
+user services (previous section). Operator request: no password for Grafana on
+the LAN. Changed source paths: `grafana/compose.yaml` (anonymous enabled,
+`GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer`) and `grafana/start.sh` (start message);
+monitoring contract and README updated. No other behavior change; the admin
+account and its password remain for administration.
+
+Executed checks (local image grafana/grafana:13.3.0, throwaway container on
+127.0.0.1:3300 with a temporary named volume, removed afterwards; the
+operator's own container was not touched):
+
+- `docker compose config` renders `GF_AUTH_ANONYMOUS_ENABLED: "true"` and
+  `GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer`.
+- Anonymous requests: `GET /` returns 200 without redirect,
+  `GET /api/dashboards/home` returns 200 and points to the provisioned Overview
+  dashboard, `POST /api/dashboards/db` and `GET /api/users` return 403.
+- The running container before the change returned 302 to `/login` and 401 for
+  the home dashboard API.
+
+Not executed: recreating the operator's container with the new compose file
+and the provisioned SQLite datasource under anonymous access; the plugin was
+not installed in the throwaway container.
+
+## Top speed in Device Traffic
+
+Baseline: `e95aed4` plus the operator's working tree. Operator request: the
+bandwidth graphs do not show who used the speed over an interval; a volume
+ranking was not needed. `grafana/dashboards/03-device-traffic.json` gains two
+per-EXIT tables below the bandwidth graph, Top devices by speed and Top
+subnets by speed: top 20 by peak download rate within the selected range and
+the EXIT/subnet/IP filters, with the average rate over the intervals that
+have traffic, and links to the clicked device or subnet. The packet rate
+panel moves below them. No schema, collector or SQL view change; monitoring
+contract and README updated.
+
+Executed checks:
+
+- Both panel queries run read-only against the operator database: the 6 h
+  range with all filters takes 0.3 s on FR1 and 1.3 s on SE1; for a 15-minute
+  interval the leading device reached 32.9 Mb/s on FR1 and 204.9 Mb/s on SE1,
+  matching the bandwidth graph; an empty range returns no rows.
+- The same two queries with substituted variables, sent to the running
+  Grafana datasource plugin through `/api/ds/query` as anonymous Viewer,
+  returned status 200 with the same rows and columns.
+- DEFECT found and fixed during the first volume-based version: grouping
+  `traffic_rates` by subnet directly made SQLite scan counters without the
+  IP seek and the 6 h query took 43 s on SE1. Both final queries aggregate
+  per-IP rows first.
+- Dashboard JSON parses and the file is ASCII.
+
+Not executed: rendering the tables in a browser. The running container held
+bind mounts of `grafana/dashboards` and `grafana/provisioning` directories
+that were replaced on the host after it started, so provisioning could not
+read them. After the container was recreated, provisioning finished without
+errors and the API reported the 10 panels.

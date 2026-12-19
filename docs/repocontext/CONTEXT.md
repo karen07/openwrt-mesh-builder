@@ -30,9 +30,10 @@ The network continues forwarding without the management host.
   Preflight conflicts abort. Do not enable networkd or reboot automatically.
   No automatic rollback; uncertain apply must not be blindly repeated.
 - Monitor accepted IPv4 through EXIT, not DIRECT or all mesh. EXIT history
-  retained seven days; manual host SSH collector to SQLite, optional read-only
-  Grafana. No router agent, new EXIT port, mandatory host collector service,
-  central log collector or live link controller.
+  retained seven days; host SSH collector to SQLite (operator-run or optional
+  systemd user service), optional read-only Grafana. No router agent, new EXIT
+  port, mandatory host collector service, central log collector or live link
+  controller.
 - Ordinary generation retains valid keys; force rotates infrastructure only.
   All configured master-key and SSH key locations are outside the repository.
   Never disclose decrypted credentials or material. Demo is not production.

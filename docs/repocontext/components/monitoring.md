@@ -5,10 +5,12 @@
 Required: count accepted IPv4 client traffic traversing EXIT, by IP and
 client upload/download direction; aggregate by /24, EXIT and time on host.
 No router agent, additional EXIT port, payload inspection for accounting or
-mandatory host collector service. DIRECT and ordinary internal mesh traffic
-are invisible. No logs, live link-state or BitTorrent block-count series yet.
-WAN counters include foreign traffic; active IP means packets in interval,
-not presence or reachability. Store data on EXIT during collector absence.
+mandatory host collector service; the optional host units below are not
+required for forwarding or history retention. DIRECT and ordinary internal
+mesh traffic are invisible. No logs, live link-state or BitTorrent block-count
+series yet. WAN counters include foreign traffic; active IP means packets in
+interval, not presence or reachability. Store data on EXIT during collector
+absence.
 
 ## Producer: netfilter and counter sets
 
@@ -52,9 +54,11 @@ protect rate computation, not recovery of older skipped frames.
 
 ## Consumer: SSH and SQLite
 
-`collect_traffic.py#main`: default config.json and traffic/traffic.sqlite,
---servers omitted selects all; nonempty comma/space list selects configured
-names case-insensitively. --server-ssh-mode auto|node|public, --db.
+`collect_traffic.py#main`: default config.json and
+`$OWMB_STATE_DIR/traffic/traffic.sqlite` (`~/.local/share/owmb` unless
+`OWMB_STATE_DIR` or `--db` is set; `tools/default.py#STATE_DIR`), --servers
+omitted selects all; nonempty comma/space list selects configured names
+case-insensitively. --server-ssh-mode auto|node|public, --db.
 Each cycle reads max(ts) per EXIT (0 if none), up to 8 concurrent SSH pulls
 of existing gzip files, with serial SQLite imports as downloads finish.
 The collector selects files newer than the cursor in one remote shell command,
@@ -70,7 +74,8 @@ One-shot returns 1 for any handled failure; watch sleeps 60 s after each cycle.
 Acceptance: unchanged schema and cursor, no new server packages or runtime changes;
 slow progressing transfers finish, stalled ones fail/fallback, invalid/truncated
 responses never advance the cursor, empty history succeeds, Ctrl-C cleans up.
-No local service; no destructive synchronization between collectors.
+Optional local user services; no destructive synchronization between
+collectors.
 
 `tools/traffic.py#snapshots` validates S/T/M/E framing, positive timestamp,
 boot/epoch, IPv4, tx/rx, nonnegative counters; incomplete frame rejected.
@@ -119,26 +124,55 @@ reporting CLI. Collection and SQLite storage remain independent of Grafana.
 
 `grafana/start.sh [start|stop|status|logs]`: standard rootful Docker Compose V2,
 non-root owner, dynamic OWMB_UID/GID, creates DB if absent with restrictive
-umask, checks read/write permissions. Compose restart unless-stopped.
+umask, checks read/write permissions. Compose restart unless-stopped. State
+lives in `$OWMB_STATE_DIR` (`~/.local/share/owmb` by default, absolute paths
+only): `traffic/traffic.sqlite` and `grafana-data/` are created there, never
+in the repository.
 `grafana/compose.yaml`: image grafana/grafana:13.3.0, SQLite plugin
 frser-sqlite-datasource@4.0.6, override OWMB_GRAFANA_IMAGE, BIND/PORT via
-OWMB_GRAFANA_BIND and OWMB_GRAFANA_PORT. Default 0.0.0.0:3000 and admin/admin;
-change password, keep on trusted network. No automatic firewall changes.
-Anonymous and sign-up disabled. One Compose project per host; rootless/userns
-not verified. traffic/ read-only mount, .grafana-data/ persistent settings,
+OWMB_GRAFANA_BIND and OWMB_GRAFANA_PORT. Default 0.0.0.0:3000 with anonymous
+Viewer access: anyone reaching the port reads dashboards without a login and
+cannot edit. The admin account keeps its password (admin/admin by default;
+change it) and is only needed for administration. Keep on trusted network. No
+automatic firewall changes. Sign-up disabled. One Compose project per host; rootless/userns
+not verified. `$OWMB_STATE_DIR/traffic` read-only mount,
+`$OWMB_STATE_DIR/grafana-data` persistent settings,
 no SSH credentials or config.json. Datasource mode=ro without immutable=1;
-rollback journal, not WAL. These local directories are Git-ignored and not
-part of generated node output. Use `grafana/start.sh` from the project root;
+rollback journal, not WAL. The repository keeps only compose, provisioning
+and dashboards; state directories are outside it and not part of generated
+node output. Use `grafana/start.sh` from the project root;
 it changes into that root before invoking Compose. Dashboards provisioned from JSON/YAML:
-Overview (9), EXIT Details (16), Device Traffic (8), 6 h default, 1 min refresh.
+Overview (9), EXIT Details (16), Device Traffic (10), 6 h default, 1 min refresh.
 Two compatible samples needed for rates; refresh page for new variable values.
 Table data links: EXIT rows open EXIT Details for that server. Top subnets
 and Top devices in Overview/EXIT Details open Device Traffic with the clicked
 subnet/IP, selected EXITs (queryparam format supports multi/All), and absolute
 time bounds. Subnet links set IP=All; device links from Overview/EXIT Details
 set subnet=All. Selected devices in Device Traffic preserve EXIT and subnet
-selection while selecting the clicked IP. Header links keep time but reset
+selection while selecting the clicked IP. Device Traffic repeats Top devices
+by speed and Top subnets by speed per EXIT below the bandwidth graph: top 20
+by peak download rate within the selected range and the EXIT/subnet/IP
+filters, where peak is the highest interval rate and Avg divides rx bytes by
+the seconds of the intervals with traffic; device links keep subnet
+selection, subnet links set IP=All. Header links keep time but reset
 filters. Overview count stats use zero decimal places. No SQL/schema changes.
+
+## Optional host services
+
+`scripts/install_monitoring_services.py` writes two systemd user units into
+`${XDG_CONFIG_HOME:-~/.config}/systemd/user/` with absolute repository and
+interpreter paths: `owmb-collector.service` runs `collect_traffic.py --watch`
+from the repository root; `owmb-grafana.service` is a oneshot with
+`RemainAfterExit=yes` running `grafana/start.sh start` and `stop`. Both use
+`Restart=on-failure`, `RestartSec=30s` and a start limit of 5 per 300 s; the
+collector uses `KillSignal=SIGINT` so stopping runs the Ctrl-C cleanup path.
+The script refuses to replace a differing existing unit file without
+`--force`, then runs daemon-reload and enable --now for the collector and
+Grafana in that order. It requires a reachable systemd user manager; without
+linger the units start at first login, not at boot. A failed Grafana start
+leaves the enabled collector in place. Removal is manual: disable --now,
+delete both unit files, daemon-reload. `grafana/start.sh` itself neither
+installs nor starts the collector.
 
 ## Producer failure and dashboard query correspondence (observed)
 
@@ -176,9 +210,10 @@ selected bytes by total valid observed duration per EXIT (including idle),
 peak is maximum per-EXIT interval aggregate, not simultaneous network-wide peak.
 EXIT Details uses host_health/metric_rates for resource and WAN telemetry;
 CPU/RAM/conntrack are not client-only accounting. `grafana/start.sh` works from
-script dir, refuses root for start, creates traffic and .grafana-data, uses
+script dir, refuses root for start, creates `$OWMB_STATE_DIR/traffic` and
+`$OWMB_STATE_DIR/grafana-data`, uses
 matching UID/GID and read-only SQLite mount with attachLimit=0. stop/status/logs
-operate the same Compose project; no automatic collector start. Grafana user
+operate the same Compose project; it does not start the collector. Grafana user
 permissions/SQL interpolation/plugin runtime require separate execution tests.
 
 ## Acceptance and failure diagnosis

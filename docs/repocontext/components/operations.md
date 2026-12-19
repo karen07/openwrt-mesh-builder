@@ -3,7 +3,9 @@
 ## Management command contract
 
 Operator entrypoints live in `scripts/`; invoke from the project root.
-Paths in `tools/default.py` resolve relative to the working directory.
+Paths in `tools/default.py` resolve relative to the working directory, except
+`STATE_DIR`/`TRAFFIC_DB_PATH`, the host state outside the repository
+(`~/.local/share/owmb` by default, `OWMB_STATE_DIR` override).
 
 `run_routers.py` defaults to OpenWrt version, executes all routers in leaf,
 mesh hub, main_router order. `run_servers.py` defaults to /etc/deploy_version,

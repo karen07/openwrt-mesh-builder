@@ -5,7 +5,16 @@ cd "$(dirname "$0")/.."
 
 OWMB_UID=$(id -u)
 OWMB_GID=$(id -g)
-export OWMB_UID OWMB_GID
+OWMB_STATE_DIR=$(python3 -B -c 'from tools.default import STATE_DIR; print(STATE_DIR)')
+export OWMB_UID OWMB_GID OWMB_STATE_DIR
+
+case "$OWMB_STATE_DIR" in
+    /*) ;;
+    *)
+        echo 'ERROR: OWMB_STATE_DIR must be an absolute path' >&2
+        exit 1
+        ;;
+esac
 
 compose() {
     docker compose -f grafana/compose.yaml "$@"
@@ -18,16 +27,19 @@ case "${1:-start}" in
             exit 1
         fi
         umask 077
-        mkdir -p traffic .grafana-data
-        if [ ! -e traffic/traffic.sqlite ]; then
-            python3 -B - <<'PYTHON'
+        mkdir -p "$OWMB_STATE_DIR/traffic" "$OWMB_STATE_DIR/grafana-data"
+        db=$OWMB_STATE_DIR/traffic/traffic.sqlite
+        if [ ! -e "$db" ]; then
+            python3 -B - "$db" <<'PYTHON'
+import sys
+
 from tools.traffic import open_db
 
-open_db("traffic/traffic.sqlite").close()
+open_db(sys.argv[1]).close()
 PYTHON
         fi
-        if [ ! -r traffic/traffic.sqlite ] || [ ! -w .grafana-data ]; then
-            echo 'ERROR: check permissions on traffic/traffic.sqlite and .grafana-data' >&2
+        if [ ! -r "$db" ] || [ ! -w "$OWMB_STATE_DIR/grafana-data" ]; then
+            echo "ERROR: check permissions on $db and $OWMB_STATE_DIR/grafana-data" >&2
             exit 1
         fi
         compose up -d
@@ -38,7 +50,8 @@ PYTHON
         else
             echo "Grafana: http://$bind:$port"
         fi
-        echo 'First login: admin / admin (change password). Logs: ./grafana/start.sh logs'
+        echo 'Anonymous Viewer access is enabled; admin login remains admin / admin.'
+        echo 'Change the admin password. Logs: ./grafana/start.sh logs'
         ;;
     stop)
         compose stop

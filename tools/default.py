@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import os
 from pathlib import Path
 
 # ============================================================
@@ -25,6 +26,10 @@ IMAGES_DIR = Path("images")
 LINK_SPEEDS_DIR = Path("link-speeds")
 LINK_SPEEDS_TEXT_PATH = LINK_SPEEDS_DIR / "link-speeds.txt"
 LINK_SPEEDS_JSON_PATH = LINK_SPEEDS_DIR / "link-speeds.json"
+
+# Host-local monitoring state, outside the repository (override with OWMB_STATE_DIR).
+STATE_DIR = Path(os.environ.get("OWMB_STATE_DIR") or "~/.local/share/owmb").expanduser()
+TRAFFIC_DB_PATH = STATE_DIR / "traffic" / "traffic.sqlite"
 
 
 # ============================================================
