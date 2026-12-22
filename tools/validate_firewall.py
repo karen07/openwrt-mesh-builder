@@ -238,7 +238,7 @@ def require_shared_exit_mark_rules(
 def validate_firewall(cfg: ConfigData) -> None:
     for router_name in cfg.router_names:
         path = router_path(cfg, router_name, "firewall")
-        text = read(path)
+        read(path)
         parsed = parse_uci_file(path)
         # Compare canonical parsed content rather than minor whitespace differences.
         # A generated firewall_part must contain no unmanaged or template sections.

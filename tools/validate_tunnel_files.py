@@ -169,7 +169,6 @@ def validate_exit_pair_confs(
                 link = compute_exit_link_params(cfg, hub, router_name)
                 key = exit_link_key(hub.name, router_name)
                 router_awg = awg_for_infra_direction(key, router_name, hub.name)
-                server_awg = awg_for_infra_direction(key, hub.name, router_name)
                 validate_link_is_31_pair(
                     link.srv_ip4, link.cli_ip4, f"exit {hub.name}->{router_name}"
                 )
@@ -235,7 +234,6 @@ def validate_exit_pair_confs(
                 link = compute_exit_reverse_link_params(cfg, hub, router_name)
                 key = exit_reverse_link_key(hub.name, router_name)
                 router_awg = awg_for_infra_direction(key, router_name, hub.name)
-                server_awg = awg_for_infra_direction(key, hub.name, router_name)
                 validate_link_is_31_pair(
                     link.srv_ip4,
                     link.cli_ip4,

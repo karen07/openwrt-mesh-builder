@@ -69,7 +69,6 @@ def render_topology_overview_svg(
     spines = list(roles.spines)
     public_exits = list(roles.public_exits)
     reverse_exits = list(roles.reverse_exits)
-    exits = public_exits + reverse_exits
     leafs = roles.leafs
     layout = build_overview_layout(
         spines,

@@ -65,7 +65,7 @@
                 "docs/repocontext/components/operations.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Dead local variable removed in validate_tunnel_files.py; no behavior change. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     "tools/generate_mesh.py": "11a2249caab610b54cab01b16226e1bfee65fef000a26f207c9e4f040d40c65c",
@@ -201,7 +201,7 @@
                 "docs/repocontext/components/dns.md"
             ],
             "review_status": "partial",
-            "freshness": "Scoped v2 transition review and current snapshot; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining scope.",
+            "freshness": "Scoped v2 transition review and current snapshot; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining scope. Unused local read assignment removed in validate_firewall.py; no behavior change. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     "routers/example/files/etc/scripts/update-ipsets.sh": "651695fbffaf3b610e1ddbee242ab902e7c43bd8e3d6f47a7d4c256e33c52438",
@@ -311,7 +311,7 @@
                 "docs/repocontext/components/monitoring.md"
             ],
             "review_status": "partial",
-            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained. tools/default.py gained host-state constants and .gitignore dropped dead local state rules; the provisioning claims that reference them were rechecked statically and are unaffected.",
+            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained. tools/default.py gained host-state constants and .gitignore dropped dead local state rules; the provisioning claims that reference them were rechecked statically and are unaffected. Release or cached APK identity and generated router package directories are now validated; contract and checks recorded in COVERAGE.md. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
@@ -553,7 +553,7 @@
                 "docs/repocontext/components/materials.md"
             ],
             "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. The tools/default.py path sentence now excludes the host state directory; static recheck only.",
+            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. The tools/default.py path sentence now excludes the host state directory; static recheck only. Dead local variable removed in topology_svg.py; no behavior change. Historical owner evidence baseline retained.",
             "evidence_baseline": {
                 "source_hashes": {
                     "collect_link_speeds.py": "dcc9a27519731e7045d30b3e207f5066cae20ba2d72ab1c85ce37fa109e72ef5",
@@ -590,7 +590,7 @@
             }
         }
     ],
-    "fingerprint": "2421afd4aecae09727b3710a5ca5c320c473fa99b84af43a31ee2734e9c43a8b",
+    "fingerprint": "09f8a1962c4237c8c5b72083b533e88a1a7ddf46f0e30b5a330f628cc0dba23e",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
@@ -607,7 +607,7 @@
         "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
         "scripts/collect_traffic.py": "2816630ad61650339c22dda7d52f5ec8c11b7c8fca4b701f197de3cce44a12b0",
         "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
-        "scripts/generate_configs.py": "d855cc2508c6f5b66cbc9990e3ba10a7a4f2db359ca0e6de3df5b8d4fd8e5ced",
+        "scripts/generate_configs.py": "25a7059cefa61bf52705b4056b71d760fcb7691995a2a322802786ebda996704",
         "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
         "scripts/render_topology_2d.py": "9e0732404b31dc61b993f6a97eafa4f7cac136ca6feaa8c032faf05d83553693",
         "scripts/render_topology_3d.py": "a11218bc7a5f56d977fc68137b19bf7e034ca240fd203f0091ba865405fa0c68",
@@ -652,7 +652,7 @@
         "tools/config_model.py": "bb4e3b2c59fab3e6b5feea4e721c1deebc3500a5e640b532521f1e57efdfafbf",
         "tools/config_schema.py": "c894aec14a3179b3f9946408879c3f6c2fc914279427d31e9310bdb72f37f82b",
         "tools/country_domains.py": "582f99f2aa1b120c7af9c4f9f34af3d8f958355645c2291597187cd1e3457079",
-        "tools/default.py": "282081beb8c29582e069b8890efdc52157c1e8b7c9998928c0ef4d0870580264",
+        "tools/default.py": "e867c01f81da373bc65479c3cf672d92d9b76004e39728dfaafcd322b564bc08",
         "tools/downloads.py": "acf3ebfe47563cbaf8257762a715a0a07b5c689ff06636931fd29d61bd57529f",
         "tools/ensure_ssh_keys.py": "ca4d678c7263bbeca9e72837afe93baa903dde572dee110bd6e86ff44e435a08",
         "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
@@ -667,7 +667,7 @@
         "tools/generate_router_misc.py": "90ec7856c01258d38e5ee660632551b2d7f37d895cf8a4daa7891e6651dfce99",
         "tools/generate_runtime.py": "2f332dbaeb27da7fe1c01ce85c67b76031ef8014d45b9467e92a4c90022df846",
         "tools/generate_server_runtime.py": "2b736adc4000d030caceae650595f1727e21b2210530b2e13c523adcd3211265",
-        "tools/generated_files.py": "2e84dbe31a2566ccb075d13b4a5d25276586e0cfddb4d1d3e25456afa76261a6",
+        "tools/generated_files.py": "d33a7b77805ff2978d48b1c9becd8c58bd2c701050ee55a53b07daad34de1d87",
         "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
         "tools/identifiers.py": "a97c8383e8be96310f43894e6ac3526b0855a9899397cdfe39eb2a1a67bb5a31",
         "tools/layout.py": "6d1d9502801bc147d771378f85d453b8c2b9d352c9657bdc10cd3acc717f5e3d",
@@ -701,30 +701,30 @@
         "tools/topology_data.py": "1fbd462a66cce56b9ecf13d14f535d89a74a7f579d1e73808eaae88661528be9",
         "tools/topology_index.py": "bb41891f91241f9b61e5bfdf9e896cf020ec123a4d067c7813ab245ceebb0d9d",
         "tools/topology_metrics.py": "988e5a5e741ad93fdc0de0cb5fc7f4c85b215fdf73101f8f17f31779c02fe0dd",
-        "tools/topology_svg.py": "ba42bfcd4eaac03b5893d2fa779f30d2be6f31da42bbcfb201f89664182a59e5",
+        "tools/topology_svg.py": "2e0d6923c2949bffc005b8ee7ec8ddb1c3f68222dc846d16ba9b465b2f3814f1",
         "tools/topology_svg_colors.py": "eeb802af8ae32c3d6980a00a55488ba4415e53251870a2a187736e2b4795000f",
         "tools/topology_svg_geometry.py": "da8803c17f045e20d28bb89d84ee3334d8a01edbabc3f055f10c7838c29f9892",
         "tools/topology_svg_theme.py": "665e2166e3d4520b906ef1528f985b34b16ff2b00438ea173e1218bc66cf63f0",
         "tools/traffic.py": "e67ff269468d7db4256f97a625d7442e13634cc76169cf852b324ac4ff6c058e",
         "tools/tunnel_model.py": "00b5903ffa82c4667356723bd73a904bc0bb13df44f33f3bfac28a80f3464281",
         "tools/uci.py": "e33d05f79b2b4583b8406c54006bd7ab8a5d06570a4ec62d7ba4278412ebc2b0",
-        "tools/validate.py": "bbbf6e66b97472d1a5a9d1b42b01cfea616191fec0c52d65cbd51b31947817f2",
+        "tools/validate.py": "da73a219135489a81f6adc830567536dd28e523faf80252e403d8cae2fc6d7d0",
         "tools/validate_access.py": "dca6a956244319378af6072a05a588545a8b52a0510a757127d8cf3f2c29ae87",
         "tools/validate_awg_helpers.py": "cf2cb30e84164cef9d49f39d52feeb4ebc175f31390117019192d0883e7b98b7",
         "tools/validate_context.py": "3e3c97e14d3fa261835bbd35b9cfc1bb8a1a805a470762d29c4df5a7374a2093",
-        "tools/validate_firewall.py": "21550dcaeefd200784d4b4e8e688618718e5d9a366d8844dda30b8196a265903",
+        "tools/validate_firewall.py": "4358912c8da05678a5bc55d717f49ced269cc14f5b71deb4a2fca70236d3ff9b",
         "tools/validate_keys.py": "e3a030de35f57e5086d84b9e9660d1a5ef91e76e49b8cd6c0484adf8a79f0901",
         "tools/validate_network.py": "19d2601ab32a346447fc94c93ff61f8c17401fb0694cc87926869775e343c5df",
         "tools/validate_ports.py": "961405093d248ffac57b6cd8c147d1e95961e3f3ee43823a97b1fec39ac38b41",
         "tools/validate_router_files.py": "5d442a547f5260c6b66592d95450978d9f85baf7107636f4c0d88ee5148139b1",
         "tools/validate_runtime_files.py": "f2b17a009ee225144ddb15d3d1300f7a6adc64d1ef0d316aaad45e51a18b6189",
         "tools/validate_secrets.py": "ee7bbc89ba23d1b23300f8fbb7ce3e11fb664b69d40c42b59c1607b96b3f2c58",
-        "tools/validate_tunnel_files.py": "ef101d93189187e861927d435c9cd077b2cf633fbb44dcedf566d986010c541c",
+        "tools/validate_tunnel_files.py": "42f652ba2f9f2a2cdff3f83540eebe753a5bbdc0a633e035a80b5399b53dacba",
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
         "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418",
         "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
         "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
     },
-    "freshness_semantics": "Fingerprint covers the recorded file_hashes table after host monitoring state, optional user services, anonymous Grafana, top speed tables and config-derived address names. Only the changed monitoring paths and affected contracts were revalidated; the config.json entry predates the operator's current config.json and was not revalidated; historical owner evidence baselines remain distinct. See COVERAGE.md.",
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after package identity validation, generated package validation and behavior-neutral dead-variable cleanup. Only the changed package/generation paths and affected contracts were reviewed; historical owner evidence baselines remain distinct. See COVERAGE.md.",
     "review_status": "partial"
 }

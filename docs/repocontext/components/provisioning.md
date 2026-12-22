@@ -192,13 +192,21 @@ reuses nonempty cached simple package names. Download helper curl -fL retries
 empty, renames on success; failed download removes staging, no checksum check
 here. `packages.py#read_apk_metadata` uses only `apk adbdump --format json` and
 reads name/version/arch from the package info object. Missing/invalid fields
-or command failure abort; accepts expected arch or noarch. Build each source
+or command failure abort; accepts expected arch or noarch.
+`generate_configs.py#require_release_package_identity` also compares cached or
+downloaded release metadata with the requested package name and expected arch
+(or noarch); mismatch aborts before cache replacement and removes a failed
+download staging file. Build each source
 map by package name, reject duplicates or unexpected non-APK entries, ignore
 known index files in local without changing them, remove cache indexes.
 Copy canonical name-version.apk after merging maps (local overrides cache).
 An empty combined repository fails. Remove destination extras. Root package entries unique plain names; router +/- overrides applied
 in order: add present no-op, remove missing or required fails. Required Access
 packages derive from configured protocol. See `package_model.py`.
+`generated_files.py#validate_router_packages` checks each generated router
+package directory for unexpected entries, archive metadata arch, duplicate
+names and presence of `REQUIRED_RELEASE_PACKAGE_NAMES`; `validate.py#main`
+invokes it before declaring generated artifacts valid.
 
 `build_router_images.py#imagebuilder_spec` cache key version/target/subtarget,
 Linux-x86_64 tar.zst; cached nonempty regular archive reused, zero bytes removed.

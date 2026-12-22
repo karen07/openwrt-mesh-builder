@@ -333,6 +333,11 @@ LUCI_EXIT_ROUTE_RELEASE_BASE_URL = (
 LUCI_EXIT_ROUTE_PACKAGE_NAMES = [
     "luci-app-exit-route",
 ]
+REQUIRED_RELEASE_PACKAGE_NAMES = (
+    *AWG_PACKAGE_NAMES,
+    *CIDR_SQUASH_PACKAGE_NAMES,
+    *LUCI_EXIT_ROUTE_PACKAGE_NAMES,
+)
 
 # OpenWrt image packages required by generated router configs and
 # router example files. User-facing config.packages is for extra packages.

@@ -774,3 +774,35 @@ selected EXITs. No schema change. Verified through the running datasource
 plugin: columns are exit, First sample UTC, Last sample UTC, Age, Samples.
 
 Not executed: rendering in a browser.
+
+## Package identity and generated package validation
+
+Baseline: `1b03397` plus the operator's working tree. Change: cached and
+downloaded release APKs are checked against the requested package name and
+profile arch (or `noarch`) before cache reuse or replacement; generated router
+package directories are checked for unexpected entries, metadata arch,
+duplicate names and all `REQUIRED_RELEASE_PACKAGE_NAMES`. Dead local variables
+were removed from `topology_svg.py`, `validate_firewall.py` and
+`validate_tunnel_files.py` without changing behavior. The `provisioning`
+contract and README describe the package checks. Historical per-owner evidence
+baselines are retained; this is not a full semantic revalidation.
+
+Executed checks:
+
+- `./tools/check_config_coverage.py`: exit 0, schema 120/120 and representative
+  scenarios 50/50, missing zero.
+- `black --check --diff tools scripts`: 96 files unchanged; `ruff check --select F tools scripts`: passed; `python3 -m compileall -q -j 1 tools scripts`: passed.
+- Fixture checks (not committed): the package identity helper accepted a valid
+  package and rejected wrong package name and wrong arch with exit 1; cached
+  and fake-download branches accepted a matching package, rejected a wrong
+  identity, and removed the failed download staging file. The generated
+  package validator accepted a complete package set and rejected a missing
+  required package with exit 1.
+- Current `tools.validate.main([])` against the operator's private generated
+  tree returned `OK: validation finished successfully`, with temporary files
+  redirected outside that tree. This is operator-local evidence, not a clean
+  fixture or target execution.
+- `git diff --check`: clean.
+
+Not executed: network downloads, full generation of a fresh tree, firmware
+build or router deployment. Broader semantic review remains PARTIAL.

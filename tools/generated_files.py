@@ -9,6 +9,8 @@ from .default import (
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
     PROTOCOL_WIREGUARD,
+    REQUIRED_RELEASE_PACKAGE_NAMES,
+    ROUTER_PACKAGES_DIRNAME,
     RUNTIME_DIRECT_OUT_NAME,
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
@@ -34,6 +36,7 @@ from .link_alias_model import (
     build_exit_reverse_client_alias,
 )
 from .link_model import exit_exit_peer_names_for_hub
+from .packages import read_apk_metadata
 from .process import die
 from .tunnel_model import exit_hub_is_public
 
@@ -220,3 +223,34 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
             path = server_dir / filename
             if not path.exists():
                 die(f"missing generated Exit hub client server config: {path}")
+
+
+def validate_router_packages(cfg: ConfigData) -> None:
+    required = set(REQUIRED_RELEASE_PACKAGE_NAMES)
+    for router_name in cfg.router_names:
+        router = cfg.router_by_name[router_name]
+        profile = cfg.device_profiles[router.device_profile]
+        packages_dir = router.path / ROUTER_PACKAGES_DIRNAME
+        if not packages_dir.is_dir():
+            die(f"missing generated packages directory: {packages_dir}")
+
+        names: set[str] = set()
+        for path in sorted(packages_dir.iterdir()):
+            if path.is_symlink() or not path.is_file() or path.suffix != ".apk":
+                die(f"unexpected generated package entry: {path}")
+            meta = read_apk_metadata(path)
+            if meta.arch not in {profile.arch, "noarch"}:
+                die(
+                    f"{path}: bad generated package arch {meta.arch!r}; "
+                    f"expected {profile.arch!r} or noarch"
+                )
+            if meta.name in names:
+                die(f"duplicate generated package {meta.name!r} in {packages_dir}")
+            names.add(meta.name)
+
+        missing = sorted(required - names)
+        if missing:
+            die(
+                f"{packages_dir}: missing required release package(s): "
+                + ", ".join(missing)
+            )

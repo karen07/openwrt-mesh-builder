@@ -7,7 +7,7 @@ import argparse
 from .config_builder import build_config_data
 from .config_io import load_json_config
 from .default import CONFIG_PATH
-from .generated_files import validate_generated_files_exist
+from .generated_files import validate_generated_files_exist, validate_router_packages
 from .network_config import load_existing_network_cfgs
 from .package_model import validate_raw_router_package_policy
 from .process import need
@@ -74,6 +74,7 @@ def main(
 
     vprint("=== GENERATED FILE VALIDATION ===")
     validate_generated_files_exist(cfg)
+    validate_router_packages(cfg)
     validate_openvpn_uci(cfg)
 
     existing = load_existing_network_cfgs(cfg)

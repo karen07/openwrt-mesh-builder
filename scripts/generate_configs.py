@@ -120,6 +120,22 @@ def router_openwrt_version(cfg: ConfigData, router: RouterDef) -> str:
     return router.openwrt_version or cfg.openwrt_version
 
 
+def require_release_package_identity(
+    path: Path,
+    package_name: str,
+    expected_arch: str,
+    where: str,
+) -> None:
+    meta = read_apk_metadata(path)
+    if meta.name != package_name:
+        die(f"{where}: package name {meta.name!r}, expected {package_name!r}")
+    if meta.arch not in {expected_arch, "noarch"}:
+        die(
+            f"{where}: package arch {meta.arch!r}, expected "
+            f"{expected_arch!r} or noarch"
+        )
+
+
 def ensure_named_release_packages_for_profile(
     version: str,
     profile: DeviceProfile,
@@ -144,6 +160,12 @@ def ensure_named_release_packages_for_profile(
         simple_dst = dst_dir / f"{package_name}.{PACKAGE_EXTENSION}"
 
         if simple_dst.is_file() and simple_dst.stat().st_size > 0:
+            require_release_package_identity(
+                simple_dst,
+                package_name,
+                arch,
+                f"{label} cached release {version} {board} {arch}",
+            )
             continue
 
         release_file_name = f"{package_name}{postfix}.{PACKAGE_EXTENSION}"
@@ -156,6 +178,16 @@ def ensure_named_release_packages_for_profile(
                 f"{package_name} for {version} {board} {arch}. Tried: {url}"
             )
 
+        try:
+            require_release_package_identity(
+                tmp_dst,
+                package_name,
+                arch,
+                f"{label} downloaded release {version} {board} {arch}",
+            )
+        except SystemExit:
+            tmp_dst.unlink(missing_ok=True)
+            raise
         tmp_dst.replace(simple_dst)
         print(f"Downloaded: {simple_dst}")
 
