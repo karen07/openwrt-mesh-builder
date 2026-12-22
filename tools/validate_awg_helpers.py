@@ -7,11 +7,13 @@ from .awg_model import awg_uci_options
 from .config_model import AwgOptions
 from .default import DEFAULT_ALLOWED_IPS, PROTOCOL_AMNEZIAWG
 from .materials import public_key_from_private as wg_public_key_from_private
+from .materials import require_encrypted_material
 from .process import die
 from .validate_context import validate_optional_mtu
 
 
 def public_key_or_die(priv: str, where: str) -> str:
+    require_encrypted_material(priv, where)
     try:
         return wg_public_key_from_private(priv)
     except RuntimeError as exc:

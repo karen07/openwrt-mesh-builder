@@ -21,6 +21,10 @@ trusted/transit are supported. Group ports unique per router and outside
 users rejected. Explicit remote ACL targets must exist and cannot name the
 serving router. JSON subnet is canonical a.b.c.0/24; typed AccessGroup stores
 a.b.c. LAN and Access must not overlap any other client or service network.
+Access group names are also Linux interface names for WG/AWG and must not use
+reserved stock network names (`loopback`, `globals`, `lan`, `wan`, `wan6`,
+`lo`); the model rejects them before generated output changes. Target-specific
+physical interface names remain an operator constraint.
 `awg` belongs only to protocol amneziawg, nonempty base jc/jmin/jmax/s1-s4/h1-h4
 required. `header_protection_key`, `rekey_after_time`, `rekey_timeout`,
 `reject_after_time`, `keepalive_timeout`, `max_handshake_attempts` and

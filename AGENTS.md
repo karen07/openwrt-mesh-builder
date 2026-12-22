@@ -17,7 +17,7 @@ resources and normal recovery of current managed state.
 ## Load the contract
 
 1. Follow this file and the local [RepoContext skill](.agents/skills/repocontext/SKILL.md).
-   The skill is a copy of the shared RepoContext 0.7.0; project-specific rules
+   The skill is a copy of the shared RepoContext 0.7.1; project-specific rules
    live here, and the copy is refreshed from the shared source rather than
    edited by hand.
 1. Read [CORE](.agents/skills/repocontext/references/CORE.md) once per session;

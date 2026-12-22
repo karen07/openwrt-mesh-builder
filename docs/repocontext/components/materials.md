@@ -59,6 +59,11 @@ normal generation input. Key resolution for CLI editing explicitly permits
 OWMB_PLAIN_SECRET_V1 and OWMB_PLAIN_MATERIAL_V1, without relaxing schema or
 external key path checks. Unsupported markers, plaintext persisted private
 material and failed authentication are errors, not automatic migration.
+Generated WG/AWG private-key fields in router UCI and client/server tunnel
+configs must keep `OWMB_ENC_MATERIAL_V1`; `validate_keys.py#public_key_or_die`
+and `validate_awg_helpers.py#public_key_or_die` reject plaintext before
+deriving public keys. OpenVPN inline keys and persistent key files already
+enforce the marker.
 
 `secrets_cli.py`: encrypt and encrypt-material read value from TTY/stdin;
 decrypt reads marker from argument/stdin. Tree transforms encrypt-secrets,

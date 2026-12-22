@@ -241,6 +241,19 @@ FIREWALL_TARGET_ALL = "all"
 FIREWALL_TARGET_ACCEPT = "ACCEPT"
 FIREWALL_TARGET_REJECT = "REJECT"
 
+# Stock OpenWrt network section/device names that generated Access interface
+# names must not shadow. Access names are also WG/AWG Linux device names.
+RESERVED_ROUTER_NETWORK_NAMES = frozenset(
+    {
+        "loopback",
+        "globals",
+        "lan",
+        "wan",
+        "wan6",
+        "lo",
+    }
+)
+
 DNS_PORT = 53
 TRANSPORT_TCP = "tcp"
 TRANSPORT_UDP = "udp"

@@ -31,7 +31,9 @@ typed routers, endpoints, EXIT allocation, routing, Access, DHCP, Wi-Fi, PPPoE,
 ACLs, package policy and nonoverlapping networks. `config_schema.py` defines
 known key sets, shapes and choices. The model builder checks the current
 schema before constructing the model, including unknown fields at all covered
-levels. `validate.py#main` also checks encrypted secrets and generated files.
+levels. Access group names are checked against reserved stock network names;
+see [access](access.md). `validate.py#main` also checks encrypted secrets and
+generated files.
 Model validation before replacement is not complete artifact validation; later
 material or artifact errors may leave regenerated files.
 

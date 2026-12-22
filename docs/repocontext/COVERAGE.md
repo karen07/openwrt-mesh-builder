@@ -806,3 +806,73 @@ Executed checks:
 
 Not executed: network downloads, full generation of a fresh tree, firmware
 build or router deployment. Broader semantic review remains PARTIAL.
+
+## Access reserved names and generated key markers
+
+Baseline: `e4988fc` plus the operator's working tree. Change: Access group
+names are rejected when they collide with reserved stock OpenWrt network
+section/device names (`loopback`, `globals`, `lan`, `wan`, `wan6`, `lo`);
+generated WG/AWG private-key fields must carry `OWMB_ENC_MATERIAL_V1` markers
+before validation derives public keys. Contracts updated in `access.md`,
+`materials.md`, `provisioning.md` and README. Historical owner evidence
+baselines are retained; this is not a full semantic revalidation.
+
+Executed checks:
+
+- `./tools/check_config_coverage.py`: exit 0, schema 120/120 and representative
+  scenarios 50/50, missing zero.
+- Model-only negative fixture: the repository example is accepted; changing
+  the first Access group name to each of `loopback`, `globals`, `lan`, `wan`,
+  `wan6`, `lo` was rejected during model construction with the reserved-name
+  diagnostic, before any generation step.
+- Key-validator fixtures: `validate_keys.public_key_or_die` and
+  `validate_awg_helpers.public_key_or_die` rejected a plaintext value; with a
+  temporary `OWMB_ENC_MATERIAL_V1` marker and master key in a temporary
+  directory both accepted a valid WireGuard private key and derived its public
+  key. The temporary directory was outside the repository and removed.
+- `black --check --diff tools scripts`: 96 files unchanged; `ruff check --select F tools scripts`: passed; `python3 -m compileall -q -j 1 tools scripts`: passed with bytecode redirected to a temporary prefix.
+- `python3 format.py --keep-empty-dirs` from `/home/karen/git`: 2531 files
+  checked, 1021 formatting tasks, 0 failed tasks, 0 type mismatches; exit 1
+  only from 69 `underscore in filename` violations in `med/` outside this
+  project. The run reformatted `validate_awg_helpers.py` imports and changed
+  Markdown.
+- MANIFEST file hashes for the four changed source files and the whole-tree
+  fingerprint were refreshed.
+- `git diff --check`: clean.
+
+Not executed: full generation, generated-tree validation (`tools.validate`),
+firmware builds or target/runtime tests. Broader semantic review remains
+PARTIAL.
+
+## OpenWrt 25.12.7 example bump, generation and image build
+
+Baseline: `e4988fc` plus the working tree. Change: the public example
+`config.json` root `openwrt_version` moved from `25.12.6` to `25.12.7`; README
+example commands and the image-name comment were updated. Spine02 retains its
+`25.12-SNAPSHOT` override. Because snapshot packages are not built, generation
+and image-build verification temporarily set Spine02 to `25.12.7`; the final
+example retains the snapshot value and generated artifacts were removed
+afterwards.
+
+Executed checks:
+
+- `./tools/check_config_coverage.py` on the final example: exit 0, schema
+  120/120 and scenarios 50/50. The intermediate all-25.12.7 example reported
+  49/50 because no snapshot version was represented.
+- Release `v25.12.7` assets exist for all three custom package repositories;
+  ImageBuilder archives for `mediatek/filogic` and `ramips/mt7621` at 25.12.7
+  were available.
+- `./scripts/generate_configs.py` with the temporary Spine02 25.12.7 override:
+  exit 0; generated 9 routers and 5 servers, including v25.12.7 packages and
+  example material/SSH keys.
+- `python3 -B -m tools.validate`: exit 0 before and after image build.
+- `./scripts/build_router_images.py`: exit 0 for all 9 routers; 12 image files
+  were produced in `images/` (9 sysupgrade, 3 factory) before cleanup.
+- `black`, `ruff`, `compileall`, `format.py` and `git diff --check` were run.
+  `format.py` reported no failed formatting tasks; its only violations were
+  pre-existing non-project filename rules.
+
+Not executed: 25.12-SNAPSHOT generation/build (snapshot packages are not
+built), firmware flashing or boot, live network tests and VPS deployment.
+Broader semantic review remains PARTIAL; historical owner evidence baselines
+are retained.

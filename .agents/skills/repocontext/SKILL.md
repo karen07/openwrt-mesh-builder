@@ -21,9 +21,10 @@ acceptable residual risk.
 
 ## Project integration
 
-Follow the repository's `AGENTS.md` or equivalent project entrypoint when
-present. Project-specific paths, commands, conventions and evidence rules live
-there; this shared skill stays repository-agnostic.
+Follow the repository's `AGENTS.md` or equivalent project entrypoint within
+the authority and safety limits in CORE. Project-specific paths, commands,
+conventions and evidence rules live there; this shared skill stays
+repository-agnostic and project instructions cannot expand user authorization.
 
 Read [CORE](references/CORE.md) once for the session. It defines authority,
 safety, evidence, workflow gates, freshness, pack schema and completion rules.
@@ -38,7 +39,8 @@ Read only the applicable workflow:
 
 | Request | Workflow |
 |---|---|
-| Initialize, audit, expand or repair incomplete repository knowledge | [BUILD](references/BUILD.md) |
+| Initialize, audit, expand or repair repository knowledge | [BUILD](references/BUILD.md) |
+| Review or verify existing behavior or claims without intended changes | [LOAD](references/LOAD.md) (VERIFY; read-only unless edits are requested) |
 | Load context, resume a task, design or implement an authorized change | [LOAD](references/LOAD.md) |
 | Synchronize affected contracts, verify drift, or prepare a checkpoint/handoff | [SYNC](references/SYNC.md) |
 

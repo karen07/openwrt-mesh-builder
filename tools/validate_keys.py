@@ -18,7 +18,7 @@ from .layout import (
     router_wireguard_clients_dir,
     server_client_conf_path,
 )
-from .materials import wireguard_private_key_plaintext
+from .materials import require_encrypted_material, wireguard_private_key_plaintext
 from .network_config import find_access_peer_block, get_interface_option
 from .openvpn_model import (
     check_cert_cn,
@@ -78,6 +78,7 @@ def require_tunnel_sections(
 def public_key_or_die(priv: str, where: str) -> str:
     if not priv:
         die(f"{where}: empty private key")
+    require_encrypted_material(priv, where)
     try:
         return derive_public_key(wireguard_private_key_plaintext(priv))
     except SystemExit:

@@ -63,6 +63,7 @@ from .default import (
     PORT_MIN,
     PROTOCOL_AMNEZIAWG,
     PROTOCOL_OPENVPN,
+    RESERVED_ROUTER_NETWORK_NAMES,
 )
 from .identifiers import require_file_path_segment, require_linux_iface_name
 from .net_model import (
@@ -205,6 +206,11 @@ def build_config_data(
             if not isinstance(iface_name, str) or not iface_name:
                 die(f"{where}.name must be a non-empty string")
             require_linux_iface_name(iface_name, f"{where}.name")
+            if iface_name in RESERVED_ROUTER_NETWORK_NAMES:
+                die(
+                    f"{where}.name must not use reserved stock network name "
+                    f"{iface_name!r}"
+                )
             if iface_name in seen_access_names:
                 die(f"duplicate access name on {router_name}: {iface_name}")
             seen_access_names.add(iface_name)
