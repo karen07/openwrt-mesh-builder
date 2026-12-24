@@ -132,14 +132,8 @@ def _run_update_ipsets(cfg: ConfigData, ipsets_dir: Path) -> None:
     run_checked(["env", *env_args, "sh", str(script)])
 
 
-def build_direct_ipset_lines(
-    cfg: ConfigData,
-    *,
-    skip_dynamic_downloads: bool = False,
-) -> tuple[list[str], list[str]]:
+def build_direct_ipset_lines(cfg: ConfigData) -> tuple[list[str], list[str]]:
     static_lines = direct_static_lines(cfg)
-    if skip_dynamic_downloads:
-        return static_lines, []
 
     with tempfile.TemporaryDirectory(prefix="owmb-ipsets-") as tmp_dir:
         ipsets_dir = Path(tmp_dir)
@@ -221,7 +215,7 @@ def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_router_runtime_configs(cfg: ConfigData, router_name: str) -> dict[str, str]:
+def build_router_runtime_configs(cfg: ConfigData) -> dict[str, str]:
     ipsets = [
         "config settings 'main'",
         *_uci_list("country", cfg.exit_direct.countries),
@@ -276,7 +270,7 @@ def write_ipsets_at(
 
     write(root / REL_DIRECT_STATIC_IPSET, "\n".join(static_lines) + "\n")
     if router_name is not None:
-        for name, content in build_router_runtime_configs(cfg, router_name).items():
+        for name, content in build_router_runtime_configs(cfg).items():
             write(root / "files/etc/config" / name, content)
         path = root / "files/etc/config/exit_route"
         write(path, build_exit_route_config(cfg, router_name))

@@ -303,15 +303,6 @@ def main() -> None:
         )
     )
     ap.add_argument(
-        "--skip-direct-downloads",
-        action="store_true",
-        help=(
-            "do not download national DNS zones or dynamic country/ASN IP sets "
-            "(static entries stay in main.txt and direct.txt would be empty, so "
-            "generation rejects this flag; the server guard needs both lists)"
-        ),
-    )
-    ap.add_argument(
         "--update-packages",
         action="store_true",
         help=(
@@ -329,13 +320,6 @@ def main() -> None:
     )
     args = ap.parse_args()
 
-    if args.skip_direct_downloads:
-        ap.error(
-            "--skip-direct-downloads cannot produce a validated guard "
-            "configuration: direct.txt would be empty and the server guard "
-            "requires both lists; run generation without it"
-        )
-
     validate_package_layout()
     cfg = load_json_config(CONFIG_PATH)
     country_domains = {} if args.update_packages else refresh_country_domains()
@@ -349,7 +333,7 @@ def main() -> None:
 
     if args.update_packages:
         if args.force:
-            ap.error("--update-packages cannot be combined with generation flags")
+            ap.error("--update-packages cannot be combined with --force")
         refresh_all_packages(cfg_data, routers)
         return
 

@@ -132,7 +132,7 @@ def read_client(root: Path, router: str, group: dict, user: str) -> str | None:
     )
 
 
-def convert_config(root: Path, raw: dict, *, demo_key: bytes | None = None) -> dict:
+def convert_config(root: Path, raw: dict) -> dict:
     if raw.get("layout_version", 1) != 1:
         raise ValueError("expected a v1 config")
     endpoints = {hub["name"]: hub["listen_ip"] for hub in raw.get("mesh_hubs", [])}
@@ -175,9 +175,7 @@ def convert_config(root: Path, raw: dict, *, demo_key: bytes | None = None) -> d
                 awg = group["awg"]
                 link = f"access:{name}:{group['name']}"
                 if "header_protection_key" not in awg:
-                    key = (
-                        demo_key if demo_key is not None else existing_master(root, raw)
-                    )
+                    key = existing_master(root, raw)
                     msg = (
                         b"openwrt-mesh-builder:awg-header-protection:v1\0"
                         + link.encode()

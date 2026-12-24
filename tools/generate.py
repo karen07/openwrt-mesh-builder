@@ -104,55 +104,33 @@ def main(
         action="store_true",
         help="print detailed generation information",
     )
-    ap.add_argument(
-        "--skip-direct-downloads",
-        action="store_true",
-        help=(
-            "do not download national DNS zones or dynamic country/ASN IP sets "
-            "(static entries stay in main.txt and direct.txt would be empty, so "
-            "generation rejects this flag; the server guard needs both lists)"
-        ),
-    )
     args = ap.parse_args(argv)
-
-    if args.skip_direct_downloads:
-        ap.error(
-            "--skip-direct-downloads cannot produce a validated guard "
-            "configuration: direct.txt would be empty and the server guard "
-            "requires both lists; run generation without it"
-        )
 
     if country_domains is None:
         country_domains = refresh_country_domains()
     if cfg is None:
         raw_cfg = load_json_config(CONFIG_PATH)
         cfg = build_config_data(raw_cfg, country_domains=country_domains)
-    static_direct_lines, direct_lines = build_direct_ipset_lines(
-        cfg,
-        skip_dynamic_downloads=False,
-    )
+    static_direct_lines, direct_lines = build_direct_ipset_lines(cfg)
 
     need("wg", "openssl")
 
     secrets_force = args.force
-    access_force = False
 
     access_blocks, access_states = build_access_state(
-        cfg=cfg,
         access_groups=cfg.access,
-        force=access_force,
         verbose=args.verbose,
     )
 
-    generate_openvpn_access(cfg=cfg, force=access_force, verbose=args.verbose)
-    generate_openvpn_client_files(cfg=cfg, force=access_force, verbose=args.verbose)
+    generate_openvpn_access(cfg=cfg, verbose=args.verbose)
+    generate_openvpn_client_files(cfg=cfg, verbose=args.verbose)
     generate_wireguard_client_files(
         cfg=cfg,
         states_by_router=access_states,
         verbose=args.verbose,
     )
 
-    mesh_blocks, mesh_ifaces, _mesh_states = build_mesh_state(
+    mesh_blocks, mesh_ifaces = build_mesh_state(
         cfg=cfg,
         force=secrets_force,
         verbose=args.verbose,

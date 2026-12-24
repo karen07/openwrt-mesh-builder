@@ -281,9 +281,9 @@ def iter_files(paths: list[Path]):
         die(f"path does not exist: {path}")
 
 
-def decrypt_file(path: Path, *, config_path: Path = CONFIG_PATH) -> bool:
+def decrypt_file(path: Path, *, config_path: Path = CONFIG_PATH) -> None:
     if path.suffix.lower() == ".json":
-        return transform_file(
+        transform_file(
             path,
             direction="decrypt",
             include_secrets=True,
@@ -291,19 +291,19 @@ def decrypt_file(path: Path, *, config_path: Path = CONFIG_PATH) -> bool:
             config_path=config_path,
             wrap=0,
         )
+        return
     data = path.read_bytes()
     if not MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore")):
-        return False
+        return
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         die(f"{path}: marker found in non-UTF-8 file")
     new_text = decrypt_text(text, str(path), config_path=config_path)
     if new_text == text:
-        return False
+        return
     path.write_text(ensure_final_newline(new_text), encoding="utf-8")
     print(f"Decrypted OWMB markers in {path}")
-    return True
 
 
 def decrypt_tree(paths: list[Path], *, config_path: Path = CONFIG_PATH) -> None:

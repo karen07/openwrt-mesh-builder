@@ -346,7 +346,6 @@ def add_overview_ring_links(
     node_kind: str,
     link_type: str,
     pos: dict[str, tuple[int, int]],
-    width: int,
     wrap_side: str,
     speeds: SpeedIndex,
     speed_direction: str | None = None,

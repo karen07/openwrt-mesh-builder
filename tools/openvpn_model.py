@@ -23,7 +23,7 @@ from .default import (
     OPENVPN_VERB,
     PROTOCOL_OPENVPN,
 )
-from .file_ops import read, rm, write
+from .file_ops import read, write
 from .layout import (
     router_openvpn_ca_dir,
     router_openvpn_iface_dir,
@@ -38,8 +38,6 @@ from .materials import (
 )
 from .process import die
 from .uci import render_uci_block
-
-FORCED_CA_ONCE: set[str] = set()
 
 
 def openvpn_server_cn(_router_name: str, _iface_name: str) -> str:
@@ -64,21 +62,11 @@ def openvpn_inline_material(text: str) -> tuple[str | None, str | None, str | No
     )
 
 
-def local_ca_material(
-    ca_dir: Path, days: int = DEFAULT_CERT_DAYS, force: bool = False
-) -> tuple[Path, Path]:
+def local_ca_material(ca_dir: Path) -> tuple[Path, Path]:
     ca_dir.mkdir(parents=True, exist_ok=True)
 
     ca_key = ca_dir / "ca.key"
     ca_pem = ca_dir / "ca.pem"
-    ca_srl = ca_dir / "ca.srl"
-
-    effective_force = force and str(ca_dir) not in FORCED_CA_ONCE
-    if effective_force:
-        FORCED_CA_ONCE.add(str(ca_dir))
-        rm(ca_key)
-        rm(ca_pem)
-        rm(ca_srl)
 
     with tempfile.TemporaryDirectory(prefix=".ca-", dir=LOCAL_TEMP_ROOT) as td:
         tmp = Path(td)
@@ -100,7 +88,7 @@ def local_ca_material(
                 plain_ca_key,
                 ca_pem,
                 cn=DEFAULT_CA_CN,
-                days=days,
+                days=DEFAULT_CERT_DAYS,
             )
 
     return ca_key, ca_pem
@@ -110,7 +98,6 @@ def generate_ed25519_cert_signed_by_ca(
     ca_key: Path,
     ca_pem: Path,
     cn: str,
-    days: int = DEFAULT_CERT_DAYS,
 ) -> tuple[str, str]:
     with tempfile.TemporaryDirectory(prefix=".ca-sign-", dir=LOCAL_TEMP_ROOT) as td:
         tmp = Path(td)
@@ -119,7 +106,7 @@ def generate_ed25519_cert_signed_by_ca(
             plain_ca_key,
             ca_pem,
             cn=cn,
-            days=days,
+            days=DEFAULT_CERT_DAYS,
         )
 
 
@@ -224,11 +211,8 @@ def build_openvpn_uci_block(iface_name: str) -> str:
     )
 
 
-def render_openvpn_uci_text(
-    groups: list[object], extra_blocks: list[str] | None = None
-) -> str:
+def render_openvpn_uci_text(groups: list[object]) -> str:
     blocks = [build_openvpn_uci_block(getattr(g, "name")) for g in groups]
-    blocks.extend(extra_blocks or [])
     body = "\n\n".join(block.strip() for block in blocks if block.strip()).rstrip()
     return f"\npackage openvpn\n\n{body}\n" if body else ""
 
@@ -239,14 +223,13 @@ def ensure_openvpn_server_conf(
     group: object,
     *,
     dns_ip: str,
-    force: bool,
 ) -> None:
     router_openvpn_iface_dir(cfg, router_name, getattr(group, "name")).mkdir(
         parents=True, exist_ok=True
     )
 
-    ca_dir = router_openvpn_ca_dir(cfg, router_name, getattr(group, "name"))
-    ca_key, ca_pem = local_ca_material(ca_dir=ca_dir, force=force)
+    ca_dir = router_openvpn_ca_dir(router_name, getattr(group, "name"))
+    ca_key, ca_pem = local_ca_material(ca_dir=ca_dir)
 
     server_conf = router_openvpn_server_conf_path(
         cfg, router_name, getattr(group, "name")
@@ -257,7 +240,7 @@ def ensure_openvpn_server_conf(
     existing_cert = read(cert_path) if cert_path.exists() else None
     existing_key = read(key_path) if key_path.exists() else None
 
-    if force or not existing_cert or not existing_key:
+    if not existing_cert or not existing_key:
         server_key_text, server_cert_text = generate_ed25519_cert_signed_by_ca(
             ca_key=ca_key,
             ca_pem=ca_pem,
@@ -283,23 +266,20 @@ def ensure_openvpn_server_conf(
 
 
 def ensure_openvpn_client_material(
-    cfg: object,
     router_name: str,
     iface_name: str,
     user_name: str,
     cn: str,
-    *,
-    force: bool,
 ) -> tuple[str, str]:
-    ca_dir = router_openvpn_ca_dir(cfg, router_name, iface_name)
+    ca_dir = router_openvpn_ca_dir(router_name, iface_name)
     directory = ca_dir.parent / "clients" / user_name
     key_path = directory / "private.key"
     cert_path = directory / "cert.pem"
-    if key_path.exists() and cert_path.exists() and not force:
+    if key_path.exists() and cert_path.exists():
         key = read(key_path)
         require_encrypted_material(key, str(key_path))
         return key, read(cert_path)
-    ca_key, ca_pem = local_ca_material(ca_dir=ca_dir, force=force)
+    ca_key, ca_pem = local_ca_material(ca_dir=ca_dir)
     key, cert = generate_ed25519_cert_signed_by_ca(ca_key, ca_pem, cn=cn)
     write_material_file(key_path, key)
     write(cert_path, cert)

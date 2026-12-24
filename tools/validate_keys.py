@@ -101,7 +101,7 @@ def validate_openvpn_certs(cfg: ConfigData) -> None:
             if group.protocol != PROTOCOL_OPENVPN:
                 continue
 
-            ca_dir = router_openvpn_ca_dir(cfg, router_name, group.name)
+            ca_dir = router_openvpn_ca_dir(router_name, group.name)
             ca_key = ca_dir / "ca.key"
             ca_pem = ca_dir / "ca.pem"
 
@@ -219,7 +219,7 @@ def validate_router_keys(
                 )
 
 
-def validate_server_tunnel_key_pair(path: Path, label: str) -> str:
+def validate_server_tunnel_key_pair(path: Path, label: str) -> None:
     conf = parse_tunnel_conf(path)
     require_tunnel_sections(conf, path, {"Interface", "Peer"})
 
@@ -233,7 +233,6 @@ def validate_server_tunnel_key_pair(path: Path, label: str) -> str:
 
     public = public_key_or_die(priv, str(path))
     vprint(f"[AWG] {label} local_public={public} peer_public={peer_pub}")
-    return public
 
 
 def validate_server_keys(cfg: ConfigData) -> None:

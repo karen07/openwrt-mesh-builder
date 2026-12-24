@@ -120,9 +120,8 @@ configured static IP exceptions, public spine listen IPs and EXIT listen/
 egress IPs, stripping blank/comment lines and de-duplicating in input order.
 `build_direct_ipset_lines` stages main in a temporary directory, invokes
 update-ipsets with ENV_FILE=/dev/null and RELOAD_FIREWALL=0, checks main
-unchanged and reads nonempty direct. Skip mode returns main and an empty
-direct list; it is not a normal deployable guard input, because Linux restore
-requires nonempty direct. Do not copy main into direct to make a check pass.
+unchanged and reads nonempty direct. Linux restore requires nonempty direct;
+do not copy main into direct to make a check pass.
 
 `update-ipsets.sh`: use explicit ENV_FILE, otherwise Linux env when no UCI
 config, otherwise OpenWrt UCI. COUNTRIES and ASNS must be configured (possibly

@@ -128,7 +128,7 @@ def check_connection(host, config_path, *, connect_timeout):
         raise DeployError(f"SSH connection check failed via {host}: {rc}")
 
 
-def stage_server_files(name: str, src: Path, tmp_root: Path, config_path: Path) -> Path:
+def stage_server_files(src: Path, tmp_root: Path, config_path: Path) -> Path:
     stage = tmp_root / ("owmb-stage-" + uuid.uuid4().hex)
     stage.mkdir(parents=True, mode=0o700)
 
@@ -292,7 +292,7 @@ def deploy_one_to_host(
         prefix=f".server-deploy-{name}-", dir=Path.cwd()
     ) as tmp:
         print(f"==> {name}: upload configuration", flush=True)
-        stage = stage_server_files(name, src, Path(tmp), config_path)
+        stage = stage_server_files(src, Path(tmp), config_path)
         remote = upload_stage(
             name, host, stage, config_path, connect_timeout=connect_timeout
         )

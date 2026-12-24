@@ -36,18 +36,17 @@ def update_openvpn_uci(
     cfg: ConfigData,
     router_name: str,
     groups: list[AccessGroup],
-    extra_blocks: list[str] | None = None,
 ) -> None:
     path = router_path(cfg, router_name, "openvpn_uci")
     ovpn_groups = [g for g in groups if g.protocol == PROTOCOL_OPENVPN]
-    text = render_openvpn_uci_text(ovpn_groups, extra_blocks=extra_blocks)
+    text = render_openvpn_uci_text(ovpn_groups)
     if not text:
         rm(path)
         return
     write(path, text)
 
 
-def generate_openvpn_access(cfg: ConfigData, force: bool, verbose: bool) -> None:
+def generate_openvpn_access(cfg: ConfigData, verbose: bool) -> None:
     for router_name, groups in cfg.access.items():
         ovpn_groups = [g for g in groups if g.protocol == PROTOCOL_OPENVPN]
 
@@ -57,7 +56,6 @@ def generate_openvpn_access(cfg: ConfigData, force: bool, verbose: bool) -> None
                 router_name,
                 group,
                 dns_ip=f"{lan_subnet_prefix(cfg, router_name)}.1",
-                force=force,
             )
 
             ccd_dir = router_openvpn_ccd_dir(cfg, router_name, group.name)
@@ -75,25 +73,23 @@ def generate_openvpn_access(cfg: ConfigData, force: bool, verbose: bool) -> None
                 )
 
 
-def generate_openvpn_client_files(cfg: ConfigData, force: bool, verbose: bool) -> None:
+def generate_openvpn_client_files(cfg: ConfigData, verbose: bool) -> None:
     for router_name, groups in cfg.access.items():
         for group in groups:
             if group.protocol != PROTOCOL_OPENVPN:
                 continue
 
-            ca_pem = router_openvpn_ca_dir(cfg, router_name, group.name) / "ca.pem"
+            ca_pem = router_openvpn_ca_dir(router_name, group.name) / "ca.pem"
             remote_host = router_public_host_for_access(cfg, router_name)
             clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
             clients_dir.mkdir(parents=True, exist_ok=True)
 
             for user_name in group.users:
                 key_text, cert_text = ensure_openvpn_client_material(
-                    cfg=cfg,
                     router_name=router_name,
                     iface_name=group.name,
                     user_name=user_name,
                     cn=group.user_cns[user_name],
-                    force=force,
                 )
 
                 write(

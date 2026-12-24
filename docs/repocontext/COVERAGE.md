@@ -986,3 +986,39 @@ Static semantic review is COMPLETE for all ten owners on this snapshot, and
 static revalidation only. Product, runtime, target, generated and private
 acceptance remain PARTIAL exactly as recorded in the sections above. Per-owner
 evidence baselines record the current owned source hashes.
+
+## Dead-code cleanup follow-up (2026-12-24)
+
+Operator requested removal of leftover code after the static review. Scope is
+source cleanup with no intended behavior change:
+
+- Removed the unreachable Access force path: `access_force`, `FORCED_CA_ONCE`,
+  and the `force` parameters through Access generation and OpenVPN material
+  functions. Access material remains persistent; `--force` still rotates only
+  mesh/EXIT infrastructure keys.
+- Removed `--skip-direct-downloads` from `generate_configs.py` and
+  `tools/generate.py`; argparse now rejects it as an unknown argument. The
+  dead `skip_dynamic_downloads` branch in `build_direct_ipset_lines` is gone.
+  The historical rejection correction recorded above is superseded. README,
+  provisioning, firewall and CONTEXT were updated.
+- Removed the unused third `build_mesh_state` result, unused `extra_blocks`,
+  unused parameters (`stage_server_files` name,
+  `build_router_runtime_configs` router_name, `router_openvpn_ca_dir` cfg,
+  `add_overview_ring_links` width, `ensure_openvpn_client_material` cfg),
+  `demo_key`, `parse_csv_names` allow_all, unused `decrypt_file` and
+  `validate_server_tunnel_key_pair` return values, unused certificate `days`
+  overrides and unused monitoring locals.
+
+Affected owner contracts were checked against source. Topology, exit,
+server-deployment, monitoring and operations required no claim change; access,
+firewall, provisioning, materials and CONTEXT were updated for the removed
+behavior. MANIFEST source hashes and fingerprint were refreshed; unaffected
+owner baselines are retained.
+
+Executed on the candidate: `ruff check --select
+F401,F811,F821,F841,F601,F632,ARG` clean; every Python file AST-parses;
+changed entrypoint `--help` invocations succeed; both CLIs exit 2 for
+`--skip-direct-downloads` as an unknown argument;
+`python3 -B tools/check_config_coverage.py` exits 0 with scenarios 50/50.
+Not executed: full generation, target tests, deployment or packet tests; no
+Access material or certificate was generated. This is static scope only.

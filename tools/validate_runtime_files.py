@@ -426,7 +426,7 @@ def validate_ipset_files(
         )
         from .generate_runtime import build_router_runtime_configs
 
-        for name, content in build_router_runtime_configs(cfg, router_name).items():
+        for name, content in build_router_runtime_configs(cfg).items():
             path = root / "files/etc/config" / name
             if not path.is_file():
                 die(f"missing generated UCI config: {path}")

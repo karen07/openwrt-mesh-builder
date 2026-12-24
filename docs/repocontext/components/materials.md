@@ -133,7 +133,8 @@ existing mismatching pairs can fail validation. No automatic pruning of old
 material or CRL generation. CN authorization after redeployment is owned by
 [access](access.md). No CA private key in generated images.
 
-`generate.py#main` uses secrets_force for infrastructure, access_force=False.
+`generate.py#main` uses secrets_force only for mesh/EXIT infrastructure;
+Access material is preserved.
 Client IP and OpenVPN CN are explicit in config; see [access](access.md).
 Encrypted UCI, profiles and AWG configs are not equivalent to deployed firmware,
 staging and exported decrypted profiles. Those artifacts need separate

@@ -111,7 +111,6 @@ contracts English ASCII. See [AGENTS](../../AGENTS.md).
 
 `./tools/check_config_coverage.py` validates the model and reports schema and
 selected scenario coverage, not tests of runtime; `python3 -m tools.validate`
-checks generated artifacts. `--skip-direct-downloads` is rejected because
-direct.txt would be empty. Firmware, netfilter, systemd, Docker and actual
+checks generated artifacts. Firmware, netfilter, systemd, Docker and actual
 packet tests are separate from host/static verification. See
 [COVERAGE](COVERAGE.md) for review scope and gaps. No automatic refactor.

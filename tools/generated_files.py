@@ -126,7 +126,7 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
 
             elif group.protocol == PROTOCOL_OPENVPN:
                 for path in (
-                    router_openvpn_ca_dir(cfg, router_name, group.name) / "ca.pem",
+                    router_openvpn_ca_dir(router_name, group.name) / "ca.pem",
                     router_openvpn_server_conf_path(cfg, router_name, group.name),
                 ):
                     if not path.exists():

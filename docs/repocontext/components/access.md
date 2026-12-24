@@ -54,10 +54,10 @@ directories are rebuilt by the generation wrapper, which removes `generated/`
 first; `generate_clients.py` itself never deletes stale files, so a direct
 `python3 -m tools.generate` run leaves stale client profiles and CCD entries
 that `generated_files.py` then rejects. Empty groups are still created.
-`generate.py#main` uses
-access_force=False even with infrastructure force. Persistent materials are
-not pruned when groups/users disappear; their remaining paths fail generation
-until removed or migrated. See [materials](materials.md).
+`generate.py#main` preserves Access material on every run; only mesh/EXIT
+infrastructure force rotates keys. Persistent materials are not pruned when
+groups/users disappear; their remaining paths fail generation until removed or
+migrated. See [materials](materials.md).
 
 OpenVPN has one Ed25519 CA per group in the same permanent Access group
 layout as WG/AWG (see [materials](materials.md)). `local_ca_material`
@@ -84,9 +84,7 @@ configuration additionally emits `dh none`, `keepalive 10 120`, `user nobody`,
 `group nogroup`, `verb 0` and `mute-replay-warnings`. Signing and validation
 use temporary directories under `LOCAL_TEMP_ROOT = Path.cwd()` with
 context-manager cleanup; the explicit 0600 mode applies to decrypted copies,
-not to keys written by OpenSSL. `FORCED_CA_ONCE` rotates a CA at most once per
-directory, but generation never passes a force argument for Access, so it is
-unreachable from the CLI.
+not to keys written by OpenSSL. Access material is never rotated by generation.
 
 ## Profile edge cases and external authentication
 

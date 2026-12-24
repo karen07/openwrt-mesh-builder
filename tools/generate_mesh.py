@@ -106,14 +106,9 @@ def build_mesh_state(
     cfg: ConfigData,
     force: bool,
     verbose: bool,
-) -> tuple[
-    dict[str, str],
-    dict[str, list[str]],
-    dict[str, list[MeshLinkState]],
-]:
+) -> tuple[dict[str, str], dict[str, list[str]]]:
     network_blocks = {router: "" for router in cfg.router_names}
     mesh_ifaces = {router: [] for router in cfg.router_names}
-    hub_states: dict[str, list[MeshLinkState]] = {h.name: [] for h in cfg.mesh_hubs}
     for hub_name, target_router in mesh_link_specs(cfg):
         hub = cfg.mesh_hubs_by_name[hub_name]
         server_iface_name = mesh_server_iface_name_for_target(target_router)
@@ -145,7 +140,6 @@ def build_mesh_state(
 
         network_blocks[hub.name] += build_mesh_server_block(state)
         network_blocks[target_router] += build_mesh_client_block(state)
-        hub_states[hub.name].append(state)
         mesh_ifaces[hub.name].append(server_iface_name)
         mesh_ifaces[target_router].append(client_iface_name)
 
@@ -158,4 +152,4 @@ def build_mesh_state(
 
     for router in mesh_ifaces:
         mesh_ifaces[router] = sorted(set(mesh_ifaces[router]))
-    return network_blocks, mesh_ifaces, hub_states
+    return network_blocks, mesh_ifaces

@@ -38,7 +38,7 @@ def router_access_material_dir(router: str, iface_name: str) -> Path:
     return MATERIALS_ROOT / "routers" / router.lower() / "access" / iface_name
 
 
-def router_openvpn_ca_dir(cfg: object, router: str, iface_name: str) -> Path:
+def router_openvpn_ca_dir(router: str, iface_name: str) -> Path:
     return router_access_material_dir(router, iface_name) / "ca"
 
 

@@ -4,7 +4,7 @@ import sys
 sys.dont_write_bytecode = True
 
 from .awg_model import awg_uci_options
-from .config_model import AccessGroup, AccessPeerState, AwgOptions, ConfigData
+from .config_model import AccessGroup, AccessPeerState, AwgOptions
 from .default import (
     ACCESS_SERVER_HOST,
     ACCESS_SUBNET_CIDR,
@@ -84,9 +84,7 @@ def build_access_peer_block(state: AccessPeerState) -> str:
 
 
 def build_access_state(
-    cfg: ConfigData,
     access_groups: dict[str, list[AccessGroup]],
-    force: bool,
     verbose: bool,
 ) -> tuple[dict[str, str], dict[str, list[AccessPeerState]]]:
     network_blocks = {router: "" for router in access_groups}
@@ -112,7 +110,7 @@ def build_access_state(
             )
 
             server_priv = tunnel_private_key(
-                router_key_path(router_name, group.name, "access"), force=force
+                router_key_path(router_name, group.name, "access")
             )
 
             server_pub = public_key_from_private(server_priv)
@@ -129,7 +127,7 @@ def build_access_state(
             for user_name in group.users:
                 client_ip4 = group.user_ips[user_name] + "/32"
                 client_priv = tunnel_private_key(
-                    access_key_path(router_name, group.name, user_name), force=force
+                    access_key_path(router_name, group.name, user_name)
                 )
                 client_pub = public_key_from_private(client_priv)
 

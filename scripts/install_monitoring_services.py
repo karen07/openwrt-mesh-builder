@@ -84,7 +84,7 @@ def differs(path: Path, text: str) -> bool:
 
 def linger_enabled() -> bool:
     user = pwd.getpwuid(os.getuid()).pw_name
-    rc, out, err = run_command(
+    _, out, _ = run_command(
         ["loginctl", "show-user", user, "--property=Linger", "--value"]
     )
     return out.strip() == "yes"
@@ -103,7 +103,7 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     need("systemctl")
-    rc, out, err = run_command(["systemctl", "--user", "is-system-running"])
+    _, out, err = run_command(["systemctl", "--user", "is-system-running"])
     if out.strip() not in ("running", "degraded", "starting"):
         die(f"systemd user manager is not available: {(err or out).strip()}")
 

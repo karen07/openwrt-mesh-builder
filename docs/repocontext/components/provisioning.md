@@ -94,10 +94,8 @@ current configuration; see [materials](materials.md) for the split layout,
 closure validation and explicit micro-migration. Missing expected keys are
 generated. No automatic material pruning. `--force` rotates infrastructure
 private keys, not Access.
-`--skip-direct-downloads` is rejected before generation because direct.txt
-would be empty and the server guard requires both lists; APK retrieval is
-never skipped. Normal generation has no legacy merge, cleanup-only or
-unmanaged scan mode.
+APK retrieval is never skipped. Normal generation has no legacy merge,
+cleanup-only or unmanaged scan mode.
 
 `ensure_server_layout` copies the server template, creates `etc`,
 `etc/amnezia/amneziawg`, `etc/ipsets` and `etc/systemd/system`, and copies the
@@ -177,10 +175,8 @@ subnet/address/link-local checks, OpenVPN certs, tunnel keys/endpoints and
 server conf/env/ipsets, mesh/EXIT/Access correspondence and policy rules,
 firewall, Babel, local ports. Validators fail at first error, not collect all
 failures; a successful model check does not imply these later checks passed.
-`--skip-direct-downloads` would return empty dynamic direct, not static-only
-direct; see [firewall](firewall.md). Generation therefore rejects this flag
-before replacing `generated/` instead of failing later at ipset validation,
-because the server guard requires both lists.
+The server guard requires both main and dynamic direct lists; see
+[firewall](firewall.md).
 
 `validate_context.py#validate_optional_ipip_mtu` requires the IPIP MTU to equal
 `ipip_mtu_value()` or to be absent or empty when it is disabled.
@@ -303,8 +299,7 @@ expected file bodies and env keys; ipset validator checks exact file set,
 nonempty text and runtime UCI equality; it does not compare the contents
 of main/direct across nodes or verify all prefix semantics. Without online country mapping,
 provider_domain syntax/order/uniqueness across routers is checked, not external
-registry completeness. `validate.py` has -v, not a separate
---skip-direct-downloads switch; generation rejects that flag before validation.
+registry completeness. `validate.py` has -v only.
 Passing model/schema/artifact checks does not certify external runtime tools.
 
 ## Configuration coverage and acceptance

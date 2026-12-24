@@ -15,7 +15,7 @@ def command_from_argv(argv: list[str]) -> str:
     return command
 
 
-def parse_csv_names(values: list[str], *, allow_all: bool = True) -> list[str]:
+def parse_csv_names(values: list[str]) -> list[str]:
     names: list[str] = []
     seen: set[str] = set()
 
@@ -33,11 +33,10 @@ def parse_csv_names(values: list[str], *, allow_all: bool = True) -> list[str]:
             seen.add(key)
             names.append(name)
 
-    if allow_all:
-        if len(names) == 1 and names[0].lower() == "all":
-            return []
-        if any(name.lower() == "all" for name in names):
-            die("'all' cannot be mixed with names")
+    if len(names) == 1 and names[0].lower() == "all":
+        return []
+    if any(name.lower() == "all" for name in names):
+        die("'all' cannot be mixed with names")
 
     return names
 
