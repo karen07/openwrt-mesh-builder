@@ -31,13 +31,10 @@ def normalize_config_package_list(
     value: object,
     where: str,
     *,
-    allow_empty: bool,
     router_override: bool,
 ) -> list[str]:
     if not isinstance(value, list):
         die(f"{where} must be a list of strings")
-    if not value and not allow_empty:
-        die(f"{where} must be a non-empty list of strings")
 
     result: list[str] = []
     seen: set[str] = set()
@@ -69,13 +66,11 @@ def validate_config_package_list(
     value: object,
     where: str,
     *,
-    allow_empty: bool,
     router_override: bool,
 ) -> None:
     normalize_config_package_list(
         value,
         where,
-        allow_empty=allow_empty,
         router_override=router_override,
     )
 
@@ -91,7 +86,6 @@ def normalize_optional_config_package_list(
     return normalize_config_package_list(
         value,
         where,
-        allow_empty=True,
         router_override=router_override,
     )
 

@@ -170,7 +170,6 @@ def main() -> None:
             args.title,
             generated_text,
             topology_only,
-            "topology",
         ),
     )
     print(html_out)

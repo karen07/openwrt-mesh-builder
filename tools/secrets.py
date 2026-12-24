@@ -206,7 +206,6 @@ def encrypt_material_value(
     value: str,
     *,
     config_path: Path = CONFIG_PATH,
-    wrap: int = 0,
 ) -> str:
     if contains_any_marker(value):
         die("key material to encrypt must be plaintext, not a secret/key marker")
@@ -214,7 +213,6 @@ def encrypt_material_value(
         value.encode("utf-8"),
         OWMB_ENC_MATERIAL_MARKER,
         config_path=config_path,
-        wrap=wrap,
     )
 
 

@@ -27,11 +27,6 @@ from .stable_model import (
 )
 
 
-def _router_or_die(cfg: ConfigData, name: str) -> None:
-    if name not in cfg.router_by_name:
-        die(f"unknown router: {name}")
-
-
 def mesh_link_key(hub_name: str, target_name: str) -> str:
     return f"mesh:{hub_name}:{target_name}"
 

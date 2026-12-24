@@ -26,24 +26,16 @@ def download_file(
     dst: Path,
     *,
     max_time: int = 900,
-    show_progress: bool = False,
 ) -> None:
     tmp = dst.with_suffix(dst.suffix + ".tmp")
     tmp.unlink(missing_ok=True)
     dst.parent.mkdir(parents=True, exist_ok=True)
     args = [*_curl_base(max_time), "-o", str(tmp), url]
 
-    if show_progress:
-        rc = run_interactive(args)
-        if rc != 0:
-            tmp.unlink(missing_ok=True)
-            die(f"failed to download {url}: curl failed")
-    else:
-        result = run_captured(args)
-        if result.returncode != 0:
-            tmp.unlink(missing_ok=True)
-            err = result.stderr.strip() or result.stdout.strip()
-            die(f"failed to download {url}: {err or 'curl failed'}")
+    rc = run_interactive(args)
+    if rc != 0:
+        tmp.unlink(missing_ok=True)
+        die(f"failed to download {url}: curl failed")
 
     if not tmp.exists() or tmp.stat().st_size == 0:
         tmp.unlink(missing_ok=True)

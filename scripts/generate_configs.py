@@ -44,19 +44,8 @@ from tools.file_ops import copy_file_if_changed, remove_path
 from tools.generate import main as generate_main
 from tools.materials import validate_material_layout
 from tools.packages import ApkMeta, read_apk_metadata, remove_package_indexes
-from tools.process import die, need, run_checked, run_no_capture
+from tools.process import die, need
 from tools.validate import main as validate_main
-
-
-def run(
-    args: list[str],
-    cwd: Path | None = None,
-    quiet: bool = False,
-) -> None:
-    if quiet:
-        run_checked(args, cwd=cwd, quiet=True)
-    else:
-        run_no_capture(args, cwd=cwd)
 
 
 def ensure_example_router_dir() -> None:

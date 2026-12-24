@@ -50,7 +50,7 @@ def build_doh_source_addr_block(router: RouterDef) -> str:
     )
 
 
-def wrap_secret_marker_for_shell(value: str, width: int = SHELL_SECRET_WRAP_COL) -> str:
+def wrap_secret_marker_for_shell(value: str) -> str:
     # config.json is the source of truth for generated secret-bearing values.
     # Preserve the exact OWMB marker kind and base64/plain payload; only
     # normalize whitespace inside the marker and wrap long payloads so the
@@ -61,7 +61,10 @@ def wrap_secret_marker_for_shell(value: str, width: int = SHELL_SECRET_WRAP_COL)
 
     marker = m.group(1)
     payload = re.sub(r"\s+", "", m.group(2))
-    lines = [payload[i : i + width] for i in range(0, len(payload), width)]
+    lines = [
+        payload[i : i + SHELL_SECRET_WRAP_COL]
+        for i in range(0, len(payload), SHELL_SECRET_WRAP_COL)
+    ]
     return f"{marker}\n{{\n" + "\n".join(lines) + "\n}"
 
 

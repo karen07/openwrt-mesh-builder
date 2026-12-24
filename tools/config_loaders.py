@@ -76,7 +76,6 @@ def load_config_packages(raw_cfg: dict[str, object]) -> list[str]:
     return normalize_config_package_list(
         raw_packages,
         "config.packages",
-        allow_empty=True,
         router_override=False,
     )
 
@@ -184,7 +183,6 @@ def load_routers(
             normalize_config_package_list(
                 raw_packages,
                 f"routers[{name}].packages",
-                allow_empty=True,
                 router_override=True,
             )
         )

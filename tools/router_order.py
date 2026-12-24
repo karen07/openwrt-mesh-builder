@@ -11,10 +11,6 @@ def router_slug(name: str) -> str:
     return name.lower()
 
 
-def load_routers(cfg: dict[str, object]) -> list[RouterDef]:
-    return build_config_data(cfg).routers
-
-
 def build_router_order(cfg: dict[str, object]) -> list[RouterDef]:
     cfg_data = build_config_data(cfg)
     routers = cfg_data.routers

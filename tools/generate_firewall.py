@@ -52,8 +52,6 @@ def build_zone(
     ifaces: list[str],
     *,
     forward: str,
-    masq: bool = False,
-    mtu_fix: bool = False,
     input_policy: str = FIREWALL_TARGET_REJECT,
     output_policy: str = FIREWALL_TARGET_ACCEPT,
 ) -> str:
@@ -62,11 +60,8 @@ def build_zone(
         "input": input_policy,
         "output": output_policy,
         "forward": forward,
+        "mtu_fix": "1",
     }
-    if masq:
-        options["masq"] = "1"
-    if masq or mtu_fix:
-        options["mtu_fix"] = "1"
     return uci_block("zone", None, options=options, lists={"network": ifaces})
 
 
@@ -480,7 +475,6 @@ def build_firewall_blocks(
                 ZONE_MESH,
                 mesh_ifaces,
                 forward=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             ).strip()
         )
 
@@ -490,7 +484,6 @@ def build_firewall_blocks(
                 ZONE_EXIT,
                 exit_ifaces,
                 forward=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             ).strip()
         )
 
@@ -500,7 +493,6 @@ def build_firewall_blocks(
                 ZONE_EXIT_IPIP,
                 exit_ipip_ifaces,
                 forward=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             ).strip()
         )
 
@@ -519,7 +511,6 @@ def build_firewall_blocks(
                 input_policy=FIREWALL_TARGET_ACCEPT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             ).strip()
         )
 
@@ -531,7 +522,6 @@ def build_firewall_blocks(
                 input_policy=FIREWALL_TARGET_REJECT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             ).strip()
         )
         blocks.append(build_rule_allow_dns_transit_access().strip())

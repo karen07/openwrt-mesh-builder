@@ -68,8 +68,8 @@ for the other entrypoints.
 
 ## Normal generation (observed)
 
-`scripts/generate_configs.py#main` resolves national registries unless skip or
-package update, loads one `ConfigData`, resolves mandatory APK downloads before
+`scripts/generate_configs.py#main` resolves national registries unless package
+update, loads one `ConfigData`, resolves mandatory APK downloads before
 replacing the generated tree, snapshots the entire generated tree for reporting,
 rejects a symlinked generated root, removes `generated/`, copies router
 `templates/router/` and synchronizes packages. Calls `tools/generate.py#main`

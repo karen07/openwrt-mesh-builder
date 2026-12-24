@@ -1016,10 +1016,68 @@ firewall, provisioning, materials, dns and CONTEXT were updated for the removed
 behavior. MANIFEST source hashes and fingerprint were refreshed; unaffected
 owner baselines are retained.
 
-Executed on the candidate: `ruff check --select
-F401,F811,F821,F841,F601,F632,ARG` clean; every Python file AST-parses;
+Executed on the candidate: `ruff check --select F401,F811,F821,F841,F601,F632,ARG` clean; every Python file AST-parses;
 changed entrypoint `--help` invocations succeed; both CLIs exit 2 for
 `--skip-direct-downloads` as an unknown argument;
 `python3 -B tools/check_config_coverage.py` exits 0 with scenarios 50/50.
 Not executed: full generation, target tests, deployment or packet tests; no
 Access material or certificate was generated. This is static scope only.
+
+## Further dead-code cleanup pass (2026-12-24)
+
+A second pass after the committed cleanup removed more unused code:
+
+- The unused `run` helper in `scripts/generate_configs.py` and its
+  `run_checked`/`run_no_capture` imports; the unused `out` helper in
+  `scripts/build_router_images.py` and its `run_checked` import.
+- The `masq` and `mtu_fix` parameters and dead branches of
+  `validate_firewall.py#require_firewall_zone_policy`. Every caller requires
+  `mtu_fix=1` and rejects `masq`; behavior is unchanged.
+- The remaining "unless skip" wording in provisioning.md; the DNS contractual
+  skip wording was removed in the preceding pass.
+
+Remaining candidates after the next pass are listed below.
+
+Executed on this candidate: `ruff check --select F401,F811,F821,F841,F601,F632,ARG` clean; every Python file AST-parses;
+`python3 -B tools/check_config_coverage.py` exits 0 with scenarios 50/50.
+Logical link and Python symbol-anchor checks pass. Full generation, target
+and runtime tests remain unexecuted.
+
+## Remaining dead-code cleanup pass (2026-12-24)
+
+Further static inspection removed the remaining unreferenced code found:
+
+- Duplicate `_router_or_die` in `link_model.py` (the used copy remains in
+  `link_alias_model.py`) and `load_routers` in `router_order.py`
+  (`config_builder.py` uses `config_loaders.load_routers`).
+- Dead `masq`/`mtu_fix` parameters and branches in `generate_firewall.py#build_zone`;
+  all generated zones require `mtu_fix=1` and reject `masq`, matching the
+  validator.
+- Dead `allow_empty` parameter/branch in `package_model.py` package-list
+  normalization and its schema/loader call sites (all callers passed True).
+- Dead `show_progress=False` branch in `downloads.py#download_file`.
+- The SVG renderer's dead direction/speed path: `render_topology_overview_svg`
+  mode and from/to branches, `add_speed_legend`, speed-color helpers and
+  colormap, `overview_pair_style`, `overview_directed_metric`, arrow markers
+  and unused CSS, `PairMetric` speed helpers, top-only wrap-side support,
+  and `x_extra`/`y_extra` offsets. The SVG is documented and emitted as
+  topology-colored only; rendering geometry is unchanged. HTML/3D output stays
+  byte-identical; SVG output loses only unused definitions, speed helpers and
+  CSS.
+- The unused `.panel-row .spacer` CSS rule in both topology templates and the
+  unused `wrap` parameter of `encrypt_material_value` / `width` parameter of
+  `wrap_secret_marker_for_shell`.
+
+Executed on this candidate: `ruff` clean; AST parse; renderer comparison of
+HEAD output against the candidate for config topology-only, measured and 3D
+outputs (HTML/3D differ only by the removed unused CSS rule; SVG removes only
+unused definitions, markers, gradient and CSS, with no geometry changes);
+`python3 -B tools/check_config_coverage.py` exits 0 (scenarios 50/50); docs
+link and Python symbol-anchor checks pass. Full generation, target tests,
+deployment and packet tests were not run.
+
+Still open: the `active_ips` SQL view has no consumer in dashboards or
+generation code; generic helpers retain optional defaults current callers
+never override (`check_files` root, `git_short` cwd, download/SSH timeout
+defaults, and layout/CLI helper arguments); MANIFEST owner evidence `scope`
+fields still name `HEAD 1255bd8`. These were not changed.

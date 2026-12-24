@@ -4,12 +4,7 @@ from dataclasses import dataclass
 
 from .default import TOPOLOGY_NODE_R as NODE_R
 from .topology_metrics import DirectedMetric, SpeedIndex, format_metric, node_id
-from .topology_svg_theme import (
-    esc,
-    marker_id_for_color,
-    metric_color,
-    pair_color,
-)
+from .topology_svg_theme import esc
 
 
 def layout_leaf_row(
@@ -79,18 +74,15 @@ def build_overview_layout(
     exit_ring_envelope = overview_ring_wrap_envelope(
         public_exits,
         exit_pos,
-        "top",
     )
     all_exit_envelope = overview_ring_wrap_envelope(
         exits,
         exit_pos,
-        "top",
     )
 
     spine_ring_envelope = overview_ring_wrap_envelope(
         spines,
         spine_pos,
-        "top",
     )
     if exits and spine_ring_envelope is not None:
         spine_left, spine_right, _spine_wrap_y = spine_ring_envelope
@@ -187,32 +179,16 @@ def overview_directed_link_points(
     return [(sx, sy), (ex, ey)]
 
 
-def overview_pair_link_points(
-    pos: dict[str, tuple[int, int]],
-    source: str,
-    target: str,
-    *,
-    arrows: bool = False,
-) -> list[tuple[float, float]]:
-    return overview_directed_link_points(
-        pos[source],
-        pos[target],
-        arrows=arrows,
-    )
-
-
 def overview_ring_wrap_points(
     pos: dict[str, tuple[int, int]],
     first: str,
     last: str,
     source: str,
     target: str,
-    wrap_side: str,
     outer_wrap: tuple[float, float, float] | None = None,
 ) -> list[tuple[float, float]]:
     first_x, row_y = pos[first]
     last_x, _last_y = pos[last]
-    direction = -1 if wrap_side == "top" else 1
     stub = 28
     pad = 56
 
@@ -222,7 +198,7 @@ def overview_ring_wrap_points(
     if outer_wrap is None:
         left_outer_x = first_inner_x - stub
         right_outer_x = last_inner_x + stub
-        wrap_y = row_y + direction * pad
+        wrap_y = row_y - pad
     else:
         left_outer_x, right_outer_x, wrap_y = outer_wrap
 
@@ -253,9 +229,8 @@ def add_overview_directed_link(
     link_type: str,
     metric: DirectedMetric | None,
     class_name: str,
+    color: str,
     offset: float = 0.0,
-    arrows: bool = False,
-    stroke_override: str | None = None,
 ) -> None:
     if metric is None:
         return
@@ -263,17 +238,14 @@ def add_overview_directed_link(
         source_pos,
         peer_pos,
         offset=offset,
-        arrows=arrows,
     )
     (sx, sy), (ex, ey) = points
-    color = stroke_override or metric_color(metric)
-    marker = f' marker-end="url(#{marker_id_for_color(color)})"' if arrows else ""
     tooltip = directed_tooltip(source_id, peer_id, link_type, metric)
 
     out.append(f"<g><title>{esc(tooltip)}</title>")
     out.append(
         f'<line class="{class_name}" x1="{sx:.1f}" y1="{sy:.1f}" '
-        f'x2="{ex:.1f}" y2="{ey:.1f}" stroke="{color}"{marker}/>'
+        f'x2="{ex:.1f}" y2="{ey:.1f}" stroke="{color}"/>'
     )
     out.append("</g>")
 
@@ -285,59 +257,16 @@ def add_overview_pair_link(
     b: str,
     color: str,
     tooltip: str,
-    class_name: str,
-    arrows: bool = False,
-    source: str | None = None,
-    target: str | None = None,
 ) -> None:
-    start_name = source or a
-    end_name = target or b
-    points = overview_pair_link_points(
-        pos,
-        start_name,
-        end_name,
-        arrows=arrows,
-    )
+    points = overview_directed_link_points(pos[a], pos[b])
     (sx, sy), (ex, ey) = points
-    marker = f' marker-end="url(#{marker_id_for_color(color)})"' if arrows else ""
 
     out.append(f"<g><title>{esc(tooltip)}</title>")
     out.append(
-        f'<line class="{class_name}" x1="{sx:.1f}" y1="{sy:.1f}" '
-        f'x2="{ex:.1f}" y2="{ey:.1f}" stroke="{color}"{marker}/>'
+        f'<line class="topology-ring-link" x1="{sx:.1f}" y1="{sy:.1f}" '
+        f'x2="{ex:.1f}" y2="{ey:.1f}" stroke="{color}"/>'
     )
     out.append("</g>")
-
-
-def overview_directed_metric(
-    speeds: SpeedIndex,
-    link_type: str,
-    source_id: str,
-    peer_id: str,
-    speed_direction: str | None,
-) -> tuple[DirectedMetric | None, str, str]:
-    if speed_direction == "to":
-        return speeds.directed(link_type, peer_id, source_id), peer_id, source_id
-    return speeds.directed(link_type, source_id, peer_id), source_id, peer_id
-
-
-def overview_pair_style(
-    speeds: SpeedIndex,
-    link_type: str,
-    source_id: str,
-    peer_id: str,
-    speed_direction: str | None,
-) -> tuple[str, str]:
-    pair = speeds.pair(link_type, source_id, peer_id)
-    if speed_direction is None:
-        return pair_color(pair), pair.tooltip()
-
-    metric, metric_source, metric_peer = overview_directed_metric(
-        speeds, link_type, source_id, peer_id, speed_direction
-    )
-    return metric_color(metric), directed_tooltip(
-        metric_source, metric_peer, link_type, metric
-    )
 
 
 def add_overview_ring_links(
@@ -346,52 +275,28 @@ def add_overview_ring_links(
     node_kind: str,
     link_type: str,
     pos: dict[str, tuple[int, int]],
-    wrap_side: str,
     speeds: SpeedIndex,
-    speed_direction: str | None = None,
+    *,
     outer_wrap: tuple[float, float, float] | None = None,
-    stroke_override: str | None = None,
+    stroke_override: str,
 ) -> None:
     ordered = [name for name in names if name in pos]
     if len(ordered) < 2:
         return
 
-    def pair_render_data(left: str, right: str) -> tuple[str, str, bool, str, str]:
+    def pair_tooltip(left: str, right: str) -> str:
         left_id = node_id(node_kind, left)
         right_id = node_id(node_kind, right)
-        if speed_direction is None:
-            color, tooltip = overview_pair_style(
-                speeds, link_type, left_id, right_id, None
-            )
-            source_name = left
-            target_name = right
-            arrows = False
-        else:
-            metric, metric_source, metric_peer = overview_directed_metric(
-                speeds, link_type, left_id, right_id, speed_direction
-            )
-            color = metric_color(metric)
-            tooltip = directed_tooltip(metric_source, metric_peer, link_type, metric)
-            source_name = left if metric_source == left_id else right
-            target_name = right if metric_peer == right_id else left
-            arrows = True
-        if stroke_override is not None:
-            color = stroke_override
-        return color, tooltip, arrows, source_name, target_name
+        return speeds.pair(link_type, left_id, right_id).tooltip()
 
     def draw_pair(left: str, right: str) -> None:
-        color, tooltip, arrows, source_name, target_name = pair_render_data(left, right)
         add_overview_pair_link(
             out,
             pos,
             left,
             right,
-            color,
-            tooltip,
-            "topology-ring-link",
-            arrows=arrows,
-            source=source_name,
-            target=target_name,
+            stroke_override,
+            pair_tooltip(left, right),
         )
 
     def draw_connected_wrap_stubs(first: str, last: str) -> None:
@@ -399,14 +304,12 @@ def add_overview_ring_links(
         # P-shaped connector.  For the top rows it is drawn above the row; for
         # bottom rows it is drawn below.  Two-node groups are intentionally
         # shown as a single normal link, not as a two-node ring.
-        color, tooltip, arrows, source_name, target_name = pair_render_data(first, last)
         points = overview_ring_wrap_points(
             pos,
             first,
             last,
-            source_name,
-            target_name,
-            wrap_side,
+            first,
+            last,
             outer_wrap,
         )
         path_d = " ".join(
@@ -414,11 +317,10 @@ def add_overview_ring_links(
             for index, (x, y) in enumerate(points)
         )
 
-        marker = f' marker-end="url(#{marker_id_for_color(color)})"' if arrows else ""
-        out.append(f"<g><title>{esc(tooltip)}</title>")
+        out.append(f"<g><title>{esc(pair_tooltip(first, last))}</title>")
         out.append(
             f'<path class="topology-ring-link" d="{path_d}" '
-            f'stroke="{color}"{marker}/>'
+            f'stroke="{stroke_override}"/>'
         )
         out.append("</g>")
 
@@ -438,9 +340,6 @@ def add_overview_ring_links(
 def overview_ring_wrap_envelope(
     names: list[str],
     pos: dict[str, tuple[int, int]],
-    wrap_side: str,
-    x_extra: float = 0.0,
-    y_extra: float = 0.0,
 ) -> tuple[float, float, float] | None:
     ordered = [name for name in names if name in pos]
     if len(ordered) < 3:
@@ -448,11 +347,10 @@ def overview_ring_wrap_envelope(
 
     fx, fy = pos[ordered[0]]
     lx, _ = pos[ordered[-1]]
-    direction = -1 if wrap_side == "top" else 1
     stub = 28
     pad = 56
 
-    left_outer_x = fx - NODE_R - stub - x_extra
-    right_outer_x = lx + NODE_R + stub + x_extra
-    wrap_y = fy + direction * (pad + y_extra)
+    left_outer_x = float(fx - NODE_R - stub)
+    right_outer_x = float(lx + NODE_R + stub)
+    wrap_y = float(fy - pad)
     return left_outer_x, right_outer_x, wrap_y

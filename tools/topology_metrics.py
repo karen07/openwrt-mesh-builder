@@ -44,32 +44,13 @@ class DirectedMetric:
     def is_up(self) -> bool:
         return self.status == STATUS_UP and self.mbps > 0.0
 
-    @property
-    def is_target(self) -> bool:
-        return self.status == STATUS_TARGET
-
 
 @dataclass(frozen=True)
 class PairMetric:
     a: str
     b: str
-    link_type: str
     a_to_b: DirectedMetric | None
     b_to_a: DirectedMetric | None
-
-    @property
-    def best_mbps(self) -> float:
-        values = [m.mbps for m in (self.a_to_b, self.b_to_a) if m]
-        return max(values) if values else 0.0
-
-    @property
-    def min_up_mbps(self) -> float:
-        values = [m.mbps for m in (self.a_to_b, self.b_to_a) if m and m.is_up]
-        return min(values) if values else 0.0
-
-    @property
-    def up_count(self) -> int:
-        return sum(1 for m in (self.a_to_b, self.b_to_a) if m and m.is_up)
 
     def tooltip(self) -> str:
         return "\n".join(
@@ -121,7 +102,6 @@ class SpeedIndex:
         return PairMetric(
             a=a,
             b=b,
-            link_type=link_type,
             a_to_b=self.directed(link_type, a, b),
             b_to_a=self.directed(link_type, b, a),
         )

@@ -1,51 +1,13 @@
 #!/usr/bin/env python3
 
 from .topology_metrics import SpeedIndex, TopologyRoles, node_id
-
-
-def resolve_link_positions(
-    source_id: str,
-    peer_id: str,
-    left_id: str,
-    left_xy: tuple[int, int],
-    right_id: str,
-    right_xy: tuple[int, int],
-) -> tuple[tuple[int, int], tuple[int, int]]:
-    if source_id == left_id and peer_id == right_id:
-        return left_xy, right_xy
-    if source_id == right_id and peer_id == left_id:
-        return right_xy, left_xy
-    raise ValueError(
-        f"link endpoints do not match positions: {source_id=} {peer_id=} "
-        f"{left_id=} {right_id=}"
-    )
-
-
-def canonical_offset(
-    offset: float,
-    source_id: str,
-    left_id: str,
-    right_id: str,
-) -> float:
-    if source_id == left_id:
-        return offset
-    if source_id == right_id:
-        return -offset
-    raise ValueError(
-        f"link source does not match canonical endpoints: {source_id=} "
-        f"{left_id=} {right_id=}"
-    )
-
-
 from .topology_svg_geometry import (
     add_overview_directed_link,
     add_overview_ring_links,
     build_overview_layout,
-    overview_directed_metric,
 )
 from .topology_svg_theme import (
     add_node,
-    add_speed_legend,
     add_topology_link_legend,
     finish_svg,
     start_svg,
@@ -59,13 +21,7 @@ def render_topology_overview_svg(
     title: str,
     generated_text: str,
     topology_only_data: bool,
-    mode: str = "topology",
 ) -> str:
-    if mode not in {"topology", "from", "to"}:
-        raise ValueError(f"unsupported topology SVG mode: {mode}")
-
-    speed_direction = None if mode == "topology" else mode
-    topology_colors = mode == "topology"
     spines = list(roles.spines)
     public_exits = list(roles.public_exits)
     reverse_exits = list(roles.reverse_exits)
@@ -91,16 +47,9 @@ def render_topology_overview_svg(
     if topology_only_data:
         origin = "Topology from generated AWG/UCI topology"
         direction_text = "configured links"
-    elif mode == "topology":
-        origin = "Measured topology overview"
-        direction_text = "measured links with topology colors"
     else:
         origin = "Measured topology overview"
-        direction_text = (
-            "speeds from row nodes to peers; arrows show shown direction"
-            if mode == "from"
-            else "speeds to row nodes from peers; arrows show shown direction"
-        )
+        direction_text = "measured links with topology colors"
 
     subtitle = (
         f"{origin} at {generated_text}; {direction_text}; "
@@ -108,9 +57,7 @@ def render_topology_overview_svg(
         "spine-exit / exit-spine lanes, leaf-exit direct, mirrored exit ring; "
         "wrap stubs shown"
     )
-    out = start_svg(width, height, f"{title}: {mode}", subtitle)
-    if mode in {"from", "to"} and not topology_only_data:
-        add_speed_legend(out, width, 118)
+    out = start_svg(width, height, f"{title}: topology", subtitle)
 
     out.append(f'<text x="35" y="{exit_y + 4}" class="row-label">exit</text>')
     out.append(f'<text x="35" y="{spine_y + 4}" class="row-label">spine</text>')
@@ -125,137 +72,67 @@ def render_topology_overview_svg(
         leaf_id = node_id("router", leaf)
         for spine, spine_xy in spine_pos.items():
             spine_id = node_id("router", spine)
-            metric, metric_source, metric_peer = overview_directed_metric(
-                speeds, "mesh", leaf_id, spine_id, speed_direction
-            )
-            source_xy, peer_xy = resolve_link_positions(
-                metric_source,
-                metric_peer,
-                leaf_id,
-                leaf_xy,
-                spine_id,
-                spine_xy,
-            )
+            metric = speeds.directed("mesh", leaf_id, spine_id)
             add_overview_directed_link(
                 out,
-                source_xy,
-                peer_xy,
-                metric_source,
-                metric_peer,
+                leaf_xy,
+                spine_xy,
+                leaf_id,
+                spine_id,
                 "mesh",
                 metric,
                 "topology-link",
-                arrows=speed_direction is not None,
-                stroke_override=topology_link_color(
-                    "leaf-spine",
-                    topology_colors,
-                ),
+                topology_link_color("leaf-spine"),
             )
 
         for exit_name, exit_xy in direct_exit_pos.items():
             exit_id = node_id("server", exit_name)
-            metric, metric_source, metric_peer = overview_directed_metric(
-                speeds, "exit", leaf_id, exit_id, speed_direction
-            )
-            source_xy, peer_xy = resolve_link_positions(
-                metric_source,
-                metric_peer,
-                leaf_id,
-                leaf_xy,
-                exit_id,
-                exit_xy,
-            )
+            metric = speeds.directed("exit", leaf_id, exit_id)
             add_overview_directed_link(
                 out,
-                source_xy,
-                peer_xy,
-                metric_source,
-                metric_peer,
+                leaf_xy,
+                exit_xy,
+                leaf_id,
+                exit_id,
                 "exit",
                 metric,
                 "topology-primary-link",
-                arrows=speed_direction is not None,
-                stroke_override=topology_link_color(
-                    "leaf-exit",
-                    topology_colors,
-                ),
+                topology_link_color("leaf-exit"),
             )
 
     for spine, spine_xy in spine_pos.items():
         spine_id = node_id("router", spine)
         for exit_name, exit_xy in exit_pos.items():
             exit_id = node_id("server", exit_name)
-            out_metric, out_source, out_peer = overview_directed_metric(
-                speeds, "exit", spine_id, exit_id, speed_direction
-            )
-            source_xy, peer_xy = resolve_link_positions(
-                out_source,
-                out_peer,
-                spine_id,
-                spine_xy,
-                exit_id,
-                exit_xy,
-            )
+            out_metric = speeds.directed("exit", spine_id, exit_id)
             add_overview_directed_link(
                 out,
-                source_xy,
-                peer_xy,
-                out_source,
-                out_peer,
+                spine_xy,
+                exit_xy,
+                spine_id,
+                exit_id,
                 "exit",
                 out_metric,
                 "topology-primary-link",
-                offset=canonical_offset(
-                    -4.0,
-                    out_source,
-                    spine_id,
-                    exit_id,
-                ),
-                arrows=speed_direction is not None,
-                stroke_override=topology_link_color(
-                    "spine-exit",
-                    topology_colors,
-                ),
+                topology_link_color("spine-exit"),
+                offset=-4.0,
             )
 
-            if speed_direction == "to":
-                in_metric = speeds.directed("exit-in", spine_id, exit_id)
-                in_source, in_peer = spine_id, exit_id
-            else:
-                in_metric = speeds.directed("exit-in", exit_id, spine_id)
-                in_source, in_peer = exit_id, spine_id
-
+            in_metric = speeds.directed("exit-in", exit_id, spine_id)
             # Draw ExitIn on the same visual segment as ExitOut, but on the
             # other side of it.  This keeps the two logical tunnels visible
-            # without arrows or fixed red/blue colors.
-            source_xy, peer_xy = resolve_link_positions(
-                in_source,
-                in_peer,
-                spine_id,
-                spine_xy,
-                exit_id,
-                exit_xy,
-            )
+            # without fixed red/blue colors.
             add_overview_directed_link(
                 out,
-                source_xy,
-                peer_xy,
-                in_source,
-                in_peer,
+                exit_xy,
+                spine_xy,
+                exit_id,
+                spine_id,
                 "exit-in",
                 in_metric,
                 "topology-primary-link topology-reverse-link",
-                offset=canonical_offset(
-                    4.0,
-                    in_source,
-                    spine_id,
-                    exit_id,
-                ),
-                arrows=speed_direction is not None,
-                stroke_override=topology_link_color(
-                    "exit-spine",
-                    topology_colors,
-                ),
+                topology_link_color("exit-spine"),
+                offset=-4.0,
             )
 
     # Ring links are drawn above the full-mesh background.
@@ -265,11 +142,9 @@ def render_topology_overview_svg(
         "router",
         "mesh",
         spine_pos,
-        "top",
         speeds,
-        speed_direction,
         outer_wrap=spine_ring_envelope,
-        stroke_override=topology_link_color("spine-spine", topology_colors),
+        stroke_override=topology_link_color("spine-spine"),
     )
     add_overview_ring_links(
         out,
@@ -277,10 +152,8 @@ def render_topology_overview_svg(
         "server",
         "exit-exit",
         exit_pos,
-        "top",
         speeds,
-        speed_direction,
-        stroke_override=topology_link_color("exit-exit", topology_colors),
+        stroke_override=topology_link_color("exit-exit"),
     )
     # The bottom exit row is a direct leaf->public-exit view.  Do not draw
     # the exit-exit ring there; the public-exit ring is shown only on the top
@@ -302,7 +175,6 @@ def render_topology_overview_svg(
             title=f"{node_id('server', name)} (direct view)",
         )
 
-    if topology_colors:
-        add_topology_link_legend(out, 35, height - 55)
+    add_topology_link_legend(out, 35, height - 55)
 
     return finish_svg(out)

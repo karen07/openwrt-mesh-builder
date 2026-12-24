@@ -29,7 +29,7 @@ from tools.default import (
 from tools.downloads import download_file
 from tools.git_utils import git_short
 from tools.package_model import managed_router_packages
-from tools.process import die, run_checked, run_no_capture
+from tools.process import die, run_no_capture
 from tools.secrets import assert_no_markers, decrypt_tree
 
 
@@ -49,10 +49,6 @@ class ImageBuilderSpec:
 
 def sh(args: list[str], cwd: Path | None = None) -> None:
     run_no_capture(args, cwd=cwd)
-
-
-def out(args: list[str], cwd: Path | None = None) -> str:
-    return run_checked(args, cwd=cwd).strip()
 
 
 def load_config(config_path: Path) -> ConfigData:
@@ -131,7 +127,7 @@ def prepare_imagebuilders(
                 continue
 
         print(f"  Downloading: {spec.download_url}")
-        download_file(spec.download_url, spec.archive_path, show_progress=True)
+        download_file(spec.download_url, spec.archive_path)
         print(f"  Ready: {spec.archive_path}")
 
 

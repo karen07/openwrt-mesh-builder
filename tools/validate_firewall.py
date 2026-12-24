@@ -96,8 +96,6 @@ def require_firewall_zone_policy(
     input_policy: str,
     output_policy: str,
     forward_policy: str,
-    masq: bool = False,
-    mtu_fix: bool | None = None,
 ) -> None:
     block = find_firewall_zone_by_name(parsed_blocks, name)
     if block is None:
@@ -116,18 +114,11 @@ def require_firewall_zone_policy(
                 f"expected {value!r}, got {opts.get(key)!r}"
             )
 
-    if masq:
-        if opts.get("masq") != "1":
-            die(f"{path}: firewall zone {name}: missing masq")
-    elif "masq" in opts:
+    if "masq" in opts:
         die(f"{path}: firewall zone {name}: stale masq")
 
-    expected_mtu_fix = masq if mtu_fix is None else mtu_fix
-    if expected_mtu_fix:
-        if opts.get("mtu_fix") != "1":
-            die(f"{path}: firewall zone {name}: missing mtu_fix")
-    elif "mtu_fix" in opts:
-        die(f"{path}: firewall zone {name}: stale mtu_fix")
+    if opts.get("mtu_fix") != "1":
+        die(f"{path}: firewall zone {name}: missing mtu_fix")
 
 
 def require_firewall_overlay_source_rule(
@@ -286,7 +277,6 @@ def validate_firewall(cfg: ConfigData) -> None:
                 input_policy=FIREWALL_TARGET_REJECT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward_policy=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             )
         if exit_ifaces:
             require_firewall_zone_policy(
@@ -296,7 +286,6 @@ def validate_firewall(cfg: ConfigData) -> None:
                 input_policy=FIREWALL_TARGET_REJECT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward_policy=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             )
         if exit_ipip_ifaces:
             require_firewall_zone_policy(
@@ -306,7 +295,6 @@ def validate_firewall(cfg: ConfigData) -> None:
                 input_policy=FIREWALL_TARGET_REJECT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward_policy=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             )
 
         present_zones = {FIREWALL_ZONE_LAN, FIREWALL_ZONE_WAN}
@@ -367,7 +355,6 @@ def validate_firewall(cfg: ConfigData) -> None:
                 input_policy=FIREWALL_TARGET_ACCEPT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward_policy=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             )
         if transit_access:
             require_firewall_zone_policy(
@@ -377,7 +364,6 @@ def validate_firewall(cfg: ConfigData) -> None:
                 input_policy=FIREWALL_TARGET_REJECT,
                 output_policy=FIREWALL_TARGET_ACCEPT,
                 forward_policy=FIREWALL_TARGET_ACCEPT,
-                mtu_fix=True,
             )
 
         if transit_access:

@@ -74,9 +74,8 @@ choose highest metric_rank: positive up (3), down (2), recognized failures
 (1), other/target (0), then largest Mbit/s; equal rank keeps the first row.
 Recognized failures are `iperf-fail`, `ssh-fail`, `missing` and `jq-missing`;
 the collector's `iperf-missing` is not recognized and ranks with other/target.
-The two directions are independent, not averaged. PairMetric.best_mbps takes
-max of present metrics regardless of status, while min_up_mbps filters up
-positive metrics and returns 0 if none. Consumers must distinguish missing,
+The two directions are independent, not averaged; PairMetric.tooltip prints
+both directions. Consumers must distinguish missing,
 planned and measured edges. `load_speed_rows` requires a JSON object with
 rows list, skips non-object items, coerces missing text to empty and invalid
 float values to 0; it is not strict schema validation. Missing/invalid JSON
@@ -190,9 +189,8 @@ with `.svg` unless `--svg-out` is given, and each 2D run overwrites HTML then
 SVG. `load_speed_rows` stringifies present non-string values, so JSON null
 becomes the text "None", and a non-integer `generated_at` or `iperf_time`
 raises an uncaught `ValueError`. The speed scale constants and the colormap
-exist both in `default.py`/`topology_svg_colors.py` and in both HTML
-templates, so changing the Python constants does not change the HTML pages; the
-SVG still uses the Python values. The 3D renderer defaults to pinned
+exist in both HTML templates; the Python SVG renderer is topology-colored only
+and has no speed scale. The 3D renderer defaults to pinned
 `unpkg.com` three@0.160.0 module URLs
 fetched at view time. Without config, spines are inferred from router mesh
 out-degree and public exits from `exit`/`exit-exit` rows.

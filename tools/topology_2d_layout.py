@@ -51,7 +51,6 @@ def _ring_wrap_paths(
     last_id: str,
     source_id: str,
     target_id: str,
-    wrap_side: str,
     outer_wrap: tuple[float, float, float] | None,
 ) -> dict[str, list[dict[str, float]]]:
     forward = overview_ring_wrap_points(
@@ -60,7 +59,6 @@ def _ring_wrap_paths(
         last_id,
         source_id,
         target_id,
-        wrap_side,
         outer_wrap,
     )
     reverse = overview_ring_wrap_points(
@@ -69,7 +67,6 @@ def _ring_wrap_paths(
         last_id,
         target_id,
         source_id,
-        wrap_side,
         outer_wrap,
     )
     return {
@@ -277,7 +274,6 @@ def build_topology_2d_layout(data: dict[str, Any]) -> dict[str, Any]:
                     wrap_last["id"],
                     left["id"],
                     right["id"],
-                    "top",
                     outer_wrap,
                 )
             else:
