@@ -307,7 +307,9 @@ def build_iperf_command(
     iperf_bitrate: str,
 ) -> str:
     explicit_targets_cmd = shell_printf_targets(targets)
-    bitrate_line = f'        -b "{iperf_bitrate}" \\\n' if iperf_bitrate else ""
+    bitrate_line = (
+        f"        -b {shlex.quote(iperf_bitrate)} \\\n" if iperf_bitrate else ""
+    )
 
     return rf"""
 targets="$({explicit_targets_cmd})"

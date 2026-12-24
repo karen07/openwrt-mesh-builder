@@ -229,7 +229,7 @@ def build_config_data(
                 die(f"{where}.awg is only valid when protocol is amneziawg")
 
             port = raw.get(CONFIG_KEY_PORT)
-            if not isinstance(port, int) or port < PORT_MIN or port > PORT_MAX:
+            if type(port) is not int or port < PORT_MIN or port > PORT_MAX:
                 die(
                     f"routers[{router_name}].access[{idx}].port must be an integer "
                     f"in {PORT_MIN}..{PORT_MAX}"

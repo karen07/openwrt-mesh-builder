@@ -74,8 +74,8 @@ networks. `check_ports` allows occupied planned UDP ports only when detected
 AWG holders are old owned; `check_nat_ports` looks for explicit UDP DNAT/
 REDIRECT dport lists or colon ranges, not arbitrary nftables expressions.
 Networkd checks lexical name ordering, foreign .netdev Name, masks of
-expected .network files and drop-in directories; unit fragment paths and
-instance drop-ins have separate ownership checks. These conservative checks
+expected .network and .netdev files and drop-in directories; unit fragment
+paths and instance drop-ins have separate ownership checks. These conservative checks
 can refuse harmless host configurations; do not relax them without explicit
 shared-host safety review.
 

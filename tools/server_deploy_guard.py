@@ -486,9 +486,12 @@ def check_networkd(new, owned):
                 f"earlier foreign networkd file may match mesh links: {path}",
             )
         for path in directory.glob("*.netdev"):
-            if str(path) in owned or (
-                path.is_symlink() and path.resolve() == Path("/dev/null")
-            ):
+            if str(path) in owned:
+                continue
+            if path.is_symlink() and path.resolve() == Path("/dev/null"):
+                require(
+                    path.name not in expected_names, f"networkd file masked: {path}"
+                )
                 continue
             require(path.name not in expected_names, f"foreign networkd file: {path}")
             names = {name.strip("\"'") for name in config_values(path, "Name")}

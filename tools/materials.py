@@ -115,8 +115,10 @@ def material_file_for_tool(path: Path, tmp_dir: Path, name: str) -> Path:
     require_encrypted_material(source, str(path))
     plain = material_plaintext(source)
     out = tmp_dir / name
-    out.write_text(plain, encoding="utf-8")
-    out.chmod(0o600)
+    fd = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(plain)
     return out
 
 

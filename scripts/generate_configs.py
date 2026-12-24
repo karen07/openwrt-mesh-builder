@@ -306,8 +306,9 @@ def main() -> None:
         "--skip-direct-downloads",
         action="store_true",
         help=(
-            "generate static direct IP sets only and no national DNS zones; "
-            "mandatory APK downloads are still enabled"
+            "do not download national DNS zones or dynamic country/ASN IP sets "
+            "(static entries stay in main.txt and direct.txt would be empty, so "
+            "generation rejects this flag; the server guard needs both lists)"
         ),
     )
     ap.add_argument(
@@ -328,13 +329,16 @@ def main() -> None:
     )
     args = ap.parse_args()
 
+    if args.skip_direct_downloads:
+        ap.error(
+            "--skip-direct-downloads cannot produce a validated guard "
+            "configuration: direct.txt would be empty and the server guard "
+            "requires both lists; run generation without it"
+        )
+
     validate_package_layout()
     cfg = load_json_config(CONFIG_PATH)
-    country_domains = (
-        {}
-        if args.update_packages or args.skip_direct_downloads
-        else refresh_country_domains()
-    )
+    country_domains = {} if args.update_packages else refresh_country_domains()
     cfg_data = build_config_data(cfg, country_domains=country_domains)
     routers = cfg_data.routers
     if not args.update_packages:
@@ -344,7 +348,7 @@ def main() -> None:
         die("no routers defined in config")
 
     if args.update_packages:
-        if any((args.force, args.skip_direct_downloads)):
+        if args.force:
             ap.error("--update-packages cannot be combined with generation flags")
         refresh_all_packages(cfg_data, routers)
         return
@@ -385,8 +389,6 @@ def main() -> None:
             generate_args = []
             if args.force:
                 generate_args.append("--force")
-            if args.skip_direct_downloads:
-                generate_args.append("--skip-direct-downloads")
 
             generate_main(generate_args, country_domains=country_domains, cfg=cfg_data)
             print("OK: generation finished successfully")

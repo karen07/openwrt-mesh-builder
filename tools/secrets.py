@@ -128,8 +128,10 @@ def ensure_master_key_file(path: Path, marker: str, *, create: bool) -> bytes:
         pass
     key = os.urandom(KEY_SIZE)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(f"{marker}{{{b64u_encode(key)}}}\n", encoding="utf-8")
-    tmp.chmod(0o600)
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    os.fchmod(fd, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(f"{marker}{{{b64u_encode(key)}}}\n")
     tmp.replace(path)
     print(f"Generated master key: {path}", file=sys.stderr)
     return key

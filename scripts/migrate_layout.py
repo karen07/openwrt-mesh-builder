@@ -466,8 +466,8 @@ EOF
 def remove_openvpn_babeld_hotplug_block(body: str) -> str:
     # Remove only the exact block that this generator writes.
     # If a user edits that hotplug snippet by hand, it stays above the marker
-    # and show_unmanaged.py can report it as unmanaged instead of silently
-    # hiding a broad comment-to-chmod range.
+    # and is preserved instead of silently hiding a broad comment-to-chmod
+    # range.
     return body.replace(build_openvpn_babeld_hotplug_block(), "")
 
 

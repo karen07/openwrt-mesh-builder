@@ -94,8 +94,10 @@ current configuration; see [materials](materials.md) for the split layout,
 closure validation and explicit micro-migration. Missing expected keys are
 generated. No automatic material pruning. `--force` rotates infrastructure
 private keys, not Access.
-`--skip-direct-downloads` skips country/ASN and national zone retrieval, not APK.
-Normal generation has no legacy merge, cleanup-only or unmanaged scan mode.
+`--skip-direct-downloads` is rejected before generation because direct.txt
+would be empty and the server guard requires both lists; APK retrieval is
+never skipped. Normal generation has no legacy merge, cleanup-only or
+unmanaged scan mode.
 
 `ensure_server_layout` copies the server template, creates `etc`,
 `etc/amnezia/amneziawg`, `etc/ipsets` and `etc/systemd/system`, and copies the
@@ -156,8 +158,8 @@ subsequent generation to create different identity; the real migration
 comparison is a required operator gate, not inferred from successful exit.
 
 `--update-packages` requires `curl` and `apk` up front, is rejected together
-with `--force` or `--skip-direct-downloads`, and returns before material-layout
-validation, generation, SSH key and validator steps. `migrate_custom` aborts
+with `--force`, and returns before material-layout validation, generation, SSH
+key and validator steps. `migrate_custom` aborts
 unless the old script contains the `# Unique part up to this line` marker and a
 `customization()` block; it strips only the exact v1 managed blocks (OpenVPN
 babeld hotplug, PPPoE, Wi-Fi, subnet/name, DNS zone and DoH source) and writes
@@ -175,12 +177,10 @@ subnet/address/link-local checks, OpenVPN certs, tunnel keys/endpoints and
 server conf/env/ipsets, mesh/EXIT/Access correspondence and policy rules,
 firewall, Babel, local ports. Validators fail at first error, not collect all
 failures; a successful model check does not imply these later checks passed.
-`--skip-direct-downloads` returns empty dynamic direct, not static-only direct;
-see [firewall](firewall.md). The ipset validator rejects an empty `direct.txt`,
-so generation with this flag always ends in validation failure after
-`generated/` was replaced; [COVERAGE](../COVERAGE.md) records it as an
-existing validation issue. Do not advertise skipped data as a fully usable
-server guard configuration.
+`--skip-direct-downloads` would return empty dynamic direct, not static-only
+direct; see [firewall](firewall.md). Generation therefore rejects this flag
+before replacing `generated/` instead of failing later at ipset validation,
+because the server guard requires both lists.
 
 `validate_context.py#validate_optional_ipip_mtu` requires the IPIP MTU to equal
 `ipip_mtu_value()` or to be absent or empty when it is disabled.
@@ -229,8 +229,7 @@ files/OpenVPN UCI, network parse and subnet/address isolation, certs/key
 correspondence, endpoints/server env/ipsets/tunnel pairs/Access and IPIP rule
 objects, firewall, Babel, local ports. Server Babel is compared with the current
 canonical generator output; server tree top-level entries are etc/root only.
-Requires wg and openssl, including when invoked by generation with
---skip-direct-downloads. Generated artifact consistency not firmware/packet
+Requires wg and openssl. Generated artifact consistency not firmware/packet
 behavior. `validate_*` modules and actual template consumers are required
 anchors for any model change.
 
@@ -305,7 +304,7 @@ nonempty text and runtime UCI equality; it does not compare the contents
 of main/direct across nodes or verify all prefix semantics. Without online country mapping,
 provider_domain syntax/order/uniqueness across routers is checked, not external
 registry completeness. `validate.py` has -v, not a separate
---skip-direct-downloads switch; that switch belongs to generate_configs.py.
+--skip-direct-downloads switch; generation rejects that flag before validation.
 Passing model/schema/artifact checks does not certify external runtime tools.
 
 ## Configuration coverage and acceptance

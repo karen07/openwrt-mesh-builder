@@ -108,22 +108,28 @@ def main(
         "--skip-direct-downloads",
         action="store_true",
         help=(
-            "do not download national DNS zones or dynamic country/ASN IP sets; "
-            "direct.txt contains only static entries; provider_domain is empty"
+            "do not download national DNS zones or dynamic country/ASN IP sets "
+            "(static entries stay in main.txt and direct.txt would be empty, so "
+            "generation rejects this flag; the server guard needs both lists)"
         ),
     )
     args = ap.parse_args(argv)
 
     if args.skip_direct_downloads:
-        country_domains = {}
-    elif country_domains is None:
+        ap.error(
+            "--skip-direct-downloads cannot produce a validated guard "
+            "configuration: direct.txt would be empty and the server guard "
+            "requires both lists; run generation without it"
+        )
+
+    if country_domains is None:
         country_domains = refresh_country_domains()
     if cfg is None:
         raw_cfg = load_json_config(CONFIG_PATH)
         cfg = build_config_data(raw_cfg, country_domains=country_domains)
     static_direct_lines, direct_lines = build_direct_ipset_lines(
         cfg,
-        skip_dynamic_downloads=args.skip_direct_downloads,
+        skip_dynamic_downloads=False,
     )
 
     need("wg", "openssl")

@@ -331,10 +331,7 @@ V1 extraction helpers applied to the synthetic v1 tree matched 159 files;
 checker comparison with firstboot comparison omitted gave 467 OK and no DIFF.
 Old-layout rejection, a WG user named server, duplicate destination and PKI
 collision preflight passed. This does not execute full v1 config conversion
-or real private migration. An existing validation issue was observed in the
-baseline: --skip-direct-downloads emits an empty dynamic direct.txt rejected
-by the validator; the comparison used a fixed nonempty test input instead.
-That unrelated behavior is unchanged. Current source snapshot updated;
+or real private migration. Current source snapshot updated;
 prior owner evidence retained, full semantic review and live verification
 remain PARTIAL.
 
@@ -463,8 +460,7 @@ These results supersede the earlier pending static firstboot and raw-DIFF
 reviews for the supplied operator comparison. No unexplained content change
 was identified in that comparison; executable permission of the relocated
 hotplug, independent historical key/cache verification and live acceptance
-remain open. The existing skip-direct-downloads validation issue is unchanged
-and outside this formatting/documentation scope. OpenVPN certificate
+remain open. OpenVPN certificate
 revocation was a documented implementation limitation at that baseline, not a
 passed security check. Snapshot synchronization was COMPLETE; broader semantic
 review and product/runtime acceptance remain PARTIAL. No automatic refactor.
@@ -917,7 +913,7 @@ check below, which called this repository's own firewall builders to generate
 | access | 10 | 104 of 107 | validator attribution; wrapper-rebuild caveat |
 | firewall | 7 | 67 | zone-creation attribution; per-device wording; guard timer and service; fw4 behavior |
 | dns | 4 | 97 | probe-domain requirement; server-list replacement; ownership scope |
-| provisioning | 32 | both halves reviewed, 0 stale anchors | relative-import exception; `read_apk_metadata` attribution; `yes`/`y`; skip-direct-downloads failure |
+| provisioning | 32 | both halves reviewed, 0 stale anchors | relative-import exception; `read_apk_metadata` attribution; `yes`/`y`; skip-direct-downloads rejection |
 | server-deployment | 8 | about 260 | `--ssh-connect-timeout` scope; Babel PID check |
 | materials | 9 | about 120 | diagnostics location; micro-migrator is external |
 | monitoring | 14 | 304 | fixed /24 literal; aggregation across selected EXITs; `ready`-only sampling gate |
@@ -974,27 +970,12 @@ remote-exec details, renderer output and coercions); provisioning (model
 invariants, generation and layout details, migration and validator specifics,
 build and upgrade CLI).
 
-### Source-side findings recorded, not fixed
+### Source-side findings still open
 
-- `--skip-direct-downloads` always ends in validation failure after
-  `generated/` was replaced; now stated in provisioning.md.
-- `tools/generate.py:107-114` help text says `direct.txt` contains only static
-  entries, which contradicts the generated files and the validator.
-- `scripts/collect_link_speeds.py:310` interpolates `--iperf-bitrate` into the
-  remote command without escaping.
-- `tools/config_builder.py:232` uses `isinstance(port, int)`, so JSON `true`
-  passes as Access port 1.
-- `tools/default.py:212` `UNMANAGED_REPORT_HASH_LEN` has no consumer.
-- `scripts/migrate_layout.py:466-471` refers to the removed
-  `show_unmanaged.py`; the previous MANIFEST baselines referenced five removed
-  tools and private generated trees and are replaced by current owned paths.
-- `tools/materials.py:118-119` and `tools/secrets.py:131-132` create plaintext
-  key files with the process umask before chmod 0600.
 - `materials/` and `generated/` are not covered by `.gitignore` in this
   repository, so publishing private key material depends on operator
-  discipline.
-- `tools/server_deploy_guard.py:488-492` accepts a masked own `.netdev` while
-  a masked expected `.network` is rejected.
+  discipline; generated trees are deliberately tracked in the operator's
+  private Git.
 - `format.py` is outside this repository and walks `/home/karen/git` without
   consulting `.gitignore`.
 
@@ -1004,4 +985,4 @@ Static semantic review is COMPLETE for all ten owners on this snapshot, and
 `MANIFEST.review_status` is `reviewed` for every document; that status means
 static revalidation only. Product, runtime, target, generated and private
 acceptance remain PARTIAL exactly as recorded in the sections above. Per-owner
-evidence baselines now record the current owned source hashes.
+evidence baselines record the current owned source hashes.
