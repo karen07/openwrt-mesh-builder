@@ -52,30 +52,51 @@ order, de-duplicates domains, returns empty for unknown countries/missing
 mapping. Registry changes can require a parser update, not runtime download.
 `refresh_country_domains` handles OSError/ValueError/TypeError and exits;
 other unexpected exceptions are not a supported recovery mechanism.
+`parse_sources` skips rows shorter than the highest required header column
+without reporting them, and a non-integer `rowspan`/`colspan` raises ValueError
+that `refresh_country_domains` turns into `die`. IDN labels are extracted with
+an unanchored pattern from primary and variant text.
 
 ## Upstream selection (observed)
 
-Owner: `templates/router/files/etc/scripts/dns-failover.sh`, existing single
-procd init script, https-dns-proxy UCI and generated bootstrap. Startup reads
+Owner: `templates/router/files/etc/scripts/dns-failover.sh`, its procd init
+script and the https-dns-proxy UCI template; generator defaults and the
+firstboot bootstrap are cross-owner ([provisioning](provisioning.md),
+[exit](exit.md), [access](access.md)). Startup reads
 probe domain, interval, resolv path, wait limit, provider domains; waits up to
 300 s for provider resolv entries (`/tmp/resolv.conf.d/resolv.conf.auto`).
 `build_endpoints` reads DoH loopback ports in UCI order and provider DNS
 addresses at port 53 on each iteration. Startup waits even if DoH exists;
 once does not wait. `nslookup_ok` checks exit status only, unlike doh_probe.
 `best_available_endpoint` probes
-candidates; first responding wins, else last configured candidate. Default
-probe domain google.com, pause 5 s. Selection can fail back. This is DNS
+candidates; first responding wins, else last configured candidate. The probe
+domain is required from `dns_failover.main.domain`: the worker has no default
+and exits 1 when it is missing, for `run` and `once`; the generator supplies
+`google.com`. Interval defaults to 5 s. Selection can fail back. This is DNS
 reachability, not verification of the full internet path.
 
 `apply_once` checks current dnsmasq server value and provider suffix settings,
 `set_dnsmasq_server_endpoint` replaces the server list with the cross-product
 of provider domains and provider DNS, then selected default; commits dhcp
 and restarts dnsmasq. No independent pending restart file as in EXIT apply.
-Manually appended server list values are replaced; local domain settings are
-retained. A failed restart after successful commit can leave UCI matching
+A full replacement removes manually appended server list values; while the
+selected target and expected forwards are unchanged, extra entries (including
+portless servers the current-endpoint lookup does not recognize) remain.
+Other dnsmasq options, including the local zone, are retained. A failed
+restart after successful commit can leave UCI matching
 while live daemon does not. Next cycle can skip restart; inspect actual
 process and queries. DoH routing policy is separate ([exit](exit.md)); DNS
 fallback and routing change are not an atomic transaction.
+
+`get_nameservers_from_resolv` turns every `nameserver` line into an endpoint
+without filtering the address family, so an IPv6 provider resolver yields an
+ambiguous `<ipv6>:53` probe and fallback argument. The https-dns-proxy template
+fixes `resolver_url`, `bootstrap_dns` and `listen_port` per instance, and its
+named `main 'config'` section is not enumerated by the worker's
+anonymous-section loop. `set_dnsmasq_server_endpoint` stages
+`uci del dhcp.@dnsmasq[0].server` before re-adding forwards, so a later
+`add_list` failure leaves the deletion uncommitted for any subsequent
+`uci commit dhcp`.
 
 ## DNS worker lifecycle and stale rules
 
@@ -126,6 +147,14 @@ sets respawn 3600 30 0. No whole-service stop/start, PID files or DNS/EXIT
 configuration changes as part of recovery. Cooldown/rotation in process
 memory; restart resets them. Common network failure may trigger one needless
 restart; signal success does not prove DNS recovery.
+
+Restart requests depend on `jq` in addition to `ubus`: a missing or failing
+`jq` makes every request return 1 with only a debug log. `log_debug` is gated
+by `LOG_DEBUG=1`, so a failed apply, an unchanged configuration and a refused
+signal are silent by default. The rotation is also reset when a sweep finds no
+failures, and failure windows keep advancing during the cooldown. Any argument
+other than `run` or `once` prints usage and exits 2; `TERM`/`INT` logs
+"service stopped" and exits 0.
 
 ## Acceptance and source anchors
 

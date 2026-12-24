@@ -13,7 +13,7 @@ accepts --servers list. Commands run on selected SSH aliases, not a runtime
 controller. `targets.py#select_config_names` selects all only if values list
 empty; comma/space tokens normalized case-insensitively, duplicate ignored,
 unknown rejected. Values containing only empty strings/separators select
-none. Omitted collector --servers passes [] correctly.
+none. Omitted `collect_traffic.py --servers` passes [] correctly.
 `remote_hosts.py#server_ssh_hosts` orders node then public in auto; deployment
 reverses that preference. `remote_exec.py#run_ssh` uses BatchMode, generated
 SSH config if present, connect timeout and outer timeout with grace.
@@ -21,6 +21,14 @@ SSH config if present, connect timeout and outer timeout with grace.
 remote command failure. Arbitrary command may already have side effects;
 history is safe read-only retry, deployment has a separate submission path.
 See [materials](materials.md) and [server-deployment](server-deployment.md).
+
+`run_routers.py` and `run_servers.py` accept `--ssh-timeout`; `run_servers.py`
+and `collect_link_speeds.py` accept `--server-ssh-mode auto|node|public`.
+`run_servers.py` aborts with "no exit_hubs defined in config" when the
+selection resolves to an empty list. `cli_common.py#parse_csv_names` rejects
+empty and case-insensitively duplicate names, returns an empty list for a lone
+`all` and rejects `all` mixed with names; `ask_yes_no` accepts `yes`/`y` and
+`no`/`n`.
 
 ## Link measurement and renderers
 
@@ -49,12 +57,23 @@ with --topology-source config|generated does not need measurements.
 topology-2d.svg and topology-3d.html. Rendering cannot change routing.
 No live topology monitor or bandwidth-aware Babel in current release.
 
+`collect_link_speeds.py` rejects a non-positive `--iperf-time`, writes its text
+and JSON outputs through `file_ops.write_text_output` (parent directories
+created, in-place overwrite, not atomic) and defaults to the configured
+link-speeds text and JSON paths. A `LinkSpeedRow` carries `source_kind`,
+`source`, `source_ssh`, `link_type`, `peer_kind`, `peer`, `iface`, `peer_ip`,
+`mbps` and `status`; the table prints `kind:name` cells and one decimal for
+`mbps`. When a command timeout is supplied it replaces the SSH connect timeout,
+and the process timeout derives from the same value.
+
 ## Renderer input identity and metric selection
 
 `topology_metrics.py#SpeedIndex` indexes by (link_type, source_kind:name,
 peer_kind:name), not just the unqualified node name. Duplicate directions
 choose highest metric_rank: positive up (3), down (2), recognized failures
 (1), other/target (0), then largest Mbit/s; equal rank keeps the first row.
+Recognized failures are `iperf-fail`, `ssh-fail`, `missing` and `jq-missing`;
+the collector's `iperf-missing` is not recognized and ranks with other/target.
 The two directions are independent, not averaged. PairMetric.best_mbps takes
 max of present metrics regardless of status, while min_up_mbps filters up
 positive metrics and returns 0 if none. Consumers must distinguish missing,
@@ -83,6 +102,18 @@ is separately defined in [dns](dns.md). iperf3-server procd registers iperf3 -s;
 registration not proof listener works. Linux deployment attempts to enable
 the stock iperf3 service when no listener exists; see [deployment](server-deployment.md)
 for shared-host ownership and warning semantics.
+
+`ping-reboot.sh` reads `host` as a list plus `arm_successes`, `unarmed_reboot`,
+`interval`, `max_failures` and `timeout` from UCI section `main`, with defaults
+5, 3600, 10, 5 and 2; an empty host list logs "no ping hosts configured" and
+exits 1. `once` exits 0 when connectivity is OK and 1 when all hosts are
+unreachable; `run` traps TERM/INT, logs "service stopped" and exits 0; any
+other argument prints usage and exits 2. A reboot request runs `sync`, then
+`reboot || log_err ...` and exits 0, so a failed reboot ends the loop
+successfully. `init.d/ping-reboot` and `init.d/iperf3-server` both use
+`USE_PROCD=1` with `START=99` and no respawn parameters; the iperf3 instance
+runs `/usr/bin/iperf3 -s` with stdout and stderr to logd and no bind address or
+port.
 
 ## Remote execution, scheduling and visualization boundaries (observed)
 
@@ -121,7 +152,11 @@ or use config mode. Config-only topology is planned evidence.
 `render_topology_2d.py#measured_roles` and `topology_3d_graph.py#graph_nodes`
 use config roles if names overlap imported rows, merge additional row nodes,
 otherwise infer solely from measurements. Partial name overlap can mix config
-and imported nodes; no deployment identity fingerprint in speed JSON. Graph
+and imported nodes; no deployment identity fingerprint in speed JSON. The two
+role paths differ for row-only nodes: SVG roles keep config spines and put
+unknown exits in the reverse row, while canvas/3D merge row-inferred spines
+and put unknown exits in the public-exit layer; without config every measured
+exit is drawn as public in canvas/3D. Graph
 edge identity is unordered pair plus link type; metrics remain directional.
 2D layout (`topology_2d_layout.py`, `topology_svg_geometry.py`) shares SVG/Canvas
 paths; public EXITs can appear twice in visual layout; unmeasured expected
@@ -136,9 +171,31 @@ fetch of link measurements. Direction from/to reverses visual path and metric;
 status not up maps to zero for filtering but status colors distinct from speed.
 Group selection and range filter affect display only; topology mode ignores
 speed, zero-speed failures visible when lower range endpoint is zero; range
-endpoints are logarithmic with inclusive open slider extremes. SVG is static;
-HTML offers pointer hover, zoom/pan (2D), orbit/zoom (3D), no route mutation.
+endpoints are logarithmic with inclusive open slider extremes. SVG is static
+and always topology-colored; --only changes only the HTML initial mode. The
+SVG omits non-ring links that have no row in the drawn direction, the canvas
+draws them as missing, and 3D has only row-backed edges. HTML offers pointer
+hover, zoom/pan (2D), orbit/zoom (3D), no route mutation.
 Browser and external JS loading still require runtime verification.
+
+`process.py#run_captured` returns the completed process without mapping
+exceptions, so `TimeoutExpired` and `OSError` propagate; `run_interactive` has
+no outer timeout; `need` dies on a missing command. `remote_exec.py` requires
+`ssh_key_dir` in `config.json` and builds the generated config as
+`<ssh_key_dir>/config`; `error_text` falls back to "ssh exited with code N",
+and `fallback_used` is true only when more than one alias is configured.
+Half-generated links produce a `topology warning:` on stderr and are omitted
+without failing the render. `--out` also relocates the SVG to the same stem
+with `.svg` unless `--svg-out` is given, and each 2D run overwrites HTML then
+SVG. `load_speed_rows` stringifies present non-string values, so JSON null
+becomes the text "None", and a non-integer `generated_at` or `iperf_time`
+raises an uncaught `ValueError`. The speed scale constants and the colormap
+exist both in `default.py`/`topology_svg_colors.py` and in both HTML
+templates, so changing the Python constants does not change the HTML pages; the
+SVG still uses the Python values. The 3D renderer defaults to pinned
+`unpkg.com` three@0.160.0 module URLs
+fetched at view time. Without config, spines are inferred from router mesh
+out-degree and public exits from `exit`/`exit-exit` rows.
 
 ## Observability and acceptance
 

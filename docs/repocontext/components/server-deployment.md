@@ -15,7 +15,8 @@ Redeploy and removal must preserve foreign resources and current failure recover
 
 `deploy_servers.py`: selected server names or all, --check, --undeploy,
 --server-ssh-mode auto|node|public, --ssh-connect-timeout
-(positive integer, default 5 s; interactive SSH/SCP connection timeout).
+(positive integer, default 5 s; ConnectTimeout for interactive SSH/SCP and for
+the BatchMode verify and result-poll ssh calls).
 Selected servers execute sequentially; per-server errors are reported and
 remaining servers are attempted. Any failed server yields exit status 1.
 Auto prefers public over node for deployment/removal. Reverse-only server
@@ -59,8 +60,13 @@ consumes it. The version output
 /etc/deploy_version derives from the manifest-owned /root/deploy_version.
 Preflight rejects foreign version files. Existing interface names are accepted
 only in the installed owned set with expected kind (dummy, ipip, amneziawg).
-The current Babel service uses a PID file; if present it must identify the
-expected binary and config. Do not kill by PID alone.
+The current Babel service uses a PID file; if present it must hold a numeric
+PID > 1 and, when that process exists, identify the expected binary and
+config. Do not kill by PID alone.
+
+The ownership manifest, the installed ENV and the SSH key ledger must all name
+the requested server. When `/boot/config-$(uname -r)` exists, `CONFIG_DUMMY`,
+`CONFIG_NET_IPIP` and `CONFIG_IP_SET` must be `=y` or `=m`.
 
 `check_routes` ignores default routes and routes whose every device is old
 owned; compares remaining prefixes against client, node/IPIP and tunnel
@@ -101,6 +107,18 @@ unit can continue independently. Failed activation may leave mesh down;
 no automatic restoration of prior config. Inspect journalctl -u owmb-stage-...
 and actual state before retrying. Do not conflate active target with handshakes.
 
+`deploy.sh#activate` chmods 0755 `/etc/awg-server.sh` and
+`/etc/scripts/update-ipsets.sh` when present, requires `/etc/traffic-monitor.sh`
+to be chmod-able, then fails on `systemctl daemon-reload`, `networkctl reload`,
+`systemctl enable owmb-mesh.target` or `systemctl start owmb-mesh.target`.
+`ensure_iperf3` only warns and never fails activation. `update_deploy_version`
+returns silently when `/root/deploy_version` is missing or empty, accepts only
+`<hex><hex>* YYYY-*` or `unknown YYYY-*`, writes `<PRETTY_NAME|Linux> <version>`
+to `/etc/deploy_version` and removes the staged file; its failure fails
+activation after the target is already started. `destroy_sets` keeps an owned
+ipset that `ipset destroy` refuses as still referenced, prints a warning and
+lets apply continue.
+
 ## Runtime ownership
 
 `generate_server_runtime.py#build_server_network_files` creates 00-owmb-\*
@@ -137,6 +155,12 @@ systemd and mesh iperf connection tests remain necessary.
 Own netdev deletion is explicit. See [firewall](firewall.md)
 for packet boundary and [monitoring](monitoring.md) for timer/history.
 
+`awg-server-network.service` is a oneshot with `RemainAfterExit=yes`,
+`BindsTo=systemd-networkd.service`, `PartOf=owmb-mesh.target`,
+`ExecStart=/etc/awg-server.sh network-up`,
+`ExecStopPost=/etc/awg-server.sh network-down`, `TimeoutStartSec=300` and
+`TimeoutStopSec=240`.
+
 ## Removal and keys
 
 `--undeploy` independent SSH required; --wait --pipe receives completion even
@@ -146,6 +170,17 @@ appended; preserve preexisting/unknown/foreign keys. Failed first prepare
 can leave ledger keys removable with undeploy. Preserve packages/modules,
 forwarding, traffic history; no reboot. No inferred ownership or historical
 installation recognition.
+
+`authorize` holds a nonblocking exclusive `/run/owmb-deploy.lock` and runs
+`check_environment`, `owned_state(name)`, `owned_keys(name)` and
+`check_auth_path()` before appending; it creates `/root/.ssh` (0700) and
+`/root/.ssh/authorized_keys` (0600) when absent, appends only keys that are not
+already present and records `previous | added` in the ledger.
+
+The staged tree never carries `root/.ssh/authorized_keys`: it is removed before
+decryption and marker checks, and `planned()` would reject it as an unexpected
+generated file. A failed stage upload attempts remote removal of the partially
+uploaded decrypted stage and only warns when that cleanup fails.
 
 ## Dependency preparation and partial-state boundaries (observed)
 

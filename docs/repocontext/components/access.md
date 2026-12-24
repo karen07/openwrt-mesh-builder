@@ -12,8 +12,9 @@ router's global EXIT policy, not per-LAN-device settings. See [firewall](firewal
 
 ## Model and identity
 
-`config_builder.py#build_config_data`, `config_loaders.py`, `access_model.py`
-validate group name, protocol, policy, port, subnet, users and ACL. Router
+`config_builder.py#build_config_data` and `config_loaders.py` validate group
+name, protocol, policy, port, subnet, users and ACL; `access_model.py` only
+resolves the serving router's public host. Router
 must declare `public_endpoint`; membership in `mesh_hubs` is not required.
 WG, AWG, OpenVPN x
 trusted/transit are supported. Group ports unique per router and outside
@@ -49,7 +50,11 @@ keys come from separate named files in `materials/`; derive public keys from
 private keys, not previous generated peers. `generate_clients.py` emits the
 configured endpoint/port, router LAN .1 DNS, 1400 MTU and allowed IPs
 0.0.0.0/0 and ::/0. Those settings are not IPv6 EXIT support. Group/client
-directories are rebuilt, including empty groups. `generate.py#main` uses
+directories are rebuilt by the generation wrapper, which removes `generated/`
+first; `generate_clients.py` itself never deletes stale files, so a direct
+`python3 -m tools.generate` run leaves stale client profiles and CCD entries
+that `generated_files.py` then rejects. Empty groups are still created.
+`generate.py#main` uses
 access_force=False even with infrastructure force. Persistent materials are
 not pruned when groups/users disappear; their remaining paths fail generation
 until removed or migrated. See [materials](materials.md).
@@ -69,6 +74,19 @@ intentional; reauthorizing an old CN also
 reauthorizes old certificates with that CN. For a compromised key, remove
 the old CN and issue a new identity with a new CN and key. Export decrypted
 profiles only to intended users.
+
+The WG/AWG server interface sets `defaultroute=0` and the shared tunnel MTU
+option from `mtu_uci_options()`. Peer keepalive uses the group's
+`persistent_keepalive` for AWG and `KEEPALIVE = 1` for WG, in the server peer
+block and in the client `[Peer]`; `persistent_keepalive` is validated as a u16
+range and is not emitted as an AWG interface option. The OpenVPN server
+configuration additionally emits `dh none`, `keepalive 10 120`, `user nobody`,
+`group nogroup`, `verb 0` and `mute-replay-warnings`. Signing and validation
+use temporary directories under `LOCAL_TEMP_ROOT = Path.cwd()` with
+context-manager cleanup; the explicit 0600 mode applies to decrypted copies,
+not to keys written by OpenSSL. `FORCED_CA_ONCE` rotates a CA at most once per
+directory, but generation never passes a force argument for Access, so it is
+unreachable from the CLI.
 
 ## Profile edge cases and external authentication
 

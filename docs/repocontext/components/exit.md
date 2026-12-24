@@ -16,7 +16,11 @@ intersection. `direct.txt` is refreshed dynamically. Modes for other IPv4:
 | EXIT_FAIL_CLOSED | main | DROP | fixed EXIT | DROP |
 
 Strict modes must block WAN fallback for protected destinations. Device rules
-precede global policy; equivalent IPv6 EXIT policy is not implemented.
+override global policy through the mark, not through section order: the
+generated file emits the global mark and drop rules, then the per-device
+rules, then the final main MARK, and fw4 evaluates zone MARK rules in
+`mangle_prerouting` before the forward-chain drops that require the global
+policy mark. Equivalent IPv6 EXIT policy is not implemented.
 
 ## Configuration and generated representation
 
@@ -34,14 +38,26 @@ LuCI changes. Access uses global policy, not device identity. Unknown modes
 and invalid keys must not silently become fallback policies.
 
 `generate_runtime.py`, `generate_exit.py`, `generate_network.py` and
-`generate_firewall.py` generate UCI, IPIP and initial firewall state;
-`validate_uci.py` checks correspondence. `routing_exit_policy_ids` assigns
+`generate_firewall.py` generate UCI, IPIP and initial firewall state.
+`validate_uci.py` only parses UCI and checks named WAN port rules; exit
+correspondence is checked by `validate_runtime_files.py`,
+`validate_firewall.py` and `validate_network.py`.
+`routing_exit_policy_ids` assigns
 10001 + index over sorted EXITs, independent of devices; membership can renumber.
 `router_required_exit_hubs` returns all EXITs, not just AUTO choices.
 `router_exit_ipip_iface_name` emits ip<EXIT> (Linux ipip-ip<EXIT>, max 15 bytes).
 `network.exit10000` is precreated disabled; global mark/table 10000. Runtime
 changes its interface and disabled flag, individual firewall rules are dynamic.
 Ship runtime, UCI, WAN guard and LuCI package together; partial upgrade unsupported.
+
+`generate_exit.py` precreates `network.exit10000` for the first required EXIT's
+IPIP interface and emits one rule per required EXIT with priority 80 and the
+per-EXIT policy id as mark and lookup. `generate_runtime.py` emits device
+sections sorted by IPv4 address and writes `disabled` only when it is set.
+`config_exit_model.py` rejects duplicate exit-direct subnets, countries and
+ASNs, requires a non-empty IPv4 CIDR (`strict=False`), a two-letter lowercase
+country and an ASN in 1..4294967295, and requires all generated announce
+prefixes to share one prefix length without overlap.
 
 ## Model and kernel policy boundaries
 
@@ -92,6 +108,12 @@ unmarked global path. `ExitRouteUnavailable*` guards marker loss;
 marker remains. Main is exempt, SPLIT strict allows direct. No temporary
 transition drops or additional unreachable rules for client policy.
 
+`load_exit_config` requires `main table` and `main interval` to be non-empty
+digit strings that are not 0, and at least one exit definition; the route
+section name is `exit<table>`. `validate_exit_uci_keys` accepts only
+`exit_route.*` records, only `main` as a state section and only the accepted
+per-section keys.
+
 ## Runtime device mark ownership
 
 `sync_device_firewall` uses mark 9999 for explicit WAN selection, including
@@ -126,6 +148,16 @@ restarting worker. Save alone is not apply. After `uci commit exit_route`, use
 `reload_config` or `/etc/init.d/exit-route reload`. Live changes are not
 imported into JSON and will be lost on regeneration/clean sysupgrade. Remote
 EXIT independently enforces guard/NAT; see [firewall](firewall.md).
+
+`require_network_route` aborts apply when the generated `network.exit10000`
+route is missing or its table or target differ; the runtime never creates or
+repairs it. `validate_exit_uci_keys` rejects an empty `exit_route`
+configuration and any UCI record outside `exit_route.*`. `status` also prints
+MODE, SELECTED and AUTO_EFFECTIVE, and reports ERROR=network or ERROR=firewall
+on a failed stage; ACTIVE values are an exit name, DISABLED or OTHER. `status`
+and `once` require exactly one argument and `run` at most one; any other
+invocation prints usage and exits 2. `run` traps TERM/INT, logs "service
+stopped", exits 0, and logs only the first 400 characters of a failed apply.
 
 ## Acceptance
 

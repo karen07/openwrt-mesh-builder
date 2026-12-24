@@ -32,6 +32,17 @@ when deriving keys, ports, addresses, local interface names or endpoints.
 Changes to the global AUTO order can change public EXIT ring identities.
 See [exit](exit.md) for policy and [materials](materials.md) for key reuse.
 
+`link_alias_model.py` derives each server-side alias from
+`sha256(kind\0hub\0router)` truncated to `ANON_LINK_ALIAS_HEX_LEN` hex
+characters. Kinds and suffixes are: `exit` with `In` for the exit client
+alias, `exit-in` with `Out` for the reverse client alias, `exit-exit` with
+`Out` for the ring client and `In` for the ring server, and `mesh` without a
+suffix. It dies when a reverse alias is requested for a router that is not a
+public mesh hub and when an exit-exit pair is unknown. `tunnel_model.py`
+defines "public" as a non-empty `listen_ip` for an EXIT hub and as membership
+in `mesh_hubs_by_name` for a router; `router_exit_listen_port` delegates to
+`exit_reverse_listen_port`.
+
 ## Allocation and protocol correspondence
 
 | Address pool | Meaning |
@@ -59,6 +70,13 @@ use the shared helper, not an independently formatted hex representation.
 `generate_mesh.py` and `generate_exit.py` emit both ends. Validate addresses,
 link names, ports, keys and endpoints with `validate_network.py`,
 `validate_ports.py` and `validate_tunnel_files.py`.
+
+`stable_model.py` also provides `stable_seed_u64` (BLAKE2b with a fixed digest
+size), `stable_int` over an inclusive range that raises `ValueError` when the
+range is inverted, and `random_free_slots`, which drive the AWG auto parameters
+and Babel timers. `validate_network.py#validate_unique_tunnel_addresses` covers
+mesh links, public EXIT links, reverse EXIT links and EXIT-ring pairs as /31
+pairs; marker, IPIP and node-management addresses are not part of it.
 
 ## Allocation priority, ports and names
 
@@ -91,12 +109,35 @@ names \<=8 uppercase ASCII bytes starting with a letter. Listen addresses
 must be canonical IPv4 without port, not unspecified/loopback/link-local/
 multicast/limited broadcast; this is not a check of public routability.
 
-`validate_network.py` checks first/second /31 order, address uniqueness,
-subnet overlap and link-local correspondence; `validate_ports.py` checks
-expected and actual local UCI listeners including OpenVPN ports, plus
-model-derived EXIT listeners. Actual Linux host sockets/DNAT are checked
+`validate_network.py` recomputes the model and checks first/second /31 order,
+address uniqueness, subnet overlap and link-local correspondence on
+model-derived values; `validate_ports.py` checks expected and actual local
+listener ports: UCI `listen_port` values for range and collisions, OpenVPN
+server ports for collisions only, every expected UCI listener against its
+model port, and model-derived EXIT listeners. It does not compare the OpenVPN
+file port with the configured port. Actual Linux host sockets/DNAT are checked
 separately by deployment. `tunnel_model.py#ipip_mtu_value` uses explicit
 IPIP MTU, otherwise tunnel MTU minus 20, otherwise no MTU option.
+
+`network_config.py#uci_block` renders through `render_uci_block` with
+`private_key_transform=stored_key_material`, so emitted UCI never carries a
+plaintext private key; `parse_network_part` reads the existing router network
+file for tunnel key reuse and returns `{}` when it is absent.
+`generate_network.py#update_network_part` rewrites the whole router network
+file from the access, mesh, exit, ipip and exit-rule parts, so sections outside
+those parts are dropped; `update_babeld` rewrites babeld the same way.
+`validate_tunnel_files.py#validate_exit_ipip_iface` requires `ip<EXIT>` with
+`proto ipip`, `ipaddr` LAN .1, `peeraddr` the announce endpoint, `nohostroute 1`
+and a valid optional IPIP MTU for every required EXIT; a reverse-link router
+peer must not carry `endpoint_host` or `endpoint_port`.
+
+`validate_network.py#validate_exit_rule_network_objects` requires, per router
+and required EXIT, exactly one `rule` block with `priority` `EXIT_RULE_PRIORITY`
+and the policy id as `mark` and `lookup`, and exactly one `route` block with
+interface `ip<EXIT>`, target `0.0.0.0/0` and the policy id as `table`.
+`expected_tunnel_ifaces` is the Babel neighbour set: mesh interface names, plus
+`exit_out_iface_name` for public hubs and `exit_in_iface_name` when the router is
+a public mesh hub; router-side IPIP interfaces are not Babel neighbours.
 
 ## AWG and Babel
 
@@ -125,6 +166,16 @@ redistributes awg-node and ipip-exit and denies other local routes.
 `stable_model.py#stable_babel_intervals` derives hello 2-4 s and update 8-14 s
 per local node/interface. Neither Access client tunnels nor IPIP payload
 participate as Babel neighbors. Route presence never authorizes ACL access.
+
+`generate_mesh.py` creates one key pair per link end from
+`router_key_path(<owner>, <iface>, "routers")`. The server interface carries
+`proto amneziawg`, the server private key, `listen_port`, `defaultroute 0`, the
+shared MTU and AWG options and the server IPv4 and link-local addresses; its
+peer carries the client public key, `route_allowed_ips 1`, the server AWG
+`persistent_keepalive` and the shared `DEFAULT_ALLOWED_IPS` list. The client
+interface mirrors this with the client key and addresses, and its peer adds
+`endpoint_host` and `endpoint_port` derived from the hub `listen_ip` and the
+link port.
 
 ## Packet paths and failure boundary
 

@@ -18,6 +18,11 @@ serial file. Any unexpected file, directory or symlink fails generation;
 valid existing material is preserved. Rejection does not prune or migrate
 anything. Acceptance: adding an unexpected file under `materials/` fails
 generation before output changes; removing it allows normal generation.
+Expected directories are the materials root, `routers`, `servers`, and per
+router `routers`, `servers`, `access` plus per EXIT hub `routers`, `servers`;
+empty per-node directories are expected. Symlinks, unexpected directories,
+unexpected files and special files all fail. `os.walk` list errors are ignored,
+so an unreadable subdirectory is skipped rather than reported.
 
 The operator requires all three configured SSH/master-key locations to be
 outside the repository, not merely outside generated/. Relative and expanded
@@ -28,7 +33,10 @@ internal and symlinked-in paths before any generated output changes; accept
 external paths, and leave the old and new repositories unchanged on rejection.
 Encrypt may create a missing master key; decrypt must fail without creating
 a key or its parent directory. Malformed private-key/tunnel-line diagnostics
-must not echo the input; retain location and error category. Acceptance:
+must not echo the input; parse, non-encrypted-material and master-key
+diagnostics retain location and error category, while payload
+decode/authentication and key-normalization failures report only the error
+category. Acceptance:
 missing-key decrypt changes no files; valid encrypt/decrypt round trips;
 malformed key values never occur in diagnostic text.
 
@@ -44,6 +52,10 @@ Acceptance: batch encrypt/decrypt-marked/re-encrypt round trips on config.json;
 JSON parse succeeds after decryption; unknown markers and internal key paths
 still fail; ordinary config loading still rejects plaintext markers. Explain
 all four names, in-place changes and safe export in README and CLI help.
+
+JSON rewrites use `json.dumps(indent=4)` with the default `ensure_ascii`, so
+non-ASCII characters are escaped in rewritten files; unchanged content is not
+rewritten.
 
 ## Storage and cryptography (observed)
 
@@ -71,6 +83,12 @@ encrypt-materials, encrypt-all, decrypt-\* and decrypt-marked-\* explicitly
 select categories; assert-no-markers checks plaintext delivery artifacts.
 Protect plaintext output and do not pass real secrets as shell arguments.
 
+`wg_keys.py#normalize_private_key` strips surrounding whitespace and quotes and
+accepts either an exact 44-character key or a single unique key token from the
+text; `derive_public_key` passes the key to `wg pubkey` on stdin, never in
+argv. `decrypt_payload` rejects a payload no longer than the nonce, and
+`b64u_decode` rejects empty or non-base64url payloads.
+
 ## Reuse and export
 
 `materials.py` owns readable permanent tunnel private-key paths:
@@ -86,8 +104,9 @@ Protect plaintext output and do not pass real secrets as shell arguments.
   Peer names retain their original case. Existing global router/EXIT name
   validation and runtime AWG aliases are unchanged.
 - The explicit v1 migrator writes the split layout directly. Earlier v2
-  `interfaces/` directories require the separate one-time micro-migrator;
-  generation rejects old layouts for configured nodes before output cleanup.
+  `interfaces/` directories require the separate one-time micro-migrator
+  (external, not part of this repository); generation rejects old layouts for
+  configured nodes before output cleanup.
   The micro-migrator classifies by exact configured peer/group names and
   existing interface filename conventions, not by guessing. Unknown or
   ambiguous names and destination collisions fail before moving any keys.
@@ -140,6 +159,12 @@ are not inspected. See [provisioning](provisioning.md) for migration.
 There is no lock around creation in this helper. The plaintext-marker cache
 is keyed only by plaintext within process, not master-key/config identity;
 callers using multiple key contexts must not assume cache isolation.
+Only single-line markers are cached: a wrapped persistent marker passed through
+`stored_key_material` is re-encrypted as a fresh single-line marker. Persistent
+material files are written through `file_ops.write`, which uses a 0600
+temporary file plus replace, does not rewrite unchanged content and preserves
+the existing mode; an interrupted write can leave a temporary sibling under
+`materials/` that the closure then rejects.
 
 `generate_mesh.py#build_mesh_material` and `generate_exit.py#build_material_for_exit*`
 reuse each endpoint independently: if one is missing, generate that endpoint
@@ -151,6 +176,14 @@ req, x509 and verify; issued serial file is in temporary signing directory.
 Cert chain/CN and public-key matching are tested by validators, not CRL or
 live TLS negotiation. See [access](access.md) for certificate reuse boundaries.
 
+`secrets.py#ensure_master_key_file` requires an existing path to be a regular
+file whose content matches `MARKER{base64url}` and decodes to exactly
+`KEY_SIZE` bytes; the marker is derived from the config key the file is read
+for (`OWMB_SECRETS_KEY_V1` for `secrets_key_path`, `OWMB_MATERIALS_KEY_V1` for
+`materials_key_path`), and an unknown config key is rejected.
+`openvpn_pki.py#issue_ed25519_cert` creates its signing directory under
+`LOCAL_TEMP_ROOT`, the process working directory.
+
 ## SSH management
 
 `ensure_ssh_keys.py` and `ssh_keys.py` create/reuse Ed25519 keys outside generated
@@ -161,6 +194,10 @@ uses overlay node IP and same server key. `remote_hosts.py` selects aliases.
 External key directory survives regeneration. Server appends only its public keys and
 records actual insertions in ledger; see [server-deployment](server-deployment.md).
 No broad known-hosts or key replacement as generation/deployment side effect.
+
+`ensure_ssh_keys.py` writes `HostName` only when the server has `listen_ip`,
+`exit_ip` or `node_ip`, and emits the `<alias>_node` block only when `node_ip`
+is set.
 
 ## CLI transformation, SSH trust and validator limits (observed)
 
@@ -188,8 +225,10 @@ ordinary string is encrypted. Generation and export have different rules.
 `wg_keys.py` invokes wg genkey/pubkey; normalization accepts exact 44-character
 base64-style key or a single unique matching token from surrounding text.
 Invalid input raises without a key preview; `validate_keys.py` reports
-invalid input by location without including unparsed raw lines or underlying
-private-key exceptions. Tunnel CONF validator rejects empty/
+parse, empty and non-encrypted input by location without including unparsed
+raw lines; key-normalization and payload authentication failures propagate
+from materials/secrets without location and append only the library or
+normalizer error text, never key data. Tunnel CONF validator rejects empty/
 duplicate sections and options and lines outside the key/value grammar;
 requires expected section set and derives peer public keys. OpenVPN validator
 checks stored CA key/cert correspondence and CN; each inline leaf bundle is
@@ -207,6 +246,15 @@ known_hosts, UpdateHostKeys yes and StrictHostKeyChecking no. This is observed
 permissive host authentication, not a pinned-host-key security guarantee.
 `remote_exec.py` expands env/~ in ssh_key_dir; if generated config absent it
 falls back to ordinary SSH config. See [operations](operations.md).
+
+`validate_secrets.py#validate_encrypted_config_secrets` decrypts only strings
+that match a marker name and returns for other strings, so plaintext values
+pass; it recurses into list items and dict values and does not inspect dict
+keys. `validate_keys.py` skips router WG/AWG interfaces whose `private_key` is
+empty or absent, and `validate_server_tunnel_key_pair` requires a non-empty
+peer `PublicKey` without checking its value. `secrets_cli.py` reads
+`config.json` from the working directory and takes non-TTY stdin verbatim, so
+a trailing newline becomes part of the secret.
 
 ## Acceptance
 

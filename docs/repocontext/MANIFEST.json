@@ -64,24 +64,24 @@
                 "docs/repocontext/components/materials.md",
                 "docs/repocontext/components/operations.md"
             ],
-            "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Dead local variable removed in validate_tunnel_files.py; no behavior change. Historical owner evidence baseline retained.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "tools/generate_mesh.py": "11a2249caab610b54cab01b16226e1bfee65fef000a26f207c9e4f040d40c65c",
+                    "tools/generate_mesh.py": "d84a152628f000223e6bb959d4c9e0856d41917bd475e2929b3d125e1e82ce97",
                     "tools/generate_network.py": "91aac75f563c2098f5b7947f0980706ee4d193971993743152bcbfe16a3db489",
                     "tools/identifiers.py": "a97c8383e8be96310f43894e6ac3526b0855a9899397cdfe39eb2a1a67bb5a31",
                     "tools/link_alias_model.py": "e3dd6a6f54fff22ee80b54490ce496bc50128cdec3c05a3d2f32ae867cbfe101",
                     "tools/link_model.py": "03aa6e5269f6c5b86e6ac225bf49aa93b87a588310c31b896fb186e3880289e0",
                     "tools/net_model.py": "cd129dfa46b154b85d1fecd678e97b64ef254ccd6d2305365b63a4ff1dfa9c72",
-                    "tools/network_config.py": "5ad4747816cb9517e5741a12418a19b86ad29e4e0cca2deb5fd6c11ab13aaf98",
+                    "tools/network_config.py": "ab6e5e895994a486c7870ae25c51070426b06e6b6fa33b4419d261627f708a00",
                     "tools/stable_model.py": "76b05564698ad00e8ce54dc2be7b0b60f7e5a11baf64984c42bf83aeba91b99b",
                     "tools/tunnel_model.py": "00b5903ffa82c4667356723bd73a904bc0bb13df44f33f3bfac28a80f3464281",
                     "tools/validate_network.py": "19d2601ab32a346447fc94c93ff61f8c17401fb0694cc87926869775e343c5df",
                     "tools/validate_ports.py": "961405093d248ffac57b6cd8c147d1e95961e3f3ee43823a97b1fec39ac38b41",
-                    "tools/validate_tunnel_files.py": "ef101d93189187e861927d435c9cd077b2cf633fbb44dcedf566d986010c541c"
+                    "tools/validate_tunnel_files.py": "42f652ba2f9f2a2cdff3f83540eebe753a5bbdc0a633e035a80b5399b53dacba"
                 },
-                "scope": "owner paths; cross-owner claims require dependency revalidation"
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -109,18 +109,18 @@
                 "docs/repocontext/components/dns.md",
                 "docs/repocontext/components/provisioning.md"
             ],
-            "review_status": "partial",
-            "freshness": "Server material path change reviewed and tested on synthetic migration fixtures; historical owner evidence baseline retained. Full generation and target verification remain pending. See COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "routers/example/files/etc/init.d/exit-route": "858de934dedd2897abdfaf5d3ee7f9f83e79e79a6fd190abf38cc72bb06e007f",
-                    "routers/example/files/etc/scripts/exit-route.sh": "da329eb6661d7ab9ac58a4af707651ee72b6da42a0ba0737effed342d021103d",
+                    "templates/router/files/etc/init.d/exit-route": "858de934dedd2897abdfaf5d3ee7f9f83e79e79a6fd190abf38cc72bb06e007f",
+                    "templates/router/files/etc/scripts/exit-route.sh": "da329eb6661d7ab9ac58a4af707651ee72b6da42a0ba0737effed342d021103d",
                     "tools/config_exit_model.py": "43aef02493cfb00983c98fe2ac4c58b279db7802e5702f3e023955adc037722c",
-                    "tools/generate_exit.py": "8cab5c74a322467642fca17f3c21e4022a7e12b54cbc92efcac965e2009121c9",
+                    "tools/generate_exit.py": "60c6a06af11a5462486803109a2e1eb26d31dd5f233b3af5399394d4cd35806a",
                     "tools/generate_runtime.py": "2f332dbaeb27da7fe1c01ce85c67b76031ef8014d45b9467e92a4c90022df846",
                     "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b"
                 },
-                "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -153,24 +153,25 @@
                 "docs/repocontext/components/dns.md",
                 "docs/repocontext/components/exit.md",
                 "docs/repocontext/components/monitoring.md",
-                "docs/repocontext/components/provisioning.md"
+                "docs/repocontext/components/provisioning.md",
+                "docs/repocontext/components/server-deployment.md"
             ],
-            "review_status": "partial",
-            "freshness": "Material leftovers after user/group removal now stop generation; contract dependency on materials closure updated, checks recorded in COVERAGE.md. Historical owner evidence baseline retained. Access group names now reject reserved stock network names; checks recorded in COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "routers/example/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
-                    "tools/access_model.py": "0d31a200b4c343f8fe731bfb733e85d33c98a2f08ff7b754a43458f834a21dc0",
-                    "tools/awg_model.py": "9fdc5091a45f4ac1a42f93b3dcadb5d55feebc54fc8f7ed38e946ddd065be067",
+                    "templates/router/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
+                    "tools/access_model.py": "27057fe9426468b1057aa4264c36b73b56ce47b72ff283a29ef2eb65ba116b6d",
+                    "tools/awg_model.py": "e5118e3626c8d6f35f0a9852cd30a6bc2461e1b7701bce74af7180c369ae56ff",
                     "tools/config_dhcp_model.py": "62cfca30699b910e50ad617bdab75ae6a8452094976e2f7a9ad0914e4f91bd53",
-                    "tools/generate_access.py": "d14feef4d128bac5ebe6afeee64904ea21ad30fb7ace6008b0264d1455b744aa",
-                    "tools/generate_clients.py": "a6ff38d84f7a7ecadad22588eb05e13d0f44c2873411e7341b1aff623fcc9df1",
+                    "tools/generate_access.py": "86e1033bf6bbb1e20c468be6b011def77c9d94186e33c54f6d65216c0bd4e3cb",
+                    "tools/generate_clients.py": "3ba973f0684be75dc3191e90f2c24235a4cf82f0601ad58244c2288de7729184",
                     "tools/generate_dhcp.py": "1a690fbd38966f24c2f6c5c555fafa81bb9415c7ddd494e6f50a031b44b13720",
-                    "tools/openvpn_model.py": "60a2363ed7bf6168dc4ac35058208e74ae633544ebca1fc0c08bdc6a770b5f4d",
-                    "tools/validate_access.py": "37b13930c3582f764ea36e46e130eab736958735b0eda2dcf9a193a79a527770",
-                    "tools/validate_awg_helpers.py": "cf2cb30e84164cef9d49f39d52feeb4ebc175f31390117019192d0883e7b98b7"
+                    "tools/openvpn_model.py": "4149260d82042a3bed711044139306cf8cdcaa7031c41a264bb11448afa4fef9",
+                    "tools/validate_access.py": "dca6a956244319378af6072a05a588545a8b52a0510a757127d8cf3f2c29ae87",
+                    "tools/validate_awg_helpers.py": "1f7c17a74efc858f0b2bbe7369d45dc27388912cf964668a5190bfbcde508642"
                 },
-                "scope": "owner paths; cross-owner claims require dependency revalidation"
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -200,19 +201,19 @@
                 "docs/repocontext/components/monitoring.md",
                 "docs/repocontext/components/dns.md"
             ],
-            "review_status": "partial",
-            "freshness": "Scoped v2 transition review and current snapshot; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining scope. Unused local read assignment removed in validate_firewall.py; no behavior change. Historical owner evidence baseline retained.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "routers/example/files/etc/scripts/update-ipsets.sh": "651695fbffaf3b610e1ddbee242ab902e7c43bd8e3d6f47a7d4c256e33c52438",
-                    "servers/example/etc/awg-server.sh": "7799decde3facdb2f11d28b5d8bdd297a6d72644a0a3ce3583d9df4218d7f0fa",
-                    "servers/example/etc/systemd/system/exit-direct-guard.service": "e90b0c4cea86787830bf4d924b5f4614413be5de130199ee7e726e06af4f2960",
-                    "servers/example/etc/systemd/system/exit-direct-guard.timer": "a571241c750faee2919c47f898140f158bb95f18339d314b6357bb01192d9b5b",
+                    "templates/router/files/etc/scripts/update-ipsets.sh": "651695fbffaf3b610e1ddbee242ab902e7c43bd8e3d6f47a7d4c256e33c52438",
+                    "templates/server/etc/awg-server.sh": "7799decde3facdb2f11d28b5d8bdd297a6d72644a0a3ce3583d9df4218d7f0fa",
+                    "templates/server/etc/systemd/system/exit-direct-guard.service": "e90b0c4cea86787830bf4d924b5f4614413be5de130199ee7e726e06af4f2960",
+                    "templates/server/etc/systemd/system/exit-direct-guard.timer": "a571241c750faee2919c47f898140f158bb95f18339d314b6357bb01192d9b5b",
                     "tools/config_firewall_model.py": "313ed684870421a5fcead54d81ceaf757df4fded37c32ae781c54057edac73c8",
                     "tools/generate_firewall.py": "d6437417611bcba03c533e180fd8a2a49b7aa373fcce6aacd5019ae22fdf5bb2",
-                    "tools/validate_firewall.py": "330ebf46c8917c0417494aa4ef83d89532c4d87f1963c90e61e932b0d4b31d81"
+                    "tools/validate_firewall.py": "4358912c8da05678a5bc55d717f49ced269cc14f5b71deb4a2fca70236d3ff9b"
                 },
-                "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -237,16 +238,16 @@
                 "docs/repocontext/components/firewall.md",
                 "docs/repocontext/components/provisioning.md"
             ],
-            "review_status": "partial",
-            "freshness": "Scoped v2 transition review and current snapshot; historical owner evidence baseline retained. See COVERAGE.md for executed checks and remaining scope.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "routers/example/files/etc/config/https-dns-proxy": "51a83fe7d66274d472e7ea3677e6dbd973858c38e0195e331d678b2bf9e5a3e2",
-                    "routers/example/files/etc/init.d/dns-failover": "cfc1e783392961ee40fd606b4c6e8dda4c00e4346638e2953fceb96afdcabb8b",
-                    "routers/example/files/etc/scripts/dns-failover.sh": "a5530cb6a65f986d660981c7d30a1eb97f8b23c96a11ce6fed5011b9533ec1e2",
+                    "templates/router/files/etc/config/https-dns-proxy": "51a83fe7d66274d472e7ea3677e6dbd973858c38e0195e331d678b2bf9e5a3e2",
+                    "templates/router/files/etc/init.d/dns-failover": "cfc1e783392961ee40fd606b4c6e8dda4c00e4346638e2953fceb96afdcabb8b",
+                    "templates/router/files/etc/scripts/dns-failover.sh": "a5530cb6a65f986d660981c7d30a1eb97f8b23c96a11ce6fed5011b9533ec1e2",
                     "tools/country_domains.py": "582f99f2aa1b120c7af9c4f9f34af3d8f958355645c2291597187cd1e3457079"
                 },
-                "scope": "owner paths; cross-owner claims require dependency revalidation"
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -310,48 +311,44 @@
                 "docs/repocontext/components/operations.md",
                 "docs/repocontext/components/monitoring.md"
             ],
-            "review_status": "partial",
-            "freshness": "Generation path now validates the whole material tree before output cleanup; positive generation and extra-path rejection checks are recorded in COVERAGE.md. Historical owner evidence baseline retained. tools/default.py gained host-state constants and .gitignore dropped dead local state rules; the provisioning claims that reference them were rechecked statically and are unaffected. Release or cached APK identity and generated router package directories are now validated; contract and checks recorded in COVERAGE.md. Historical owner evidence baseline retained. Access group names are now checked against reserved stock network names; checks recorded in COVERAGE.md. Example config and build-script version references moved to 25.12.7; Spine02 snapshot retained. Full example generation, artifact validation and 9-router image build passed with a temporary all-25.12.7 Spine02 override because snapshot packages are not built; checks recorded in COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    ".gitignore": "b8b5e2feff6f04c963358f2e9c7937e2fcd9db5a8f386767e49548d60f953d0d",
+                    ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
                     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
-                    "build_router_images.py": "e99fae0a4e29de0d9eaafa8a572dcbaa32d9002fb07b6e5c74ae1c9178ed4fb0",
-                    "config.json": "0b7b71a4c0474f15a08d2fc4a1467ca8e13fdb8f3a49386504f9d26de21694eb",
-                    "generate_configs.py": "2a56343bce70c550dd4e2a55b91df3d43130437935c89379f986b9fa4c99154b",
-                    "routers/example/files/etc/crontabs/root": "a92915f7c479e4c7e4ae14ed7d3205dd24a39d43a5cb43d364a3be1e2ffbc38b",
-                    "routers/example/files/etc/uci-defaults/99-firstboot-custom": "aa3e2978e7c224193ffca6af26a0c977da5e5e9be3ab2cb57092f03d4d07673a",
+                    "config.json": "8e952547fb4b79ffdfd5409965d0bf9f20c5e21a90fd05d51f8e6988bd0b8d99",
+                    "scripts/build_router_images.py": "1718ced6642faebee6a2315a26758064fd0cd216d20088e77cd14beda65ffe16",
+                    "scripts/generate_configs.py": "25a7059cefa61bf52705b4056b71d760fcb7691995a2a322802786ebda996704",
+                    "scripts/migrate_layout.py": "954b01f249cfcabc4176e33d6e9a57180c85cecfd7a9166f992cdb4ed2bbe874",
+                    "scripts/upgrade_routers.py": "ff0d9f5de8c497393c49e064ef7cd112a8136082bc5aa5438646464cb6277552",
+                    "templates/router/files/etc/crontabs/root": "a92915f7c479e4c7e4ae14ed7d3205dd24a39d43a5cb43d364a3be1e2ffbc38b",
+                    "templates/router/files/etc/uci-defaults/97-owmb-defaults": "7ecd7961fb99fbc581200b9a82a94a8571e393b3d6dc5e47c053290ef5411080",
                     "tools/__init__.py": "4a0688b4332b45db1eec45066acf5bc56c709190c1145c6915405de9d0884b4a",
                     "tools/change_report.py": "60cffa6d536fe902bbc49b202fb960b4e5abc1564e49cc2fb56aff73ed4d689e",
-                    "tools/check_config_coverage.py": "d7b86c697bedc284b32fe6d0c41d55b7b3a96f3bcf4f48369cb0ffa8e78341ca",
-                    "tools/clean_generated.py": "9c6a2b21ca254ff07fa23ade37598726e6835cbe3df1925b9c8fb934ee605508",
-                    "tools/config_builder.py": "4f60acc688f0380de7cd0b67a0e96654ea6f0c4a23a8d0eda1a60b2499a7d66f",
-                    "tools/config_io.py": "3c3ad2c25a1eae0ddc1cf854470ac3240dcb1e47d065e87eef77ba54cd09e276",
-                    "tools/config_loaders.py": "d21e7a0f429d97a555c0a804a52bd5ab3b529aaac8a6244a115b5a316cb1354a",
-                    "tools/config_model.py": "66c6320b8da7fe31ee839a8df321561230e0dae0df64500e599ee47c9869b224",
-                    "tools/config_schema.py": "f94db38546366da6751f63c853c217c54a14a47a25c3c6a814ddd2432e948818",
-                    "tools/default.py": "c33350828a3a6154852d7c6506de132b55c290e367f200a80611dd4e0e62f764",
+                    "tools/check_config_coverage.py": "f2c0dfbcfd9dba0c3921895162dd106080172150d31bad6bb358a05303b26d5b",
+                    "tools/config_builder.py": "939b470f2c4fbdac9728980d8af8e9b5855e01dd4e0c713a13cb4d0176c1109f",
+                    "tools/config_io.py": "116ad109614a69e88210db2e5f13159e6e45a89b8884af94433a4a39f25488d5",
+                    "tools/config_loaders.py": "dc9da9178d5b3cbb4cbebc2582c556d9b6e775563c032e68a4b9276eaaf74ee2",
+                    "tools/config_model.py": "bb4e3b2c59fab3e6b5feea4e721c1deebc3500a5e640b532521f1e57efdfafbf",
+                    "tools/config_schema.py": "c894aec14a3179b3f9946408879c3f6c2fc914279427d31e9310bdb72f37f82b",
+                    "tools/default.py": "fa49471bddfadffa62656502f212013d1d95f183bbabad0bbc7e3c38d9e7b700",
                     "tools/downloads.py": "acf3ebfe47563cbaf8257762a715a0a07b5c689ff06636931fd29d61bd57529f",
-                    "tools/file_ops.py": "a338e1af83e0e75f6d13622be157afe18ca109ad2bbc18dc9879b7b9d83b34a6",
-                    "tools/generate.py": "b135a31b99ecf08bbf9f22fe1562b06a258bd450ec81827843dd2fafcfc2e1f2",
-                    "tools/generate_router_misc.py": "a27026157c5849181493aba04208ebd99a322c350482e3a37e8f4c6aafa46e1a",
-                    "tools/generated_files.py": "62e35e23180d20d84d60fd674cd11a535c8b4281c4dbe2e0927d324d47019900",
+                    "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
+                    "tools/generate.py": "da54357dcb53882fc7cf918d619efe6ce6a0a2ab42e8bf38997484054de25523",
+                    "tools/generate_router_misc.py": "90ec7856c01258d38e5ee660632551b2d7f37d895cf8a4daa7891e6651dfce99",
+                    "tools/generated_files.py": "d33a7b77805ff2978d48b1c9becd8c58bd2c701050ee55a53b07daad34de1d87",
                     "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
-                    "tools/layout.py": "24c06336358bd8e99acf247833ba785272867058861d3387929e8849360381ce",
-                    "tools/managed_blocks.py": "bf84744b23e0cf2c643f6886dd0928f6aabf5a5c387b9a9692de5fae17f4e3c7",
+                    "tools/layout.py": "6d1d9502801bc147d771378f85d453b8c2b9d352c9657bdc10cd3acc717f5e3d",
                     "tools/package_model.py": "2ccd1f2551b4d7ed6503002f062e018d24408a16ca54b15f705053c4fce8d606",
-                    "tools/packages.py": "19c15d5c4f301e50e6d00a3b7e5608233536c555f22171b1c9d29fe2d951c560",
-                    "tools/show_unmanaged.py": "16e48274e5a5505195eb88d707ec521541ef6e5ea17082c66b235f3718ac9e2a",
-                    "tools/show_unmanaged_collect.py": "86d897ed169c3320e5d2d350723b93870dcbfd4c8c330b19b8e55f885ebcc635",
-                    "tools/sync_rules.py": "d38feacea91db938094db12846ef0ab32b088c098088e082fd9ce9d993b97a0d",
-                    "tools/uci.py": "aebcd27f6fd283410f171d5f1266179fadd754314d81da8a3442b56bb75917ef",
-                    "tools/validate.py": "2aeeaff253c0750b2bcaece8e5e634a5b3e4b62cfe15b7dcb1b4856ba3785ee4",
+                    "tools/packages.py": "e2db7f0ff7c199d0d8fce2ce493c22fd58ac6f35ab1f5b0e05956f8c8e98e597",
+                    "tools/uci.py": "e33d05f79b2b4583b8406c54006bd7ab8a5d06570a4ec62d7ba4278412ebc2b0",
+                    "tools/validate.py": "da73a219135489a81f6adc830567536dd28e523faf80252e403d8cae2fc6d7d0",
                     "tools/validate_context.py": "3e3c97e14d3fa261835bbd35b9cfc1bb8a1a805a470762d29c4df5a7374a2093",
                     "tools/validate_router_files.py": "5d442a547f5260c6b66592d95450978d9f85baf7107636f4c0d88ee5148139b1",
-                    "tools/validate_runtime_files.py": "f2b17a009ee225144ddb15d3d1300f7a6adc64d1ef0d316aaad45e51a18b6189",
-                    "upgrade_routers.py": "53a8efaa1c667f0f9e8c72f68bb3414114b9a2747ada3701376d32da1f7215ef"
+                    "tools/validate_runtime_files.py": "f2b17a009ee225144ddb15d3d1300f7a6adc64d1ef0d316aaad45e51a18b6189"
                 },
-                "scope": "Changed owner paths statically reviewed and targeted offline checks; unchanged path baselines retained."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -383,20 +380,20 @@
                 "docs/repocontext/components/operations.md",
                 "docs/repocontext/components/provisioning.md"
             ],
-            "review_status": "partial",
-            "freshness": "Scoped iperf3 activation and owned timer checks reviewed and tested with mocked system commands. Historical owner evidence baseline retained; live deployment remains unverified. See COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "deploy_servers.py": "f2c9b7e3149d8ebf5ae055df69d97d3cb3b6776dfbe85e1dccfbc961af16e0d6",
-                    "servers/example/etc/openwrt-mesh/packages.txt": "e4b3d892483c79aa2ef57843ca0c320c8a8dc7baa41bc9b11d483bb6e0b76c4c",
-                    "servers/example/etc/openwrt-mesh/versions.env": "d2a38776440ef38d676aa06513092779f1f0179e8faf3ff9feee22d4ac3c3573",
-                    "servers/example/etc/systemd/system/awg-server-network.service": "25d066eafe648e0b7100af148dbfdf19f822a41ae45612d7bf191619f8e65aa4",
-                    "servers/example/root/deploy.sh": "07ce124a046b086f8b583670648e0f0ec5a24209252053a8ab3576992872a230",
-                    "servers/example/root/prepare-server.sh": "17d56296b6bf671792256eb49afec03f6bff1208131d87ee1e2d5efaaae53538",
-                    "tools/generate_server_runtime.py": "3cc8f134560a19eee58b4b05f28e7215678e842a77b267678ff81c19836a8bae",
-                    "tools/server_deploy_guard.py": "d14266bcb988a0d7ace928295cf435998c4dec1f0f9b2dedf376c9cb3379def3"
+                    "scripts/deploy_servers.py": "f108c9270aa35548754754fbd9be3ad65d948b364ba4cc3a83adc5ea65c00bb4",
+                    "templates/server/etc/openwrt-mesh/packages.txt": "e4b3d892483c79aa2ef57843ca0c320c8a8dc7baa41bc9b11d483bb6e0b76c4c",
+                    "templates/server/etc/openwrt-mesh/versions.env": "d2a38776440ef38d676aa06513092779f1f0179e8faf3ff9feee22d4ac3c3573",
+                    "templates/server/etc/systemd/system/awg-server-network.service": "25d066eafe648e0b7100af148dbfdf19f822a41ae45612d7bf191619f8e65aa4",
+                    "templates/server/root/deploy.sh": "cd9976a28355e544700331234735b2ac1e74d802f3bb01c81da268892002035e",
+                    "templates/server/root/prepare-server.sh": "17d56296b6bf671792256eb49afec03f6bff1208131d87ee1e2d5efaaae53538",
+                    "tools/generate_server_runtime.py": "2b736adc4000d030caceae650595f1727e21b2210530b2e13c523adcd3211265",
+                    "tools/server_deploy_guard.py": "364bdbb27f552cb39540e5307abdce5b0367c6b58e0ed0fe01be127e09858a76"
                 },
-                "scope": "Changed owner paths statically reviewed and targeted offline checks; unchanged path baselines retained."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -430,21 +427,21 @@
                 "docs/repocontext/components/access.md",
                 "docs/repocontext/components/server-deployment.md"
             ],
-            "review_status": "partial",
-            "freshness": "Unexpected material path closure added; full-tree validation verified with positive and negative generation checks, documented in COVERAGE.md. Historical owner evidence baseline retained; target/runtime scope remains unverified. Generated WG/AWG private-key fields now require OWMB_ENC_MATERIAL_V1 markers during validation; checks recorded in COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "tools/ensure_ssh_keys.py": "ce330739aa57804847dd3b9f40a6970eb2c32bb2257a09ed680a236afb4e4451",
-                    "tools/materials.py": "9a00d8b949fd648255dda9e16508ff0180ae29ed5be381841d3a62f06770d8b9",
+                    "tools/ensure_ssh_keys.py": "ca4d678c7263bbeca9e72837afe93baa903dde572dee110bd6e86ff44e435a08",
+                    "tools/materials.py": "d7ade311520f5d81847864173228f8eb4a03f4d55f64516c66f52b670c93d423",
                     "tools/openvpn_pki.py": "caebf13a798b04c185e5f2f605a918cdd0d3c24033c799635e3621896fadd167",
-                    "tools/secrets.py": "1b09508742c18a625eb764febf7514f1f1994ae239919e58ea75931de1860059",
-                    "tools/secrets_cli.py": "33b2eb5a42541999004e0c8007d47f99a7adc259b11be57e2c3d733af68966f1",
+                    "tools/secrets.py": "9ef8e3e3b91557874c1f73de51fa8942a605e07e4a393eecfbaed9432a9db083",
+                    "tools/secrets_cli.py": "7dd03bdaed7c37e937e28afe82fe5b276d3f4b3b91a7f810131b007355d91bbe",
                     "tools/ssh_keys.py": "77323dbf731c3c9fbcc7dd58c7429bdc267950e8b2200a7f544e324787e86251",
-                    "tools/validate_keys.py": "1bc187250149fc1d6afe635459f3ea1b383faa462a553b4e3a52aa24cd1d1f13",
+                    "tools/validate_keys.py": "9910fb9e0f5017102c7e83f5628852cac96a36cfdc64d8846856807d686f9375",
                     "tools/validate_secrets.py": "ee7bbc89ba23d1b23300f8fbb7ce3e11fb664b69d40c42b59c1607b96b3f2c58",
-                    "tools/wg_keys.py": "108e8c6e1ed75dfb07c46d7e134f1cb17bd5a9394c7a70fa5126eb1a0dba9bb2"
+                    "tools/wg_keys.py": "fad1ce91223bd1162ae2904fccaa7bac9a479d775036f88bd2d74e2f71fa4418"
                 },
-                "scope": "owner paths; cross-owner claims require dependency revalidation"
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -479,11 +476,10 @@
                 "docs/repocontext/components/operations.md",
                 "docs/repocontext/components/provisioning.md"
             ],
-            "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. Collector gzip streaming, idle timeout, progress and transaction behavior reviewed and tested in isolation; historical baseline retained. See COVERAGE.md. Host state moved to $OWMB_STATE_DIR outside the repository and optional user services added; changed paths statically revalidated and checked in isolation; stale baseline key start-grafana.sh replaced by grafana/start.sh. See COVERAGE.md. Anonymous Viewer access enabled in the Grafana compose file and checked in a throwaway container; see COVERAGE.md. Device Traffic gained per-EXIT top download tables; queries checked against the operator database and the running datasource plugin. See COVERAGE.md. The subnet table query was rewritten after a 43 s plan; see COVERAGE.md. The Device Traffic top tables rank by peak download speed; see COVERAGE.md. Dashboards show config-derived names from ip_names and subnet_names; see COVERAGE.md. Access user names lost the (access) suffix and device tables gained a Subnet column; see COVERAGE.md. EXIT sample status also shows First sample UTC; see COVERAGE.md.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "collect_traffic.py": "50bf9efd6494b3192f0c10cf11f6e2d5de0e6e925ef7eb8f6fad559e14723bc0",
                     "grafana/compose.yaml": "9a06223053f653de4d76768497b624d7e083cb7832287a493ea5b62412f154e8",
                     "grafana/dashboards/01-mesh-overview.json": "7ec999e84a074a239385b3c554f3dbda851ab3af216bea0ac21127163b10bbc4",
                     "grafana/dashboards/02-exit-details.json": "156b305c4625fe58c502a68577eadd7004beea60f135d367f6591fb4a78925b4",
@@ -493,13 +489,13 @@
                     "grafana/start.sh": "b92ac64b493f734c7426d99e19620baf58f127065bb70060442a83093eb00888",
                     "scripts/collect_traffic.py": "2816630ad61650339c22dda7d52f5ec8c11b7c8fca4b701f197de3cce44a12b0",
                     "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
-                    "servers/example/etc/systemd/system/mesh-traffic.service": "68decadb14817ba7462c556937794e69696c14e409902193713bd3b1a5002f10",
-                    "servers/example/etc/systemd/system/mesh-traffic.timer": "58a3003e92a3f4618f53ee19ba966d1b787b5b062c89b6771a0ca3e6aba5b6ff",
-                    "servers/example/etc/traffic-monitor.sh": "5fe6c9a659f703622d50e5e5886f284cf48f632683b03e9f5b1c96ed533e4179",
+                    "templates/server/etc/systemd/system/mesh-traffic.service": "68decadb14817ba7462c556937794e69696c14e409902193713bd3b1a5002f10",
+                    "templates/server/etc/systemd/system/mesh-traffic.timer": "58a3003e92a3f4618f53ee19ba966d1b787b5b062c89b6771a0ca3e6aba5b6ff",
+                    "templates/server/etc/traffic-monitor.sh": "5fe6c9a659f703622d50e5e5886f284cf48f632683b03e9f5b1c96ed533e4179",
                     "tools/traffic.py": "e67ff269468d7db4256f97a625d7442e13634cc76169cf852b324ac4ff6c058e",
                     "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
                 },
-                "scope": "Owner paths; targeted static revalidation of changed-source contracts; cross-owner claims require dependency revalidation."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         },
         {
@@ -552,18 +548,18 @@
                 "docs/repocontext/components/provisioning.md",
                 "docs/repocontext/components/materials.md"
             ],
-            "review_status": "partial",
-            "freshness": "Source bytes changed during formatting; static comparison found formatting/import order changes only. Historical owner evidence baseline retained; full semantic revalidation remains pending. See COVERAGE.md. Server activation dependency change reviewed for listener and timer semantics; see COVERAGE.md. The tools/default.py path sentence now excludes the host state directory; static recheck only. Dead local variable removed in topology_svg.py; no behavior change. Historical owner evidence baseline retained.",
+            "review_status": "reviewed",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "collect_link_speeds.py": "dcc9a27519731e7045d30b3e207f5066cae20ba2d72ab1c85ce37fa109e72ef5",
-                    "render_topology_2d.py": "97d17042d13bc6a7a8ce84c37d86749d461a7fb7093bf9f11d81219d5e348ee9",
-                    "render_topology_3d.py": "fc49f34d7bf849af8e714a9e88824387372c7b115044777db13480e283db0391",
-                    "routers/example/files/etc/init.d/iperf3-server": "e91f2c5edf174f63c83c7208f3fac989be4c2ed44feb3583c0288572c976ced0",
-                    "routers/example/files/etc/init.d/ping-reboot": "6f3c5d1e7bfbe4c3357c32a344794b0aa9ebfb112b07e6ebfb2927aa6e4a2521",
-                    "routers/example/files/etc/scripts/ping-reboot.sh": "60c2097fae986838745842a7d9b44111734febf3f5c713e2e7b2a81967ecf660",
-                    "run_routers.py": "4d5515756a658d41335833117e500190c5eb7879cd45a9e1a673656d386fc052",
-                    "run_servers.py": "84d6c7b153e3905e9e712e1954e2a86c4a05eff6e822fc1021a2ab1ea288f6c3",
+                    "scripts/collect_link_speeds.py": "20341478e5916f4992f629390e35e728bd18f04619229696733601d6f2ff614b",
+                    "scripts/render_topology_2d.py": "9e0732404b31dc61b993f6a97eafa4f7cac136ca6feaa8c032faf05d83553693",
+                    "scripts/render_topology_3d.py": "a11218bc7a5f56d977fc68137b19bf7e034ca240fd203f0091ba865405fa0c68",
+                    "scripts/run_routers.py": "a7835857ae852e8372f693e55175a18769205e7758cd0b577efb9b2ad55437ff",
+                    "scripts/run_servers.py": "3f95d0a5832899048d43e3addf14beec11d95ed72c2dabe3d1ced9b992604fbf",
+                    "templates/router/files/etc/init.d/iperf3-server": "e91f2c5edf174f63c83c7208f3fac989be4c2ed44feb3583c0288572c976ced0",
+                    "templates/router/files/etc/init.d/ping-reboot": "6f3c5d1e7bfbe4c3357c32a344794b0aa9ebfb112b07e6ebfb2927aa6e4a2521",
+                    "templates/router/files/etc/scripts/ping-reboot.sh": "60c2097fae986838745842a7d9b44111734febf3f5c713e2e7b2a81967ecf660",
                     "tools/cli_common.py": "d3106ce52ca6054fa47c430b27471610e5eec4d507033dea04dcf9c118cdb1f7",
                     "tools/link_speed_model.py": "95d3009795c577eab10abb1f667f7bfa61e38a717bebf1731e2818c3e78de2b4",
                     "tools/process.py": "988042d33dfb3a6a10ab0a9a20373838d187c620ad0857392c7eb1f8ca36da06",
@@ -575,18 +571,18 @@
                     "tools/topology-3d-template.html": "b829140a8ed28b7b4d4ce82c76ca268efb490b86b2000d4983ab14d1c4d826a5",
                     "tools/topology_2d_layout.py": "1640bdca2ad5747d56961aa194dff06c7b6f829f268de445d96034a48931b1b6",
                     "tools/topology_2d_page.py": "02e39264c0663699dbb67ee2d2999da9ddf9c40d1af9c767e2937e2a9207659b",
-                    "tools/topology_3d_graph.py": "b85537ec9da06ffe7afefa87dcb50a3e1814db0cd8a02f86212ccb6560988839",
+                    "tools/topology_3d_graph.py": "045e6786a82c2953c1dfd3aef317df6fed94f0e107ecb444c2cbedde2b0f77df",
                     "tools/topology_3d_page.py": "f58da7a3d49137ab096a32049ebedadd6da064b30f407290ca74e0b6a6504142",
-                    "tools/topology_cli.py": "d8a3df9e7e5c10b6fa282a50bb52634b48cf7b9a40964a3d5a328a7960d32339",
+                    "tools/topology_cli.py": "8d9f37efe9df2264907116bf64b1df554d2f0934fd20791b5263388dbf048786",
                     "tools/topology_data.py": "1fbd462a66cce56b9ecf13d14f535d89a74a7f579d1e73808eaae88661528be9",
                     "tools/topology_index.py": "bb41891f91241f9b61e5bfdf9e896cf020ec123a4d067c7813ab245ceebb0d9d",
                     "tools/topology_metrics.py": "988e5a5e741ad93fdc0de0cb5fc7f4c85b215fdf73101f8f17f31779c02fe0dd",
-                    "tools/topology_svg.py": "ba42bfcd4eaac03b5893d2fa779f30d2be6f31da42bbcfb201f89664182a59e5",
+                    "tools/topology_svg.py": "2e0d6923c2949bffc005b8ee7ec8ddb1c3f68222dc846d16ba9b465b2f3814f1",
                     "tools/topology_svg_colors.py": "eeb802af8ae32c3d6980a00a55488ba4415e53251870a2a187736e2b4795000f",
                     "tools/topology_svg_geometry.py": "da8803c17f045e20d28bb89d84ee3334d8a01edbabc3f055f10c7838c29f9892",
                     "tools/topology_svg_theme.py": "665e2166e3d4520b906ef1528f985b34b16ff2b00438ea173e1218bc66cf63f0"
                 },
-                "scope": "owner paths; cross-owner claims require dependency revalidation"
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
             }
         }
     ],
@@ -725,6 +721,6 @@
         "scripts/install_monitoring_services.py": "b76bada58c59c6ada07b50e0427a51ad76043cec58687e574fcfa6dee841b443",
         "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after the OpenWrt 25.12.7 example version bump, Access reserved-name validation and generated-key marker validation. Example generation, artifact validation and image builds were executed with a temporary Spine02 25.12.7 override; snapshot-version generation remains unverified. Historical owner evidence baselines remain distinct. See COVERAGE.md.",
-    "review_status": "partial"
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after the OpenWrt 25.12.7 example version bump, Access reserved-name validation and generated-key marker validation. Example generation, artifact validation and image builds were executed with a temporary Spine02 25.12.7 override; snapshot-version generation remains unverified. Historical owner evidence baselines remain distinct. See COVERAGE.md. review_status 'reviewed' means static semantic revalidation of every owned path and material claim on this snapshot; runtime, target, generated and private evidence remain as recorded in COVERAGE.md.",
+    "review_status": "reviewed"
 }

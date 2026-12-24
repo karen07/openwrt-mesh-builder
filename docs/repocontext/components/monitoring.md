@@ -23,11 +23,26 @@ AWG/IPIP overhead. /16 set storage does not widen allowed client subnets.
 
 `templates/server/etc/traffic-monitor.sh#prepare` clears ready, creates new
 sets in temporary names, populates entire bitmap, then renames; never re-add
-live entries (may reset counters). /run/mesh-traffic/{ready,epoch,ranges}
-gates sampling. Epoch changes if ready absent, sets created or ranges change.
+live entries (may reset counters). `ready` under /run/mesh-traffic gates
+sampling; `epoch` is recorded in each frame and `ranges` is compared only by
+`prepare`. Epoch changes if ready absent, sets created or ranges change.
 Network-down removes ready; repeat deploy can begin a new epoch even when
 counter values survive. Accounting failure must not stop forwarding;
 filter can omit accounting and sampling skips without ready.
+
+`mesh-traffic.service` is a oneshot with `TimeoutStartSec=45` and
+`PartOf`/`Requisite`/`After=owmb-mesh.target`; `mesh-traffic.timer` runs it
+minutely with `AccuracySec=1s`, is `PartOf=owmb-mesh.target` and enabled for
+`timers.target`. Sampling therefore stops with the target and is cut at 45 s; a
+cut sample can leave its `.sample.XXXXXX` directory, because the EXIT trap is
+not guaranteed to run on signal termination and retention deletes only
+`*.tsv.gz`.
+
+`traffic-monitor.sh` runs with `set -eu`, sources `/etc/awg-server.env` and
+sets `umask 077`. `prepare` returns 1 when `TRAFFIC_RANGES` is empty; `sample`
+aborts through `${ROUTE_PROBE_IP:?}` when that variable is unset or empty;
+`history` fails the whole response on the first unreadable file and exits 2 for
+a non-numeric argument; an unknown subcommand exits 2.
 
 ## Snapshot and history protocol (observed)
 
@@ -83,8 +98,9 @@ boot/epoch, IPv4, tx/rx, nonnegative counters; incomplete frame rejected.
 (exit,ts) ignored, not corrected; duplicate new counter/metric PK or malformed
 later frame rolls back earlier new frames. No raw-table FK; importer maintains
 correspondence. Schema samples/counters/metrics with intervals, traffic_rates,
-metric_rates, active_ips, host_health views. /24 derived from IP, not hardcoded
-prefix. Snapshot is not an interval measurement.
+metric_rates, active_ips, host_health views. The /24 subnet is computed from
+each client IP with a fixed /24 prefix literal in `snapshots`. Snapshot is not
+an interval measurement.
 
 `traffic_rates`: same EXIT, adjacent ordered snapshots, same boot and epoch,
 positive seconds and nonnegative differences. Prior absent counter means
@@ -94,6 +110,15 @@ pps=packets/seconds. `metric_rates` CPU/WAN counters require same boot (not
 epoch), nonnegative delta; RAM/conntrack gauges. `host_health` uses rate ratios
 for CPU/softirq and gauge ratios for RAM/conntrack, WAN bytes converted to bps.
 Do not equate WAN RX/TX with client RX/TX or sum unsynchronized rates blindly.
+
+The collector sets `os.umask(0o077)` before creating the database directory and
+file. The history size header must be digits within 20 bytes, a body larger
+than the announced size aborts the attempt, and an incomplete transfer is
+rejected; failure text carries up to 4 KiB of SSH stderr. Progress renders every
+0.5 s on a TTY and every 10 s otherwise, with failures on stderr. `CONFIG_PATH`
+is working-directory relative, so the collector must run from the repository
+root; the optional unit sets `WorkingDirectory`. An unknown `--servers` name is
+fatal.
 
 ## Display names for addresses
 
@@ -109,6 +134,10 @@ Dashboards LEFT JOIN the tables and show a name column beside the raw IP/CIDR
 column; device tables also show the Subnet name; the raw column keeps the data link. The subnet and ip variables return
 `__text` and `__value` columns, so the picker shows names while filters keep
 raw values.
+
+`traffic_names.py#name_rows` assigns router gateway, Access user and DHCP host
+labels into one map, so a later DHCP host overrides an earlier Access user or
+router gateway label for the same IP.
 
 ## Import edge cases and schema evolution
 
@@ -165,12 +194,24 @@ subnet/IP, selected EXITs (queryparam format supports multi/All), and absolute
 time bounds. Subnet links set IP=All; device links from Overview/EXIT Details
 set subnet=All. Selected devices in Device Traffic preserve EXIT and subnet
 selection while selecting the clicked IP. Device Traffic repeats Top devices
-by speed and Top subnets by speed per EXIT below the bandwidth graph: top 20
-by peak download rate within the selected range and the EXIT/subnet/IP
+by speed and Top subnets by speed across the selected EXITs below the
+bandwidth graph: top 20 by peak download rate within the selected range and
+the EXIT/subnet/IP
 filters, where peak is the highest interval rate and Avg divides rx bytes by
 the seconds of the intervals with traffic; device links keep subnet
 selection, subnet links set IP=All. Header links keep time but reset
 filters. Overview count stats use zero decimal places. No SQL/schema changes.
+
+The provisioned provider is `OpenWrt Mesh` in folder `OpenWrt Mesh` with
+`disableDeletion: false`, `allowUiUpdates: false` and
+`updateIntervalSeconds: 60`, so UI edits to provisioned dashboards are not
+persisted. The datasource `Mesh Traffic` is `access: proxy`, `isDefault: true`,
+`editable: false` and reads `/mesh/traffic.sqlite` with `mode=ro` and
+`attachLimit: 0`; the home dashboard is
+`/mesh-dashboards/01-mesh-overview.json`. All three dashboards are
+`editable: false` with browser timezone; the Overview and Device Traffic `exit`
+variables are multi-select with All, while EXIT Details uses a single-select
+`exit` without All.
 
 ## Optional host services
 
@@ -188,6 +229,12 @@ linger the units start at first login, not at boot. A failed Grafana start
 leaves the enabled collector in place. Removal is manual: disable --now,
 delete both unit files, daemon-reload. `grafana/start.sh` itself neither
 installs nor starts the collector.
+
+`install_monitoring_services.py` quotes `ExecStart` paths with `%` doubled and
+refuses a repository path with leading or trailing whitespace or non-printable
+characters; an unreadable or non-UTF-8 unit counts as differing; the user
+manager must report `running`, `degraded` or `starting`; both units are
+`WantedBy=default.target` with `Restart=on-failure` and `RestartSec=30s`.
 
 ## Producer failure and dashboard query correspondence (observed)
 

@@ -2,17 +2,43 @@
 
 ## Required ownership and access
 
-Route presence is not authorization. OpenWrt per-device policy precedes global
-IPv4 policy, with main/direct and strict guard as specified in [exit](exit.md).
-`generate_firewall.py`, `config_firewall_model.py`, `validate_firewall.py`
-create zones only for present interfaces: Mesh, Exit, ExitIPIP, TrustedAccess,
-TransitAccess; LAN/WAN separate. ACLs allow specific remote routers and LANs;
-trusted local input differs from transit DNS-only exception. `firewall_part`
-is generated; exit-route owns its dynamic rules.
+Route presence is not authorization. OpenWrt per-device policy overrides global
+IPv4 policy through the mark, with main/direct and strict guard as specified in
+[exit](exit.md). `generate_firewall.py` creates zones only for present
+interfaces: Mesh, Exit, ExitIPIP, TrustedAccess, TransitAccess; LAN/WAN
+separate. `validate_firewall.py` checks those zones and rules;
+`config_firewall_model.py` creates no zones and only expands `all` targets and
+builds rule names. ACLs allow specific remote routers and LANs; trusted local
+input differs from transit DNS-only exception. `firewall_part` is generated;
+exit-route owns its dynamic rules.
+
+Observed platform behavior (fw4, OpenWrt SNAPSHOT r39606): zone MARK rules run
+in `mangle_prerouting`, zone rules and forwarding jumps run in `forward_<zone>`,
+and a zone chain reached by `jump` returns to the base `forward` chain when no
+rule matches, which ends in `handle_reject`. A zone pair without a
+`config forwarding` entry is therefore rejected, and `allow_to_lan` rules are
+restrictive rather than additive. Verified in a container on the generated
+`firewall_part` for Spine01 with zone interfaces bound as devices; the
+project's target release and device-level behavior are outside this
+repository's evidence.
 
 Linux operates in shared host namespace, not a separate security sandbox.
 Preserve foreign rules, policies, services and files; preflight collisions
 before stopping owned network. See [server-deployment](server-deployment.md).
+
+## Generated OpenWrt rule inventory (observed)
+
+Beyond zones and ACL rules, `generate_firewall.py` emits, for present zones
+only: overlay input `Allow-Babel-<zone>` UDP 6696 and `Allow-Iperf-<zone>`
+TCP/UDP 5201 for Mesh and Exit; WAN listeners `Allow-Mesh-<target>` for each
+mesh link and `Allow-Exit-Reverse-<hub>` for each EXIT reverse listener on
+routers that are mesh hubs, plus `Allow-<group>` for every Access group (TCP
+for OpenVPN, else UDP); the forwarding matrix LAN to ExitIPIP/Exit/Mesh, Mesh
+to Exit, Exit to Mesh, TrustedAccess to LAN/Mesh/Exit/ExitIPIP/WAN and
+TransitAccess to Mesh/Exit/ExitIPIP/WAN; and ipsets `main` and `direct` as
+IPv4 `dest_net` sets loading `/etc/ipsets/main.txt` and `/etc/ipsets/direct.txt`
+with timeout 0 and counters 0. Emitted order is global mark and drop rules,
+then per-device rules, then the final main MARK.
 
 ## Linux generated predicates
 
@@ -62,7 +88,11 @@ exceptions from EXIT_DIRECT_STATIC_IPSETS belong to main.txt, not direct.txt. Ro
 and server env consume same generated policy. `awg-server.sh#restore_ipset`
 requires both nonempty files, stages \_next sets, swaps, destroys old; main
 and direct swap separately. Normal refresh does not rebuild FORWARD.
-exit-direct-guard.service ignores update failure before running guard.
+exit-direct-guard.service ignores update failure before running guard. It is a
+oneshot with TimeoutStartSec=300, PartOf/Requisite/After owmb-mesh.target and
+RELOAD_FIREWALL=0, so the server path never reloads an OpenWrt firewall.
+exit-direct-guard.timer runs it daily at 04:00 Europe/Moscow with
+Persistent=true, is PartOf=owmb-mesh.target and is enabled for timers.target.
 `network_up`, `network_down`, `guard_apply` serialize with /run/awg-server.lock
 (180 s exclusive timeout). Shutdown deactivates IPIP/node and refuses guard
 removal if AWG remains.
@@ -73,6 +103,15 @@ NAT hooks or current WAN with installed templates. Foreign in-chain edit/WAN
 change can escape detection; inspect rules and managed restart
 (systemctl restart owmb-mesh.target), never clear global host chains. Accounting
 prepare failure permits filter without accounting; no ready means no sampling.
+
+`awg-server.sh` exits 1 when `/etc/awg-server.env` is unreadable or cannot be
+sourced, and exits 1 with a log entry when `/etc/update-ipsets.env` is missing.
+`validate_runtime_config` requires `SERVER_NAME`, `NODE_ADDR4`, `NODE_IFACE`,
+`IPIP_IFACE`, `IPIP_ADDR4`, `IPSET_NAME` and `ROUTE_PROBE_IP`; the main set is
+`${IPSET_NAME}_main`; `network-up` and `guard` require `EXIT_SUBNETS`;
+`network-up` aborts when `modprobe xt_ndpi` fails; the WAN interface is derived
+from `ip -o route get $ROUTE_PROBE_IP`; an unknown mode prints usage and
+exits 2. Every mode takes `/run/awg-server.lock` with a 180 s timeout.
 
 ## List production and error boundary
 
@@ -100,6 +139,12 @@ logs and live sets, not just script exit status. Staging filenames for direct
 are fixed relative to output; no independent lock in this script. Concurrent
 manual invocations can interfere. Do not confuse list replacement with the
 server's separately locked ipset swap and guard activation.
+
+`update-ipsets.sh` defaults to `DIR=/etc/ipsets`, `STATIC_NAME=main.txt`,
+`OUT_NAME=direct.txt`, `CONNECT_TIMEOUT=10`, `MAX_TIME=180`, `RETRY=3` and
+`RELOAD_FIREWALL=1`. It aborts when the main list is missing or empty, rejects
+country codes that are not two letters, and skips the firewall reload with a
+warning when `/etc/init.d/firewall` is not executable.
 
 ## Restore, shutdown and validation correspondence (observed)
 

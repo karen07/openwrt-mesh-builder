@@ -47,8 +47,24 @@ refer to a router with public_endpoint; Access also requires that endpoint.
 EXIT name/listen_ip/exit_ip. Public EXIT can SNAT or MASQUERADE, reverse-only name has no listen_ip.
 Publicly routed /24s not forbidden; operator must avoid foreign conflicts.
 Example EGR01/EGR02, PUB01, REV01/REV02 cover three variants. Defaults, pools,
-timers and sources live in tools/default.py. Relative imports inside tools;
-scripts/ entrypoints import tools from project root, internal CLI python -m tools.X.
+timers and sources live in tools/default.py. Relative imports inside tools,
+except the directly executable `tools/check_config_coverage.py`, which inserts
+the project root and imports the `tools` package; scripts/ entrypoints import
+tools from project root, internal CLI python -m tools.X.
+
+Duplicate identities and addresses are rejected: device-profile names, router
+names and their lowercased directory names, router subnets, public endpoints,
+mesh-hub names and EXIT-hub names, their lowercased directory names and
+`listen_ip` values. `config_schema.py` requires `ssh_key_dir`,
+`secrets_key_path` and `materials_key_path` explicitly and normalizes
+`openwrt_version`; `config_builder.py` requires `main_router` to name an
+existing router. Derived names come from the model: `slug` is the lowercased
+router name, the SSH host is `router_<slug>`, the hostname is `OpenWrt_<name>`
+and the LAN address is `<subnet prefix>.1/24`. Every schema, loader, builder
+and package rejection goes through `process.py#die`, which prints `ERROR:` on
+stderr and exits 1. `check_config_coverage.py` resolves `config.json` from the
+script location, while `default.py#CONFIG_PATH` is working-directory relative
+for the other entrypoints.
 
 ## Normal generation (observed)
 
@@ -80,6 +96,16 @@ generated. No automatic material pruning. `--force` rotates infrastructure
 private keys, not Access.
 `--skip-direct-downloads` skips country/ASN and national zone retrieval, not APK.
 Normal generation has no legacy merge, cleanup-only or unmanaged scan mode.
+
+`ensure_server_layout` copies the server template, creates `etc`,
+`etc/amnezia/amneziawg`, `etc/ipsets` and `etc/systemd/system`, and copies the
+shared `templates/router/files/etc/scripts/update-ipsets.sh` into each server's
+`etc/scripts/`, failing when that source is missing. The router crontab
+`templates/router/files/etc/crontabs/root` schedules
+`/etc/scripts/update-ipsets.sh` daily at 04:00. Per-file `Updating` and
+`Removing` logs are muted during generation through
+`change_report.py#mute_intermediate_changes`, so only the final net report is
+printed.
 
 ## Package update and explicit migration
 
@@ -129,6 +155,18 @@ byte-for-byte in normal generation. No automatic invocation of migration. Missin
 subsequent generation to create different identity; the real migration
 comparison is a required operator gate, not inferred from successful exit.
 
+`--update-packages` requires `curl` and `apk` up front, is rejected together
+with `--force` or `--skip-direct-downloads`, and returns before material-layout
+validation, generation, SSH key and validator steps. `migrate_custom` aborts
+unless the old script contains the `# Unique part up to this line` marker and a
+`customization()` block; it strips only the exact v1 managed blocks (OpenVPN
+babeld hotplug, PPPoE, Wi-Fi, subnet/name, DNS zone and DoH source) and writes
+the migrated script with mode 0755. Migrated OpenVPN material is split into
+`private.key` and `cert.pem`, and `store` writes every migrated file with mode
+0600 and refuses an existing target. Private-key extraction from old UCI
+depends on `uci.py#parse_uci_block`, which accepts only single-quoted `option`
+and `list` lines and names an unnamed section after its type.
+
 ## Validation order and failure boundary
 
 `validate.py#main` order: current schema/model, encrypted-secret/package checks,
@@ -138,8 +176,19 @@ server conf/env/ipsets, mesh/EXIT/Access correspondence and policy rules,
 firewall, Babel, local ports. Validators fail at first error, not collect all
 failures; a successful model check does not imply these later checks passed.
 `--skip-direct-downloads` returns empty dynamic direct, not static-only direct;
-see [firewall](firewall.md). Do not advertise skipped data as a fully usable
+see [firewall](firewall.md). The ipset validator rejects an empty `direct.txt`,
+so generation with this flag always ends in validation failure after
+`generated/` was replaced; [COVERAGE](../COVERAGE.md) records it as an
+existing validation issue. Do not advertise skipped data as a fully usable
 server guard configuration.
+
+`validate_context.py#validate_optional_ipip_mtu` requires the IPIP MTU to equal
+`ipip_mtu_value()` or to be absent or empty when it is disabled.
+`generated_files.py` requires the OpenVPN CCD directory to be 0755 and its
+entries to be empty regular files with mode 0644. `file_ops.write` creates new
+files through a 0600 temporary file and preserves the previous mode on update;
+because `generated/` is replaced on every run, files produced by `write` are
+0600 unless copied from a template or explicitly chmod'ed.
 
 ## First boot and runtime handoff
 
@@ -185,6 +234,13 @@ Requires wg and openssl, including when invoked by generation with
 behavior. `validate_*` modules and actual template consumers are required
 anchors for any model change.
 
+`build_router_images.py` validates each selected router's build inputs before
+collecting ImageBuilders and defaults `-j/--jobs` to
+`min(router_count, max(1, cpu_count))`. `upgrade_routers.py` accepts
+`--result-dir`, `--remote-dir`, `--ssh-timeout` and `--scp-timeout`.
+`git_utils.py#git_short` falls back to `unknown`, which then enters image names
+and `deploy_version`.
+
 ## Package, build, upgrade and validator failure paths (observed)
 
 `generate_configs.py#ensure_release_packages` deduplicates version/board/arch;
@@ -194,7 +250,7 @@ reuses nonempty cached simple package names. Download helper curl -fL retries
 empty, renames on success; failed download removes staging, no checksum check
 here. `packages.py#read_apk_metadata` uses only `apk adbdump --format json` and
 reads name/version/arch from the package info object. Missing/invalid fields
-or command failure abort; accepts expected arch or noarch.
+or command failure abort; the callers accept expected arch or noarch.
 `generate_configs.py#require_release_package_identity` also compares cached or
 downloaded release metadata with the requested package name and expected arch
 (or noarch); mismatch aborts before cache replacement and removes a failed
@@ -225,8 +281,8 @@ retained. No local rollback of copied images.
 `upgrade_routers.py#find_image_for_router` requires exactly one sysupgrade image
 for router/effective version/git; does not choose newest among ambiguous files.
 Copies first; failures per router do not prevent confirmation for others.
-Requires explicit yes, then starts detached setsid shell, sleeps 30 seconds,
-runs sysupgrade -n, discards output. Start summary is submission only, not
+Requires explicit yes or y, then starts detached setsid shell, sleeps 30
+seconds, runs sysupgrade -n, discards output. Start summary is submission only, not
 firmware validation/reboot success. Check independent access and version after
 upgrade; no automatic retry or rollback.
 
