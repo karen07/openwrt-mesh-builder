@@ -162,7 +162,7 @@
                 "source_hashes": {
                     "templates/router/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
                     "tools/access_model.py": "27057fe9426468b1057aa4264c36b73b56ce47b72ff283a29ef2eb65ba116b6d",
-                    "tools/awg_model.py": "e5118e3626c8d6f35f0a9852cd30a6bc2461e1b7701bce74af7180c369ae56ff",
+                    "tools/awg_model.py": "6943a93411b4b4a0a171f41e1166c98910a80151859d13019b698e9a63f7144f",
                     "tools/config_dhcp_model.py": "62cfca30699b910e50ad617bdab75ae6a8452094976e2f7a9ad0914e4f91bd53",
                     "tools/generate_access.py": "41818164cdf71cfb07429f999c6544076d62f7e573c0f59bde62340bbc060fd3",
                     "tools/generate_clients.py": "193a46620578e8db6cbe84d614fb65baafbf7ad5f0d1238e298bd5c250fc3913",
@@ -239,7 +239,7 @@
                 "docs/repocontext/components/provisioning.md"
             ],
             "review_status": "reviewed",
-            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md.",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md. Follow-up dead-code cleanup re-verified 2026-12-24.",
             "evidence_baseline": {
                 "source_hashes": {
                     "templates/router/files/etc/config/https-dns-proxy": "51a83fe7d66274d472e7ea3677e6dbd973858c38e0195e331d678b2bf9e5a3e2",
@@ -434,7 +434,7 @@
                     "tools/ensure_ssh_keys.py": "ca4d678c7263bbeca9e72837afe93baa903dde572dee110bd6e86ff44e435a08",
                     "tools/materials.py": "5ad625f05f3db17fbd96865fd1908d1d0225aede01284fad9a5be0be9c2a9a46",
                     "tools/openvpn_pki.py": "caebf13a798b04c185e5f2f605a918cdd0d3c24033c799635e3621896fadd167",
-                    "tools/secrets.py": "46ee67ef6594b283e327ac6c28bea0db30e89286fd90d94d86dbd21246bfb4f9",
+                    "tools/secrets.py": "d5356591419ea33737e6cfafa1c6a3fd4f21a03c52918b6978c7ce09e4ccbf9c",
                     "tools/secrets_cli.py": "7dd03bdaed7c37e937e28afe82fe5b276d3f4b3b91a7f810131b007355d91bbe",
                     "tools/ssh_keys.py": "77323dbf731c3c9fbcc7dd58c7429bdc267950e8b2200a7f544e324787e86251",
                     "tools/validate_keys.py": "c7d559639286b15326eb8d1f58e8d60aa568cf77650f20c3da35db081cfe24ee",
@@ -586,7 +586,7 @@
             }
         }
     ],
-    "fingerprint": "7673b0d21bed8b690a5a09fff7a5bdeec8f69bc8b9f053fd9c7bb6c3dae0867c",
+    "fingerprint": "0e8b66dd64a638d1d5b3b2f764399e41c2fa8ef0e795c9f805b0bff9e5623fe6",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
@@ -635,7 +635,7 @@
         "templates/server/root/prepare-server.sh": "17d56296b6bf671792256eb49afec03f6bff1208131d87ee1e2d5efaaae53538",
         "tools/__init__.py": "4a0688b4332b45db1eec45066acf5bc56c709190c1145c6915405de9d0884b4a",
         "tools/access_model.py": "27057fe9426468b1057aa4264c36b73b56ce47b72ff283a29ef2eb65ba116b6d",
-        "tools/awg_model.py": "e5118e3626c8d6f35f0a9852cd30a6bc2461e1b7701bce74af7180c369ae56ff",
+        "tools/awg_model.py": "6943a93411b4b4a0a171f41e1166c98910a80151859d13019b698e9a63f7144f",
         "tools/change_report.py": "60cffa6d536fe902bbc49b202fb960b4e5abc1564e49cc2fb56aff73ed4d689e",
         "tools/check_config_coverage.py": "f2c0dfbcfd9dba0c3921895162dd106080172150d31bad6bb358a05303b26d5b",
         "tools/cli_common.py": "bb801dbb4c4d14c3f8b18c4e2d2ea3208689a4411b5da3b784a447ce363555b2",
@@ -681,7 +681,7 @@
         "tools/remote_exec.py": "fa9cf488bda4da500a834ff9649838cd4a98613918b3cda9b8ae9ebca33f31da",
         "tools/remote_hosts.py": "0091ee9cffc7f5ffe0900ad3e11ef5361dd15b9a33d0ec2c6f344d44b1ca7f35",
         "tools/router_order.py": "eaa1e0e2a3be036f7ec9a0f97db14105eba4790a2d94e3aa89844c0859854399",
-        "tools/secrets.py": "46ee67ef6594b283e327ac6c28bea0db30e89286fd90d94d86dbd21246bfb4f9",
+        "tools/secrets.py": "d5356591419ea33737e6cfafa1c6a3fd4f21a03c52918b6978c7ce09e4ccbf9c",
         "tools/secrets_cli.py": "7dd03bdaed7c37e937e28afe82fe5b276d3f4b3b91a7f810131b007355d91bbe",
         "tools/server_deploy_guard.py": "d7a423c59435e937d70af0499ee1811f8de74161357e83217103929ee0d2d312",
         "tools/ssh_keys.py": "77323dbf731c3c9fbcc7dd58c7429bdc267950e8b2200a7f544e324787e86251",

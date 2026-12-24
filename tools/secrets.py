@@ -404,17 +404,17 @@ def transform_json_values(value: object, **kwargs) -> object:
     return value
 
 
-def transform_file(path: Path, **kwargs) -> bool:
+def transform_file(path: Path, **kwargs) -> None:
     data = path.read_bytes()
     has_marker = MARKER_NAME_RE.search(data.decode("utf-8", errors="ignore"))
     is_json = path.suffix.lower() == ".json"
     if not has_marker and not is_json:
-        return False
+        return
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         if not has_marker:
-            return False
+            return
         die(f"{path}: marker found in non-UTF-8 file")
     if is_json:
         # JSON escaping can hide the marker from a raw-text scan (e.g. --wrap).
@@ -424,15 +424,14 @@ def transform_file(path: Path, **kwargs) -> bool:
             die(f"{path}: invalid or duplicate-key JSON; no file changes")
         new_value = transform_json_values(value, **kwargs)
         if new_value == value:
-            return False
+            return
         new_text = json.dumps(new_value, indent=4) + "\n"
     else:
         new_text = transform_markers(text, **kwargs)
     if new_text == text:
-        return False
+        return
     path.write_text(ensure_final_newline(new_text), encoding="utf-8")
     print(f"Updated markers in {path}")
-    return True
 
 
 def transform_tree(paths: list[Path], **kwargs) -> None:

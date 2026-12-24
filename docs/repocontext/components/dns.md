@@ -29,8 +29,7 @@ No delegated domain means no DNS rule, not deletion of country IP policy.
 
 `refresh_country_domains` uses curl 5 s connect/15 s max/20 s wrapper; no
 persistent cache or fallback guessing. Missing/invalid registry stops generation.
-Skip-direct-downloads skips both dynamic country/ASN IP and national DNS data;
-package update and standalone validation do not fetch registries.
+Package update and standalone validation do not fetch registries.
 Normal generator passes same registry mapping to model and UCI validation;
 standalone validation checks syntax, uniqueness, cross-router equality, not
 registry membership. National TLD is not IP geography. `update-ipsets.sh` and

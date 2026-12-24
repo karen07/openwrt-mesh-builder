@@ -913,7 +913,7 @@ check below, which called this repository's own firewall builders to generate
 | access | 10 | 104 of 107 | validator attribution; wrapper-rebuild caveat |
 | firewall | 7 | 67 | zone-creation attribution; per-device wording; guard timer and service; fw4 behavior |
 | dns | 4 | 97 | probe-domain requirement; server-list replacement; ownership scope |
-| provisioning | 32 | both halves reviewed, 0 stale anchors | relative-import exception; `read_apk_metadata` attribution; `yes`/`y`; skip-direct-downloads rejection |
+| provisioning | 32 | both halves reviewed, 0 stale anchors | relative-import exception; `read_apk_metadata` attribution; `yes`/`y`; skip-direct-downloads rejection (removed in follow-up) |
 | server-deployment | 8 | about 260 | `--ssh-connect-timeout` scope; Babel PID check |
 | materials | 9 | about 120 | diagnostics location; micro-migrator is external |
 | monitoring | 14 | 304 | fixed /24 literal; aggregation across selected EXITs; `ready`-only sampling gate |
@@ -1005,13 +1005,14 @@ source cleanup with no intended behavior change:
   unused parameters (`stage_server_files` name,
   `build_router_runtime_configs` router_name, `router_openvpn_ca_dir` cfg,
   `add_overview_ring_links` width, `ensure_openvpn_client_material` cfg),
-  `demo_key`, `parse_csv_names` allow_all, unused `decrypt_file` and
-  `validate_server_tunnel_key_pair` return values, unused certificate `days`
-  overrides and unused monitoring locals.
+  `demo_key`, `parse_csv_names` allow_all, unused `decrypt_file`,
+  `transform_file` and u16-range-validator return values (the validator is now
+  `_validate_u16_range`), `validate_server_tunnel_key_pair` return value,
+  unused certificate `days` overrides and unused monitoring locals.
 
 Affected owner contracts were checked against source. Topology, exit,
 server-deployment, monitoring and operations required no claim change; access,
-firewall, provisioning, materials and CONTEXT were updated for the removed
+firewall, provisioning, materials, dns and CONTEXT were updated for the removed
 behavior. MANIFEST source hashes and fingerprint were refreshed; unaffected
 owner baselines are retained.
 

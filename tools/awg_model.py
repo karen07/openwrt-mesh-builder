@@ -201,13 +201,11 @@ def validate_awg_runtime_ranges(awg: AwgOptions, where: str) -> None:
         )
 
 
-def _parse_u16_range(
-    value: str, where: str, *, allow_empty: bool = False
-) -> tuple[int, int] | None:
+def _validate_u16_range(value: str, where: str, *, allow_empty: bool = False) -> None:
     value = value.strip()
     if not value:
         if allow_empty:
-            return None
+            return
         die(f"{where} must not be empty")
     m = re.fullmatch(r"(\d+)(?:-(\d+))?", value)
     if not m:
@@ -216,7 +214,6 @@ def _parse_u16_range(
     end = int(m.group(2) or m.group(1))
     if start < 0 or end > 65535 or start > end:
         die(f"{where} must be within 0..65535 and start <= end")
-    return start, end
 
 
 def validate_awg_v3_options(awg: AwgOptions, where: str) -> None:
@@ -228,8 +225,8 @@ def validate_awg_v3_options(awg: AwgOptions, where: str) -> None:
         "max_handshake_attempts",
         "persistent_keepalive",
     ):
-        _parse_u16_range(getattr(awg, key), f"{where}.{key}")
-    _parse_u16_range(
+        _validate_u16_range(getattr(awg, key), f"{where}.{key}")
+    _validate_u16_range(
         awg.content_padding_addition,
         f"{where}.content_padding_addition",
         allow_empty=True,
