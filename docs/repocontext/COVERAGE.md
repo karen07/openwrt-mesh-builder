@@ -1101,8 +1101,7 @@ Candidate changes:
 - `generate_runtime.py` and `generate.py` generate, read and write `direct.nft`
   in router trees only. `validate_runtime_files.py` requires it there and
   compares its merged IPv4 intervals with direct.txt.
-- Linux EXIT keeps consuming direct.txt through ipset. `ipset hash:net family
-  inet` accepts IPv4 range entries and expands them internally to networks.
+- Linux EXIT keeps consuming direct.txt through ipset. `ipset hash:net family inet` accepts IPv4 range entries and expands them internally to networks.
 - README, firewall.md and provisioning.md were updated.
 
 Target measurements recorded earlier in this session: on `router_emilmama` the
