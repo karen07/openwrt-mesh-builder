@@ -15,6 +15,7 @@ from .default import (
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
 )
+from .file_ops import read
 from .generate_server_runtime import SERVER_FIREWALL_FILES, server_network_paths
 from .layout import (
     router_openvpn_ca_dir,
@@ -36,6 +37,7 @@ from .link_alias_model import (
     build_exit_reverse_client_alias,
 )
 from .link_model import exit_exit_peer_names_for_hub
+from .openvpn_model import openvpn_ccd_content
 from .packages import read_apk_metadata
 from .process import die
 from .tunnel_model import exit_hub_is_public
@@ -142,14 +144,21 @@ def validate_generated_files_exist(cfg: ConfigData) -> None:
                 expected_cns = set(group.user_cns.values())
                 if {p.name for p in ccd_dir.iterdir()} != expected_cns:
                     die(f"{ccd_dir}: CCD entries do not match configured CNs")
+                expected_ccd = {
+                    group.user_cns[user_name]: openvpn_ccd_content(group, user_name)
+                    for user_name in group.users
+                }
                 for path in ccd_dir.iterdir():
                     if (
                         path.is_symlink()
                         or not path.is_file()
-                        or path.stat().st_size != 0
+                        or read(path) != expected_ccd[path.name]
                         or path.stat().st_mode & 0o777 != 0o644
                     ):
-                        die(f"{path}: expected empty regular CCD file with mode 0644")
+                        die(
+                            f"{path}: expected regular CCD file with mode 0644 "
+                            "and the configured ifconfig-push content"
+                        )
 
                 clients_dir = router_openvpn_clients_dir(cfg, router_name, group.name)
                 expected_files = {f"{user}.ovpn" for user in group.users}

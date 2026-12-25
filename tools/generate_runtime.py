@@ -11,8 +11,9 @@ from .config_exit_model import (
     router_required_exit_hubs,
     routing_exit_policy_ids,
 )
-from .config_model import ConfigData
+from .config_model import AccessGroup, ConfigData, ExitPolicy
 from .default import (
+    ACCESS_POLICY_TRUSTED,
     DIRECT_CIDR_OVER_COVERAGE,
     DNS_FAILOVER_DOMAIN,
     DNS_FAILOVER_INTERVAL,
@@ -40,6 +41,8 @@ from .default import (
     UPDATE_IPSETS_CURL_RETRY,
     URL_IPINFO_LITE_CSV_GZ,
     URL_IPVERSE_ASN,
+    ZONE_TRANSIT_ACCESS,
+    ZONE_TRUSTED_ACCESS,
 )
 from .file_ops import write
 from .generate_server_runtime import shell_quote
@@ -183,11 +186,18 @@ def _uci_list(key: str, values) -> list[str]:
     return [f"    list {key} {shell_quote(str(value))}" for value in values]
 
 
+def access_firewall_zone(group: AccessGroup) -> str:
+    if group.policy == ACCESS_POLICY_TRUSTED:
+        return ZONE_TRUSTED_ACCESS
+    return ZONE_TRANSIT_ACCESS
+
+
 def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
     all_hubs = router_required_exit_hubs(cfg, router_name)
     policy_ids = routing_exit_policy_ids(cfg)
     route = cfg.exit_routes_by_router[router_name]
     global_policy = route.policy
+    access_policies = {item.ip: item.policy for item in route.access}
 
     lines = [
         "",
@@ -229,6 +239,28 @@ def build_exit_route_config(cfg: ConfigData, router_name: str) -> str:
         lines.extend(_uci_list("auto_exit", rule.auto_exit))
         if device.disabled is not None:
             lines.append(_uci_option("disabled", int(device.disabled)))
+
+    for group in sorted(cfg.access.get(router_name, []), key=lambda item: item.name):
+        for user_name in sorted(group.users):
+            ip = group.user_ips.get(user_name)
+            rule = access_policies.get(ip) if ip is not None else None
+            if rule is None:
+                rule = ExitPolicy("DEFAULT", None, ())
+            lines.extend(
+                [
+                    "",
+                    "config access_device",
+                    _uci_option("group", group.name),
+                    _uci_option("user", user_name),
+                ]
+            )
+            if ip is not None:
+                lines.append(_uci_option("ip", ip))
+            lines.append(_uci_option("src", access_firewall_zone(group)))
+            lines.append(_uci_option("mode", rule.mode))
+            if rule.exit_name is not None:
+                lines.append(_uci_option("exit", rule.exit_name))
+            lines.extend(_uci_list("auto_exit", rule.auto_exit))
     return "\n".join(lines) + "\n"
 
 

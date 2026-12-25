@@ -2,9 +2,10 @@
 
 ## Required ownership and access
 
-Route presence is not authorization. OpenWrt per-device policy overrides global
-IPv4 policy through the mark, with main/direct and strict guard as specified in
-[exit](exit.md). `generate_firewall.py` creates zones only for present
+Route presence is not authorization. OpenWrt per-client policy for LAN
+devices and Access users overrides global IPv4 policy through the mark, with
+main/direct and strict guard as specified in [exit](exit.md).
+`generate_firewall.py` creates zones only for present
 interfaces: Mesh, Exit, ExitIPIP, TrustedAccess, TransitAccess; LAN/WAN
 separate. `validate_firewall.py` checks those zones and rules;
 `config_firewall_model.py` creates no zones and only expands `all` targets and
@@ -40,7 +41,8 @@ TransitAccess to Mesh/Exit/ExitIPIP/WAN; and IPv4 `dest_net` ipsets `main` and
 `loadfile`; `direct` is declared empty and a `config include` of type `nftables`
 at `ruleset-append` loads `/etc/ipsets/direct.nft`, so fw4 does not parse the
 large direct list line by line. Emitted order is global mark and drop rules,
-then per-device rules, then the final main MARK.
+then LAN and Access client rules, then the final main MARK. Access client rules
+use the `TrustedAccess` or `TransitAccess` source zone rather than `lan`.
 
 ## Linux generated predicates
 

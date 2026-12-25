@@ -8,6 +8,7 @@ from .config_exit_model import (
     load_exit_direct_config,
     load_exit_policy,
     load_router_exit_route,
+    validate_access_exit_routes,
     validate_exit_announce_set,
 )
 from .config_loaders import (
@@ -72,6 +73,26 @@ from .net_model import (
 )
 from .package_model import validate_router_package_policy
 from .process import die
+
+
+def load_access_user_ip(
+    value: object,
+    access_subnet: str,
+    user_ips: dict[str, str],
+    where: str,
+) -> str:
+    if not isinstance(value, str):
+        die(f"{where} must be an IPv4 string")
+    try:
+        addr = ipaddress.IPv4Address(value)
+    except (ValueError, TypeError):
+        die(f"{where}: invalid Access address {value}")
+    net = ipaddress.IPv4Network(f"{access_subnet}.0/24")
+    if addr not in net or int(addr) - int(net.network_address) not in range(2, 255):
+        die(f"{where}: Access address outside usable range: {addr}")
+    if str(addr) in user_ips.values():
+        die(f"{where}: duplicate Access address {addr}")
+    return str(addr)
 
 
 def build_config_data(
@@ -255,9 +276,16 @@ def build_config_data(
             user_ips = {}
             user_cns = {}
             for user in users_raw:
-                field = "cn" if protocol == PROTOCOL_OPENVPN else "ip"
-                if not isinstance(user, dict) or set(user) != {"name", field}:
-                    die(f"{where}.users: expected name and {field}")
+                is_openvpn = protocol == PROTOCOL_OPENVPN
+                required = {"name", "cn", "ip"} if is_openvpn else {"name", "ip"}
+                allowed = required
+                if (
+                    not isinstance(user, dict)
+                    or not required <= set(user)
+                    or set(user) - allowed
+                ):
+                    expected = "name, cn and ip" if is_openvpn else "name and ip"
+                    die(f"{where}.users: expected {expected}")
                 name = user["name"]
                 if not isinstance(name, str) or not name:
                     die(f"{where}.users.name must be a non-empty string")
@@ -265,8 +293,8 @@ def build_config_data(
                 if name in users:
                     die(f"{where}: duplicate Access user {name}")
                 users.append(name)
-                value = user[field]
-                if field == "cn":
+                if is_openvpn:
+                    value = user["cn"]
                     if not isinstance(value, str) or not value:
                         die(f"{where}.users.cn must be a non-empty string")
                     require_file_path_segment(value, f"{where}.users.cn")
@@ -276,21 +304,19 @@ def build_config_data(
                     ):
                         die(f"{where}: duplicate or reserved CN {value}")
                     user_cns[name] = value
+                    user_ips[name] = load_access_user_ip(
+                        user["ip"],
+                        access_subnet,
+                        user_ips,
+                        f"{where}.users[{name}].ip",
+                    )
                 else:
-                    if not isinstance(value, str):
-                        die(f"{where}.users.ip must be an IPv4 string")
-                    try:
-                        addr = ipaddress.IPv4Address(value)
-                    except (ValueError, TypeError):
-                        die(f"{where}: invalid Access address {value}")
-                    net = ipaddress.IPv4Network(f"{access_subnet}.0/24")
-                    if addr not in net or int(addr) - int(
-                        net.network_address
-                    ) not in range(2, 255):
-                        die(f"{where}: Access address outside usable range: {addr}")
-                    if str(addr) in user_ips.values():
-                        die(f"{where}: duplicate Access address {addr}")
-                    user_ips[name] = str(addr)
+                    user_ips[name] = load_access_user_ip(
+                        user["ip"],
+                        access_subnet,
+                        user_ips,
+                        f"{where}.users[{name}].ip",
+                    )
 
             access[router_name].append(
                 AccessGroup(
@@ -334,6 +360,11 @@ def build_config_data(
                     )
 
     for router_name, groups in access.items():
+        validate_access_exit_routes(
+            router_name,
+            exit_routes_by_router[router_name],
+            groups,
+        )
         if groups and router_name not in access_endpoints:
             die(
                 f"access router {router_name}: cannot determine public endpoint; "

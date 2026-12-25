@@ -1138,3 +1138,65 @@ Not executed: router image build/deploy, OpenWrt firewall reload with the
 generated include, Linux server ipset restore with range input, packet matching,
 and 25.12-SNAPSHOT generation. Runtime and target acceptance remain open; do
 not deploy from this static and scratch-generation evidence alone.
+
+## Per-user Access routing follow-up (2026-12-25)
+
+Operator approved individual IPv4 egress policies for every Access user,
+including OpenVPN with mandatory fixed client addresses, while delivered
+client `.ovpn`/`.conf` profiles must not change. Candidate changes:
+
+- `config.json` accepts `routers[].exit_route.access[]`, keyed by Access IPv4,
+  with the same six modes and DEFAULT as LAN device policies. The group policy
+  remains trusted/transit authorization. Every OpenVPN user requires a unique
+  fixed `ip`, and every access-policy IP must belong to such a user.
+- The model records access policies by IP and validates required OpenVPN fixed
+  addresses plus duplicate source IPv4 across LAN and Access. `generate_runtime`
+  writes generated `access_device` sections for every Access user with group,
+  user, IPv4, source zone and policy. `generate_firewall` emits initial
+  rules with the recorded TrustedAccess/TransitAccess source zone.
+- `exit-route.sh` validates and applies `access_device` records through the
+  existing per-client mark/rule function, with per-record source zone and
+  duplicate IPv4 rejection.
+- OpenVPN writes `ifconfig-push` into each CCD file. Client profiles and server `.ovpn` content are
+  unchanged. `generated_files.py` checks exact per-CN CCD content.
+- The v1-to-v2 migration assigns fixed IPv4 addresses to migrated OpenVPN users;
+  their client profiles remain unchanged.
+- The sibling LuCI package adds a fixed-row Access routing section using the
+  shared policy controls, requires a fixed IPv4 and validates
+  duplicate source addresses across Device and Access. Its modal shows the
+  group, user and IPv4, and the narrow-screen rules cover both routing tables.
+  New strings were added to the translation catalogs.
+
+Executed on this candidate:
+
+- `python3 -B -m py_compile` on all changed Python modules; `black --check` on
+  the changed Python set. `ruff check` reports only pre-existing
+  TRY004/B009/FURB167 findings in the changed Python files.
+- `./tools/check_config_coverage.py`: exit 0, schema coverage 132/132 and
+  scenario coverage 54/54.
+- Model smoke generation through `build_config_data` and
+  `build_exit_route_config` for every router; `build_initial_policy_firewall_blocks`
+  and full `build_firewall_blocks` smoke calls; Access rules use
+  TrustedAccess/TransitAccess. Negative checks reject an OpenVPN user without a
+  fixed IP and policies for an unknown Access IPv4. CCD content matched the
+  expected helper output.
+- `convert_config` smoke on an OpenVPN-only v1 fragment assigned `.2` and `.3`
+  to two migrated users; the full migration/material path was not executed.
+- `shellcheck -s sh` passes; no shell line exceeds 100 characters. Runtime
+  functions extracted into a mock UCI harness accepted a valid Access rule and
+  rejected a no-IPv4 row and cross-kind
+  duplicate IPv4. The mock covers UCI validation, not firewall reload or packet
+  matching.
+- `node --check` passes; an extracted LuCI validator accepted valid Access
+  rows and rejected no-IPv4 policy, bad source zone, duplicate IPv4 and missing
+  identity. `msgfmt --check` parses both catalogs; existing header-field
+  warnings remain.
+- `shfmt -i 4 -d` still reports the pre-existing style differences in
+  `exit-route.sh`; the file was not reformatted to avoid unrelated churn.
+
+Not executed: full generation/download, `python3 -m tools.validate` against a
+generated tree, full v1 migration with OpenVPN material, image build/deploy,
+real fw4 reload, packet tests, LuCI browser interaction, OpenVPN handshake/address
+assignment, and OpenWrt target tests.
+Runtime and target acceptance remain open; do not deploy from this static
+evidence alone.

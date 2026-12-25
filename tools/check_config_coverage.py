@@ -62,6 +62,7 @@ def scenario_choices(configs):
     groups = values_at(configs, "routers[].access[]")
     hubs = values_at(configs, "exit_hubs[]")
     devices = values_at(configs, "routers[].exit_route.devices[]")
+    access_policies = values_at(configs, "routers[].exit_route.access[]")
     pppoe = values_at(configs, "routers[].pppoe")
     dhcp = values_at(configs, "routers[].dhcp_hosts[]")
     awg = values_at(configs, "routers[].access[].awg")
@@ -109,6 +110,15 @@ def scenario_choices(configs):
         "auto_exit",
     )
     yield presence("device disabled explicit", devices, "disabled")
+    yield "router Access policy presence", {
+        "present" if (router.get("exit_route") or {}).get("access") else "absent"
+        for router in routers
+    }, {"present", "absent"}
+    yield presence(
+        "Access AUTO list override",
+        [policy for policy in access_policies if policy["mode"] == "AUTO"],
+        "auto_exit",
+    )
     for field in ("wifi_2g", "wifi_5g", "wifi_6g"):
         yield presence(field, routers, field)
     for field in ("random_trailers", "disable_cookies", "content_padding_addition"):

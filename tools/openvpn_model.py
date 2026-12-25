@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 from . import openvpn_pki
+from .config_model import AccessGroup
 from .default import (
     DEFAULT_CA_CN,
     DEFAULT_CERT_DAYS,
@@ -17,6 +18,7 @@ from .default import (
     OPENVPN_GROUP,
     OPENVPN_KEEPALIVE,
     OPENVPN_SERVER_CN,
+    OPENVPN_SERVER_NETMASK,
     OPENVPN_SERVER_PROTO,
     OPENVPN_TOPOLOGY,
     OPENVPN_USER,
@@ -141,7 +143,7 @@ def build_openvpn_server_conf(
         f"dev-type {OPENVPN_DEV_TYPE}\n\n"
         "dh none\n\n"
         f"topology {OPENVPN_TOPOLOGY}\n"
-        f"server {server_net} 255.255.255.0\n\n"
+        f"server {server_net} {OPENVPN_SERVER_NETMASK}\n\n"
         f"client-config-dir /etc/openvpn/{getattr(group, 'name')}/ccd\n"
         "ccd-exclusive\n\n"
         'push "redirect-gateway def1"\n'
@@ -164,6 +166,11 @@ def build_openvpn_server_conf(
         f"{stored_key_material(key_pem_text).rstrip()}\n"
         "</key>\n"
     )
+
+
+def openvpn_ccd_content(group: AccessGroup, user_name: str) -> str:
+    ip = group.user_ips[user_name]
+    return f"ifconfig-push {ip} {OPENVPN_SERVER_NETMASK}\n"
 
 
 def build_openvpn_client_conf(

@@ -160,7 +160,10 @@ def convert_config(root: Path, raw: dict) -> dict:
                     cert = openvpn_inline_material(existing)[1] if existing else None
                     if existing and not cert:
                         raise ValueError(f"missing client certificate: {name}/{user}")
-                    value = {"cn": old_cert_cn(cert) if cert else f"client{idx}"}
+                    value = {
+                        "cn": old_cert_cn(cert) if cert else f"client{idx}",
+                        "ip": str(net.network_address + idx + 1),
+                    }
                 else:
                     ip = str(net.network_address + idx + 1)
                     if existing:

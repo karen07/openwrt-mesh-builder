@@ -115,8 +115,9 @@ FIREWALL_ALLOW_KIND_ROUTER = "router"
 FIREWALL_ALLOW_KIND_LAN = "lan"
 
 DEFAULT_EXIT_ROUTE_KEYS = {CONFIG_KEY_MODE, CONFIG_KEY_EXIT, "auto_exit"}
-EXIT_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"devices"}
+EXIT_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"devices", "access"}
 DEVICE_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"ip", "disabled"}
+ACCESS_ROUTE_KEYS = DEFAULT_EXIT_ROUTE_KEYS | {"ip"}
 
 ACCESS_KEYS = {
     CONFIG_KEY_NAME,
@@ -151,6 +152,7 @@ CONFIG_OBJECT_KEYS = {
     "exit_route": DEFAULT_EXIT_ROUTE_KEYS,
     "routers[].exit_route": EXIT_ROUTE_KEYS,
     "routers[].exit_route.devices[]": DEVICE_ROUTE_KEYS,
+    "routers[].exit_route.access[]": ACCESS_ROUTE_KEYS,
 }
 
 # A singleton cannot demonstrate mutually exclusive values in one config.
@@ -165,6 +167,7 @@ CONFIG_FIELD_CHOICES = {
     "exit_route.mode": (ROUTING_MODES, None),
     "routers[].exit_route.mode": (ROUTING_MODES, None),
     "routers[].exit_route.devices[].mode": (DEVICE_ROUTING_MODES, None),
+    "routers[].exit_route.access[].mode": (DEVICE_ROUTING_MODES, None),
     "routers[].access[].protocol": (ACCESS_PROTOCOLS, str.lower),
     "routers[].access[].policy": (ACCESS_POLICIES, str.lower),
     "routers[].exit_route.devices[].disabled": ({True, False}, None),
@@ -338,6 +341,18 @@ def validate_config_known_keys(raw_cfg: dict[str, object]) -> None:
                         if not isinstance(device, dict):
                             die(f"{device_where} must be an object")
                         require_known_keys(device, device_where, DEVICE_ROUTE_KEYS)
+
+                if "access" in exit_route:
+                    access_routes = exit_route["access"]
+                    if not isinstance(access_routes, list):
+                        die(f"{where}.exit_route.access must be a list")
+                    for idx, access_route in enumerate(access_routes, start=1):
+                        access_where = f"{where}.exit_route.access[{idx}]"
+                        if not isinstance(access_route, dict):
+                            die(f"{access_where} must be an object")
+                        require_known_keys(
+                            access_route, access_where, ACCESS_ROUTE_KEYS
+                        )
 
             packages = raw.get(CONFIG_KEY_PACKAGES)
             if packages is not None:

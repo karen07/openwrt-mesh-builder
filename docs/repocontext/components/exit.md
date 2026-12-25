@@ -15,10 +15,10 @@ intersection. `direct.txt` is refreshed dynamically. Modes for other IPv4:
 | EXIT_FAIL_OPEN | main | DROP | fixed EXIT | WAN |
 | EXIT_FAIL_CLOSED | main | DROP | fixed EXIT | DROP |
 
-Strict modes must block WAN fallback for protected destinations. Device rules
-override global policy through the mark, not through section order: the
-generated file emits the global mark and drop rules, then the per-device
-rules, then the final main MARK, and fw4 evaluates zone MARK rules in
+Strict modes must block WAN fallback for protected destinations. Per-client
+rules override global policy through the mark, not through section order: the
+generated file emits the global mark and drop rules, then the LAN and Access
+client rules, then the final main MARK, and fw4 evaluates zone MARK rules in
 `mangle_prerouting` before the forward-chain drops that require the global
 policy mark. Equivalent IPv6 EXIT policy is not implemented.
 
@@ -32,13 +32,27 @@ priority can be a nonempty subset. Fixed modes require exit; DIRECT, AUTO,
 DEFAULT forbid it. All configured EXITs remain valid fixed targets.
 
 `devices` is router-local. Each anonymous device rule identifies a unique LAN
-IPv4 without mask. DEFAULT is device-only; disabled=true inherits global.
-Device AUTO without its own list follows current UCI `main.auto_exit`, including
-LuCI changes. Access uses global policy, not device identity. Unknown modes
-and invalid keys must not silently become fallback policies.
+IPv4 without mask. DEFAULT and disabled=true inherit global. Device AUTO without
+its own list follows current UCI `main.auto_exit`, including LuCI changes.
+
+`access` is router-local. Each entry identifies a unique IPv4 of a configured
+Access user and uses the same six modes plus DEFAULT. The group `policy`
+remains trusted/transit authorization, not egress selection. An absent entry
+inherits the router global policy. WG/AWG users already have a fixed IPv4.
+OpenVPN users require a unique fixed `ip`; every Access user therefore has a
+fixed IPv4. A policy entry must reference one of those addresses; otherwise it
+is rejected. The generator emits `ifconfig-push` in each CCD file. Client
+`.ovpn` profiles do not change. A source IPv4 must identify at most one specific
+rule across LAN and Access. Unknown modes and invalid keys must not silently
+become fallback policies.
 
 `generate_runtime.py`, `generate_exit.py`, `generate_network.py` and
 `generate_firewall.py` generate UCI, IPIP and initial firewall state.
+`generate_runtime.py` writes one `access_device` section per configured Access
+user with group, user, IPv4, `src` (`TrustedAccess` or `TransitAccess`)
+and the policy; users without a matching entry get DEFAULT. Runtime and the
+initial firewall generator feed both section kinds through the same policy
+logic and use the recorded source zone.
 `validate_uci.py` only parses UCI and checks named WAN port rules; exit
 correspondence is checked by `validate_runtime_files.py`,
 `validate_firewall.py` and `validate_network.py`.
@@ -87,7 +101,8 @@ Owner: `templates/router/files/etc/scripts/exit-route.sh` and procd init script.
 `locked`/`apply_all` serialize changes via flock; procd respawns worker.
 UCI is read on each apply. `apply_all_inner`:
 
-1. Validate UCI main mode, priority and device rules before changing route.
+1. Validate UCI main mode, priority and LAN/Access client rules before changing
+   route.
 1. `has_babel_target` uses `ip -4 route show <prefix> proto babel`;
    `best_available` walks priority. AUTO fails back immediately on a better
    marker; fixed modes never select another EXIT. No RTT/handshake/Internet
@@ -102,9 +117,9 @@ DIRECT disables global MARK. AUTO/SPLIT_FAIL_OPEN mark only with selected
 EXIT; strict and EXIT_FAIL_OPEN keep MARK when unreachable. Both EXIT modes
 remove !direct from MARK and enable direct DROP. Strict modes always enable
 WAN guard and enable unavailable DROP when no target. LAN global base rules
-are mandatory; absent Access zones skipped. Per-device rules must precede
+are mandatory; absent Access zones skipped. Per-client rules must precede
 unmarked global path. `ExitRouteUnavailable*` guards marker loss;
-`ExitRouteWanGuard*` and device `_guard` protect when IPIP disappears but
+`ExitRouteWanGuard*` and client `_guard` protect when IPIP disappears but
 marker remains. Main is exempt, SPLIT strict allows direct. No temporary
 transition drops or additional unreachable rules for client policy.
 
@@ -112,16 +127,22 @@ transition drops or additional unreachable rules for client policy.
 digit strings that are not 0, and at least one exit definition; the route
 section name is `exit<table>`. `validate_exit_uci_keys` accepts only
 `exit_route.*` records, only `main` as a state section and only the accepted
-per-section keys.
+per-section keys, including `access_device` with group, user, IPv4,
+source zone and policy.
 
-## Runtime device mark ownership
+## Runtime client mark ownership
 
-`sync_device_firewall` uses mark 9999 for explicit WAN selection, including
+`sync_device_firewall` serves `device` and `access_device` records and uses
+mark 9999 for explicit WAN selection, including
 AUTO and SPLIT_FAIL_OPEN fallback and EXIT_FAIL_OPEN fallback (the latter
-retains direct DROP). Without this separate mark, a device override could
+retains direct DROP). Without this separate mark, a client override could
 fall through to global selection. Fixed strict modes retain the requested
 EXIT policy number when its marker disappears. DEFAULT removes the owned
 rules; disabled/deleted devices have their managed rule family garbage-collected.
+Access rules use the recorded source zone (`TrustedAccess` or
+`TransitAccess`); LAN rules retain `lan`. Validation rejects a duplicate
+source IPv4 across both section kinds and invalid/missing Access identity.
+A missing or invalid source zone is an apply error.
 Rule stems derive from source IPv4 with dots replaced by underscores, using
 suffixes direct/exit/drop/block/guard. Main overrides are moved to the tail
 of firewall sections when necessary; do not treat source order in the JSON
@@ -163,6 +184,10 @@ stopped", exits 0, and logs only the first 400 characters of a failed apply.
 
 Test all mode x main/direct/other x reachable/unreachable, inheritance,
 DEFAULT/disabled, marker present with IPIP absent, and failed reload retry.
+Repeat for Access users in TrustedAccess and TransitAccess, including several
+different policies in one group, a duplicate source IPv4 across section kinds,
+and an invalid source zone. Verify OpenVPN groups receive configured
+`ifconfig-push` addresses without changing client profiles.
 Trace model -> UCI -> generated rules -> runtime -> actual kernel. Inspect
 network and fw4 during transitions; static evidence cannot certify strict
 no-leak operation. For APPLY=OK but broken traffic check IPIP, policy table,

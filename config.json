@@ -159,6 +159,30 @@
                         "mode": "DIRECT",
                         "disabled": true
                     }
+                ],
+                "access": [
+                    {
+                        "ip": "10.201.1.2",
+                        "mode": "DIRECT"
+                    },
+                    {
+                        "ip": "10.201.1.3",
+                        "mode": "AUTO",
+                        "auto_exit": [
+                            "EGR02",
+                            "EGR01"
+                        ]
+                    },
+                    {
+                        "ip": "10.201.2.2",
+                        "mode": "SPLIT_FAIL_OPEN",
+                        "exit": "EGR01"
+                    },
+                    {
+                        "ip": "10.201.2.3",
+                        "mode": "SPLIT_FAIL_CLOSED",
+                        "exit": "EGR02"
+                    }
                 ]
             },
             "dhcp_hosts": [
@@ -206,11 +230,13 @@
                     "users": [
                         {
                             "name": "OpsLaptop",
-                            "cn": "client1"
+                            "cn": "client1",
+                            "ip": "10.201.11.2"
                         },
                         {
                             "name": "OpsPhone",
-                            "cn": "client2"
+                            "cn": "client2",
+                            "ip": "10.201.11.3"
                         }
                     ],
                     "allow_to_lan": [
@@ -227,13 +253,26 @@
                     "users": [
                         {
                             "name": "GuestNotebook",
-                            "cn": "client1"
+                            "cn": "client1",
+                            "ip": "10.201.12.2"
                         }
                     ]
                 }
             ],
             "exit_route": {
-                "mode": "DIRECT"
+                "mode": "DIRECT",
+                "access": [
+                    {
+                        "ip": "10.201.11.2",
+                        "mode": "EXIT_FAIL_OPEN",
+                        "exit": "EGR01"
+                    },
+                    {
+                        "ip": "10.201.11.3",
+                        "mode": "EXIT_FAIL_CLOSED",
+                        "exit": "EGR02"
+                    }
+                ]
             },
             "public_endpoint": "203.0.113.12"
         },
@@ -364,7 +403,22 @@
             ],
             "exit_route": {
                 "mode": "SPLIT_FAIL_CLOSED",
-                "exit": "EGR02"
+                "exit": "EGR02",
+                "access": [
+                    {
+                        "ip": "10.201.21.2",
+                        "mode": "AUTO"
+                    },
+                    {
+                        "ip": "10.201.21.3",
+                        "mode": "DEFAULT"
+                    },
+                    {
+                        "ip": "10.201.22.2",
+                        "mode": "EXIT_FAIL_OPEN",
+                        "exit": "EGR02"
+                    }
+                ]
             },
             "public_endpoint": "203.0.113.31"
         },
@@ -428,7 +482,13 @@
             ],
             "exit_route": {
                 "mode": "EXIT_FAIL_OPEN",
-                "exit": "PUB01"
+                "exit": "PUB01",
+                "access": [
+                    {
+                        "ip": "10.201.31.2",
+                        "mode": "DIRECT"
+                    }
+                ]
             },
             "public_endpoint": "203.0.113.32"
         },

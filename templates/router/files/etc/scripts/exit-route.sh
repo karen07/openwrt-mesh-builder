@@ -68,7 +68,12 @@ validate_exit_uci_keys() {
                     state:table | state:interval | state:mode | state:exit | \
                         state:auto_exit | \
                         exit:prefix | exit:policy | exit:interface | \
-                        device:ip | device:mode | device:exit | device:auto_exit | device:disabled)
+                        device:ip | device:mode | device:exit | device:auto_exit | \
+                        device:disabled | \
+                        access_device:group | access_device:user | \
+                        access_device:ip | access_device:src | \
+                        access_device:mode | access_device:exit | \
+                        access_device:auto_exit)
                         :
                         ;;
                     *)
@@ -84,7 +89,8 @@ validate_exit_uci_keys() {
                 ;;
             *)
                 case "$validate_exit_uci_value:$validate_exit_uci_path" in
-                    state:main | exit:* | device:@device\[*\]) : ;;
+                    state:main | exit:* | device:@device\[*\] | \
+                        access_device:@access_device\[*\]) : ;;
                     *)
                         echo "Unsupported exit_route section: $validate_exit_uci_path" >&2
                         return 1
@@ -282,8 +288,10 @@ firewall_stem_for_ip() {
     printf 'exit_route_dev_%s\n' "$(printf '%s' "$1" | tr . _)"
 }
 
-list_device_sections() {
-    uci -q show exit_route | sed -n 's/^exit_route\.\([^.=]*\)=device$/\1/p'
+list_policy_sections() {
+    uci -q show exit_route | sed -n \
+        -e 's/^exit_route\.\([^.=]*\)=device$/\1/p' \
+        -e 's/^exit_route\.\([^.=]*\)=access_device$/\1/p'
 }
 
 set_fw_option() {
@@ -322,11 +330,12 @@ remove_fw_section() {
     fi
 }
 
-# Common attributes for the three device rule types. Keep the reference in
+# Common attributes for the client rule types. Keep the reference in
 # FW_RULE_REF: a command substitution would lose FIREWALL_DIRTY in a subshell.
 ensure_device_rule_base() {
     ensure_device_rule_base_name="$1"
     ensure_device_rule_base_ip="$2"
+    ensure_device_rule_base_zone="$3"
     FW_RULE_REF="$(find_fw_rule "ExitRoute-$ensure_device_rule_base_name")"
     if [ -z "$FW_RULE_REF" ]; then
         ensure_device_rule_base_created="$(uci -q add firewall rule)" || return 1
@@ -335,7 +344,7 @@ ensure_device_rule_base() {
         FIREWALL_DIRTY=1
     fi
     set_fw_option "$FW_RULE_REF" name "ExitRoute-$ensure_device_rule_base_name" || return 1
-    set_fw_option "$FW_RULE_REF" src lan || return 1
+    set_fw_option "$FW_RULE_REF" src "$ensure_device_rule_base_zone" || return 1
     set_fw_option "$FW_RULE_REF" src_ip "$ensure_device_rule_base_ip" || return 1
     set_fw_option "$FW_RULE_REF" dest '*' || return 1
     set_fw_option "$FW_RULE_REF" family ipv4 || return 1
@@ -343,34 +352,34 @@ ensure_device_rule_base() {
     del_fw_option "$FW_RULE_REF" enabled || return 1
 }
 
-# Device MARK overrides the global policy for this source.
+# Client MARK overrides the global policy for this source.
 ensure_fw_rule() {
-    ensure_device_rule_base "$1" "$2" || return 1
+    ensure_device_rule_base "$1" "$2" "$3" || return 1
     set_fw_option "$FW_RULE_REF" target MARK || return 1
-    set_fw_option "$FW_RULE_REF" set_mark "$3" || return 1
+    set_fw_option "$FW_RULE_REF" set_mark "$4" || return 1
     del_fw_option "$FW_RULE_REF" mark || return 1
-    if [ -n "$4" ]; then
-        set_fw_option "$FW_RULE_REF" ipset "$4" || return 1
+    if [ -n "$5" ]; then
+        set_fw_option "$FW_RULE_REF" ipset "$5" || return 1
     else
         del_fw_option "$FW_RULE_REF" ipset || return 1
     fi
 }
 
 ensure_fw_drop() {
-    ensure_device_rule_base "$1" "$2" || return 1
+    ensure_device_rule_base "$1" "$2" "$3" || return 1
     set_fw_option "$FW_RULE_REF" target DROP || return 1
-    set_fw_option "$FW_RULE_REF" mark "$3" || return 1
+    set_fw_option "$FW_RULE_REF" mark "$4" || return 1
     set_fw_option "$FW_RULE_REF" ipset direct || return 1
     del_fw_option "$FW_RULE_REF" set_mark || return 1
 }
 
-# Unavailable fixed EXIT must block all device traffic outside main.
+# Unavailable fixed EXIT must block all client traffic outside main.
 ensure_fw_block() {
-    ensure_device_rule_base "$1" "$2" || return 1
+    ensure_device_rule_base "$1" "$2" "$3" || return 1
     set_fw_option "$FW_RULE_REF" target DROP || return 1
     set_fw_option "$FW_RULE_REF" ipset '!main' || return 1
-    if [ -n "$3" ]; then
-        set_fw_option "$FW_RULE_REF" mark "$3" || return 1
+    if [ -n "$4" ]; then
+        set_fw_option "$FW_RULE_REF" mark "$4" || return 1
     else
         del_fw_option "$FW_RULE_REF" mark || return 1
     fi
@@ -380,10 +389,10 @@ ensure_fw_block() {
 # Even if the selected IPIP default route disappears while the Babel marker
 # remains visible, a strict client's traffic may not escape via the WAN zone.
 ensure_fw_wan_guard() {
-    ensure_device_rule_base "$1" "$2" || return 1
+    ensure_device_rule_base "$1" "$2" "$3" || return 1
     set_fw_option "$FW_RULE_REF" dest wan || return 1
     set_fw_option "$FW_RULE_REF" target DROP || return 1
-    set_fw_option "$FW_RULE_REF" mark "$3" || return 1
+    set_fw_option "$FW_RULE_REF" mark "$4" || return 1
     del_fw_option "$FW_RULE_REF" ipset || return 1
     del_fw_option "$FW_RULE_REF" set_mark || return 1
 }
@@ -477,6 +486,7 @@ sync_global_firewall() {
 sync_device_firewall() {
     sync_device_firewall_section="$1"
     sync_device_firewall_src_ip="$2"
+    sync_device_firewall_src_zone="$3"
     sync_device_firewall_mode="$(
         uci -q get "exit_route.$sync_device_firewall_section.mode" || true
     )"
@@ -512,16 +522,21 @@ sync_device_firewall() {
             if [ -z "$sync_device_firewall_selected" ]; then
                 if [ "$sync_device_firewall_mode" = SPLIT_FAIL_CLOSED ]; then
                     ensure_fw_block "${sync_device_firewall_stem}_block" \
-                        "$sync_device_firewall_src_ip" "$sync_device_firewall_policy" || return 1
+                        "$sync_device_firewall_src_ip" \
+                        "$sync_device_firewall_src_zone" \
+                        "$sync_device_firewall_policy" || return 1
                 else
                     ensure_fw_block "${sync_device_firewall_stem}_block" \
-                        "$sync_device_firewall_src_ip" '' || return 1
+                        "$sync_device_firewall_src_ip" \
+                        "$sync_device_firewall_src_zone" '' || return 1
                 fi
             else
                 remove_fw_section "${sync_device_firewall_stem}_block" || return 1
             fi
             ensure_fw_wan_guard "${sync_device_firewall_stem}_guard" \
-                "$sync_device_firewall_src_ip" "$sync_device_firewall_policy" || return 1
+                "$sync_device_firewall_src_ip" \
+                "$sync_device_firewall_src_zone" \
+                "$sync_device_firewall_policy" || return 1
             ;;
         *)
             remove_fw_section "${sync_device_firewall_stem}_block" || return 1
@@ -538,7 +553,8 @@ sync_device_firewall() {
             remove_fw_section "${sync_device_firewall_stem}_direct" || return 1
             remove_fw_section "${sync_device_firewall_stem}_drop" || return 1
             ensure_fw_rule "${sync_device_firewall_stem}_exit" \
-                "$sync_device_firewall_src_ip" 9999 '' || return 1
+                "$sync_device_firewall_src_ip" \
+                "$sync_device_firewall_src_zone" 9999 '' || return 1
             ;;
         AUTO | SPLIT_FAIL_OPEN | SPLIT_FAIL_CLOSED | EXIT_FAIL_OPEN | EXIT_FAIL_CLOSED)
             case "$sync_device_firewall_mode" in
@@ -554,9 +570,13 @@ sync_device_firewall() {
                         )"
                     fi
                     ensure_fw_rule "${sync_device_firewall_stem}_exit" \
-                        "$sync_device_firewall_src_ip" "$sync_device_firewall_policy" '' || return 1
+                        "$sync_device_firewall_src_ip" \
+                        "$sync_device_firewall_src_zone" \
+                        "$sync_device_firewall_policy" '' || return 1
                     ensure_fw_drop "${sync_device_firewall_stem}_drop" \
-                        "$sync_device_firewall_src_ip" "$sync_device_firewall_policy" || return 1
+                        "$sync_device_firewall_src_ip" \
+                        "$sync_device_firewall_src_zone" \
+                        "$sync_device_firewall_policy" || return 1
                     ;;
                 *)
                     remove_fw_section "${sync_device_firewall_stem}_drop" || return 1
@@ -564,10 +584,12 @@ sync_device_firewall() {
                         && [ "$sync_device_firewall_mode" != SPLIT_FAIL_CLOSED ]; then
                         remove_fw_section "${sync_device_firewall_stem}_direct" || return 1
                         ensure_fw_rule "${sync_device_firewall_stem}_exit" \
-                            "$sync_device_firewall_src_ip" 9999 '' || return 1
+                            "$sync_device_firewall_src_ip" \
+                            "$sync_device_firewall_src_zone" 9999 '' || return 1
                     else
                         ensure_fw_rule "${sync_device_firewall_stem}_direct" \
-                            "$sync_device_firewall_src_ip" 9999 direct || return 1
+                            "$sync_device_firewall_src_ip" \
+                            "$sync_device_firewall_src_zone" 9999 direct || return 1
                         case "$sync_device_firewall_mode" in
                             SPLIT_FAIL_CLOSED)
                                 sync_device_firewall_policy="$(
@@ -582,6 +604,7 @@ sync_device_firewall() {
                         esac
                         ensure_fw_rule "${sync_device_firewall_stem}_exit" \
                             "$sync_device_firewall_src_ip" \
+                            "$sync_device_firewall_src_zone" \
                             "$sync_device_firewall_policy" '!direct' || return 1
                     fi
                     ;;
@@ -591,71 +614,120 @@ sync_device_firewall() {
     esac
 }
 
-validate_devices() {
-    validate_devices_seen_ips=''
-    validate_devices_section=''
-    validate_devices_src_ip=''
-    validate_devices_device_mode=''
-    validate_devices_device_exit=''
-    validate_devices_device_targets=''
-    device_sections="$(list_device_sections)"
-    validate_devices_seen_ips=''
-    for validate_devices_section in $device_sections; do
-        validate_devices_src_ip="$(uci -q get "exit_route.$validate_devices_section.ip" || true)"
-        valid_ip "$validate_devices_src_ip" || {
-            echo "Invalid device IPv4 address in section: $validate_devices_section" >&2
-            return 1
-        }
-        case " $validate_devices_seen_ips " in
-            *" $validate_devices_src_ip "*)
-                echo "Duplicate device IPv4 address: $validate_devices_src_ip" >&2
-                return 1
-                ;;
-            *)
-                if [ -n "$validate_devices_seen_ips" ]; then
-                    validate_devices_seen_ips="$validate_devices_seen_ips "
+validate_policy_sections() {
+    validate_policy_seen_ips=''
+    validate_policy_section=''
+    validate_policy_type=''
+    validate_policy_src=''
+    validate_policy_ip=''
+    validate_policy_mode=''
+    validate_policy_exit=''
+    validate_policy_targets=''
+    validate_policy_group=''
+    validate_policy_user=''
+    validate_policy_disabled=''
+    policy_sections="$(list_policy_sections)"
+    for validate_policy_section in $policy_sections; do
+        validate_policy_type="$(
+            uci -q get "exit_route.$validate_policy_section" || true
+        )"
+        validate_policy_src="$(
+            uci -q get "exit_route.$validate_policy_section.src" || true
+        )"
+        case "$validate_policy_type" in
+            device)
+                [ -n "$validate_policy_src" ] || validate_policy_src=lan
+                if [ "$validate_policy_src" != lan ]; then
+                    echo "Invalid source zone for device: $validate_policy_section" >&2
+                    return 1
                 fi
-                validate_devices_seen_ips="$validate_devices_seen_ips$validate_devices_src_ip"
+                validate_policy_disabled="$(
+                    uci -q get "exit_route.$validate_policy_section.disabled" || true
+                )"
+                case "$validate_policy_disabled" in
+                    '' | 0 | 1) : ;;
+                    *)
+                        echo "Invalid disabled flag for device: $validate_policy_section" >&2
+                        return 1
+                        ;;
+                esac
                 ;;
-        esac
-        validate_devices_disabled="$(
-            uci -q get "exit_route.$validate_devices_section.disabled" || true
-        )"
-        case "$validate_devices_disabled" in
-            '' | 0 | 1) : ;;
+            access_device)
+                case "$validate_policy_src" in
+                    TrustedAccess | TransitAccess) : ;;
+                    *)
+                        echo "Invalid source zone for access device: $validate_policy_section" >&2
+                        return 1
+                        ;;
+                esac
+                validate_policy_group="$(
+                    uci -q get "exit_route.$validate_policy_section.group" || true
+                )"
+                validate_policy_user="$(
+                    uci -q get "exit_route.$validate_policy_section.user" || true
+                )"
+                if [ -z "$validate_policy_group" ] \
+                    || [ -z "$validate_policy_user" ]; then
+                    echo "Missing access device identity: $validate_policy_section" >&2
+                    return 1
+                fi
+                ;;
             *)
-                echo "Invalid disabled flag for device: $validate_devices_src_ip" >&2
+                echo "Unsupported policy section: $validate_policy_section" >&2
                 return 1
                 ;;
         esac
-        validate_devices_device_mode="$(
-            uci -q get "exit_route.$validate_devices_section.mode" || true
+        validate_policy_mode="$(
+            uci -q get "exit_route.$validate_policy_section.mode" || true
         )"
-        case "$validate_devices_device_mode" in
+        case "$validate_policy_mode" in
             DEFAULT | DIRECT) : ;;
             AUTO)
-                validate_devices_device_targets="$(
-                    uci -q get "exit_route.$validate_devices_section.auto_exit" || true
+                validate_policy_targets="$(
+                    uci -q get "exit_route.$validate_policy_section.auto_exit" || true
                 )"
-                if [ -n "$validate_devices_device_targets" ]; then
-                    valid_auto_targets "$validate_devices_device_targets" || {
-                        echo "Invalid AUTO order for device: $validate_devices_src_ip" >&2
+                if [ -n "$validate_policy_targets" ]; then
+                    valid_auto_targets "$validate_policy_targets" || {
+                        echo "Invalid AUTO order for client: $validate_policy_section" >&2
                         return 1
                     }
                 fi
                 ;;
             SPLIT_FAIL_OPEN | SPLIT_FAIL_CLOSED | EXIT_FAIL_OPEN | EXIT_FAIL_CLOSED)
-                validate_devices_device_exit="$(
-                    uci -q get "exit_route.$validate_devices_section.exit" || true
+                validate_policy_exit="$(
+                    uci -q get "exit_route.$validate_policy_section.exit" || true
                 )"
-                known_exit "$validate_devices_device_exit" || {
-                    echo "Invalid exit for device: $validate_devices_src_ip" >&2
+                known_exit "$validate_policy_exit" || {
+                    echo "Invalid exit for client: $validate_policy_section" >&2
                     return 1
                 }
                 ;;
             *)
-                echo "Invalid mode for device: $validate_devices_src_ip" >&2
+                echo "Invalid mode for client: $validate_policy_section" >&2
                 return 1
+                ;;
+        esac
+        validate_policy_ip="$(
+            uci -q get "exit_route.$validate_policy_section.ip" || true
+        )"
+        if [ -z "$validate_policy_ip" ]; then
+            echo "Missing client IPv4 address in section: $validate_policy_section" >&2
+            return 1
+        fi
+        valid_ip "$validate_policy_ip" || {
+            echo "Invalid client IPv4 address in section: $validate_policy_section" >&2
+            return 1
+        }
+        case " $validate_policy_seen_ips " in
+            *" $validate_policy_ip "*)
+                echo "Duplicate client IPv4 address: $validate_policy_ip" >&2
+                return 1
+                ;;
+            *)
+                if [ -n "$validate_policy_seen_ips" ]; then
+                    validate_policy_seen_ips="$validate_policy_seen_ips "
+                fi
+                validate_policy_seen_ips="$validate_policy_seen_ips$validate_policy_ip"
                 ;;
         esac
     done
@@ -666,7 +738,9 @@ sync_firewall() {
     sync_firewall_target=''
     sync_firewall_desired=''
     sync_firewall_section=''
+    sync_firewall_type=''
     sync_firewall_src_ip=''
+    sync_firewall_src_zone=''
     sync_firewall_stem=''
     sync_firewall_pattern=''
     sync_firewall_rule_name=''
@@ -680,20 +754,38 @@ sync_firewall() {
     FIREWALL_DIRTY=0
     sync_global_firewall "$sync_firewall_mode" "$sync_firewall_target" || return 1
     sync_firewall_desired=''
-    for sync_firewall_section in $device_sections; do
+    for sync_firewall_section in $policy_sections; do
+        sync_firewall_type="$(
+            uci -q get "exit_route.$sync_firewall_section" || true
+        )"
         # Disabled overrides inherit global routing. Unneeded managed
         # firewall rules are omitted from desired and removed below.
-        [ "$(uci -q get "exit_route.$sync_firewall_section.disabled" || true)" = 1 ] && continue
-        sync_firewall_src_ip="$(uci -q get "exit_route.$sync_firewall_section.ip")"
+        if [ "$sync_firewall_type" = device ] \
+            && [ "$(uci -q get "exit_route.$sync_firewall_section.disabled" || true)" = 1 ]; then
+            continue
+        fi
+        sync_firewall_src_ip="$(
+            uci -q get "exit_route.$sync_firewall_section.ip" || true
+        )"
+        [ -n "$sync_firewall_src_ip" ] || continue
+        if [ "$sync_firewall_type" = access_device ]; then
+            sync_firewall_src_zone="$(
+                uci -q get "exit_route.$sync_firewall_section.src" || true
+            )"
+        else
+            sync_firewall_src_zone=lan
+        fi
         sync_firewall_stem="$(firewall_stem_for_ip "$sync_firewall_src_ip")"
-        sync_device_firewall "$sync_firewall_section" "$sync_firewall_src_ip" || return 1
+        sync_device_firewall \
+            "$sync_firewall_section" "$sync_firewall_src_ip" "$sync_firewall_src_zone" \
+            || return 1
         for sync_firewall_suffix in direct exit drop block guard; do
             sync_firewall_desired="$sync_firewall_desired "
             sync_firewall_desired="$sync_firewall_desired${sync_firewall_stem}_"
             sync_firewall_desired="$sync_firewall_desired$sync_firewall_suffix"
         done
     done
-    # Remove rules no longer used by current device policies; keep other owners.
+    # Remove rules no longer used by current client policies; keep other owners.
     sync_firewall_pattern="s/^firewall\.[^.=]*\.name='ExitRoute-\(exit_route_dev_[0-9_]*_"
     sync_firewall_pattern="$sync_firewall_pattern\(direct\|exit\|drop\|block\|guard\)\)'$/\1/p"
     for sync_firewall_section in $(uci -q show firewall | sed -n "$sync_firewall_pattern"); do
@@ -783,7 +875,7 @@ apply_all_inner() {
         echo 'Invalid AUTO exit list' >&2
         return 1
     }
-    validate_devices || return 1
+    validate_policy_sections || return 1
     require_network_route || return 1
     case "$apply_all_inner_mode" in
         DIRECT) apply_all_inner_selected='' ;;

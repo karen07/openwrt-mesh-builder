@@ -8,7 +8,9 @@ or transit policy. TrustedAccess permits local router input and LAN;
 TransitAccess denies them by default but has a DNS exception. Explicit
 allow_to_router and allow_to_lan authorize other routers and their LANs.
 Absent groups must not create empty zones. Client IPv4 uses the serving
-router's global EXIT policy, not per-LAN-device settings. See [firewall](firewall.md).
+router's global EXIT policy unless its fixed IPv4 appears in
+`routers[].exit_route.access`; LAN device policies apply only to LAN source
+addresses. See [firewall](firewall.md).
 
 ## Model and identity
 
@@ -38,9 +40,14 @@ automatic derivation in normal generation.
 Required: individual Access identities are fixed in config and independent of
 user order or deletion of other users. `config_builder.py#build_config_data`
 requires each WG/AWG user to contain exactly name and ip; IP is a unique IPv4
-host within .2-.254 of the group /24. OpenVPN users contain exactly name and cn;
-CNs are valid path segments, unique per group, and must not equal `server`
-or `DEFAULT`.
+host within .2-.254 of the group /24. OpenVPN users contain exactly name, cn
+and ip; CNs are valid path segments, unique per group, must not equal `server`
+or `DEFAULT`, and IP follows the same group range and uniqueness rules. Every
+Access user therefore has a fixed IPv4. Egress policies are router-local
+entries in `exit_route.access`, keyed by those fixed IPv4; group policy remains
+authorization only. The router model requires every access-policy IPv4 to
+belong to a configured Access user. Changing that user's IPv4 requires updating
+the policy entry.
 Empty user lists are accepted. Names are exact unique path segments per group.
 
 `generate_access.py#build_access_state` returns network blocks and per-router
@@ -95,7 +102,9 @@ redirect-gateway and DNS,
 with persistent key/tun and configured data ciphers (see default.py).
 Server config requires `client-config-dir /etc/openvpn/<group>/ccd` and
 `ccd-exclusive`. The generated CCD directory is 0755, with exactly one
-empty 0644 file per configured CN, including no files for an empty group.
+0644 file per configured CN, including no files for an empty group. Each file
+contains `ifconfig-push <ip> 255.255.255.0`. Client `.ovpn` profiles do not
+change.
 No DEFAULT fallback file is generated. Files must be readable by the
 unprivileged OpenVPN process. Regenerate before building from a Git checkout
 if empty generated directories are missing. Client profiles require
@@ -111,7 +120,7 @@ can later fail validation. See [materials](materials.md) for key handling.
 address, endpoint, port, keepalive, key correspondence and selected OpenVPN
 config lines/UCI sections, including both CCD directives and exact server
 CN verification. The generated-files validator checks exact CCD membership,
-regular empty files and directory/file permissions. It does not negotiate
+per-CN content and directory/file permissions. It does not negotiate
 a connection or inspect
 installed firewall behavior. DHCP MACs normalize uppercase; reservation
 names are case-insensitive, unlike exact user-name duplicate detection.
@@ -191,5 +200,8 @@ trusted/transit INPUT, LAN and remote ACL both directions, address changes,
 client deletion, empty groups, and server impersonation using a client cert.
 Acceptance: unchanged CA/leaf materials on regeneration; removed CN rejected
 after redeploy; remaining clients connect; wrong server CN rejected; no
-changes to other protocols. Actual VPN handshakes and target permissions
+changes to other protocols. For an OpenVPN group verify all users receive
+their configured addresses and client `.ovpn` bytes stay unchanged. Exercise
+per-user Access policies for all modes
+and both Access zones, inheritance, and removal cleanup. Actual VPN handshakes and target permissions
 remain unverified in this review.

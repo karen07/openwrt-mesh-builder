@@ -3,6 +3,7 @@ import ipaddress
 import re
 
 from .config_model import (
+    AccessGroup,
     ConfigData,
     DeviceExitRoute,
     ExitDirectConfig,
@@ -152,11 +153,70 @@ def load_router_exit_route(
             raw, device_where, exit_hubs_by_name, device=True
         )
         devices.append(DeviceExitRoute(ip, device_policy, disabled))
-    return RouterExitRoute(policy, tuple(devices))
+
+    access_routes = []
+    seen_access_ips: set[str] = set()
+    raw_access_routes = value.get("access", [])
+    if not isinstance(raw_access_routes, list):
+        die(f"{where}.access must be a list")
+    for idx, raw in enumerate(raw_access_routes, start=1):
+        access_where = f"{where}.access[{idx}]"
+        ip_value = raw.get("ip")
+        if not isinstance(ip_value, str):
+            die(f"{access_where}.ip must be an IPv4 address without a mask")
+        try:
+            address = ipaddress.IPv4Address(ip_value)
+        except ValueError as exc:
+            die(f"{access_where}.ip must be an IPv4 address without a mask: {exc}")
+        ip = str(address)
+        if ip in seen_access_ips:
+            die(f"{where}.access: duplicate ip: {ip}")
+        seen_access_ips.add(ip)
+        access_policy = load_exit_policy(
+            raw, access_where, exit_hubs_by_name, device=True
+        )
+        access_routes.append(DeviceExitRoute(ip, access_policy))
+    return RouterExitRoute(policy, tuple(devices), tuple(access_routes))
+
+
+def validate_access_exit_routes(
+    router_name: str,
+    route: RouterExitRoute,
+    groups: list[AccessGroup],
+) -> None:
+    where = f"routers[{router_name}]"
+    seen_ips: dict[str, str] = {}
+    for device in route.devices:
+        seen_ips[device.ip] = "exit_route.devices"
+
+    access_by_ip: dict[str, tuple[AccessGroup, str]] = {}
+    for group in groups:
+        for user_name, ip in group.user_ips.items():
+            previous = access_by_ip.get(ip)
+            if previous is not None:
+                die(
+                    f"{where}: duplicate Access IPv4 {ip}: "
+                    f"{previous[0].name}/{previous[1]} and {group.name}/{user_name}"
+                )
+            access_by_ip[ip] = (group, user_name)
+
+    for access_route in route.access:
+        if access_route.ip not in access_by_ip:
+            die(
+                f"{where}.exit_route.access: IP {access_route.ip} does not "
+                "belong to a configured Access user with a fixed IPv4"
+            )
+        previous = seen_ips.get(access_route.ip)
+        if previous is not None:
+            die(
+                f"{where}: duplicate client IPv4 {access_route.ip}: "
+                f"{previous} and exit_route.access"
+            )
+        seen_ips[access_route.ip] = "exit_route.access"
 
 
 def routing_exit_policy_ids(cfg: ConfigData) -> dict[str, int]:
-    # Stable globally: adding or removing device rules must not renumber tables.
+    # Stable globally: adding or removing client rules must not renumber tables.
     return {
         hub.name: EXIT_POLICY_BASE + idx + 1 for idx, hub in enumerate(cfg.exit_hubs)
     }

@@ -133,6 +133,7 @@ class DeviceExitRoute:
 class RouterExitRoute:
     policy: ExitPolicy
     devices: tuple[DeviceExitRoute, ...]
+    access: tuple[DeviceExitRoute, ...] = ()
 
 
 @dataclass(frozen=True)

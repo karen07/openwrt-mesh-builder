@@ -28,6 +28,7 @@ from .openvpn_model import (
     build_openvpn_client_conf,
     ensure_openvpn_client_material,
     ensure_openvpn_server_conf,
+    openvpn_ccd_content,
     render_openvpn_uci_text,
 )
 
@@ -61,9 +62,9 @@ def generate_openvpn_access(cfg: ConfigData, verbose: bool) -> None:
             ccd_dir = router_openvpn_ccd_dir(cfg, router_name, group.name)
             ccd_dir.mkdir(parents=True, exist_ok=True)
             ccd_dir.chmod(0o755)
-            for cn in group.user_cns.values():
-                path = ccd_dir / cn
-                write(path, "")
+            for user_name in group.users:
+                path = ccd_dir / group.user_cns[user_name]
+                write(path, openvpn_ccd_content(group, user_name))
                 path.chmod(0o644)
 
             if verbose:

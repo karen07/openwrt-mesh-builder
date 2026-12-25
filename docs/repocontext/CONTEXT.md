@@ -20,8 +20,9 @@ The network continues forwarding without the management host.
   reverse EXIT-spine links and public EXIT ring. NAT initiates outbound links.
   LAN/Access/service pools do not overlap. AWG encrypted transport, Babel
   routing, ACL and EXIT policy are separate; no dynamic peer discovery.
-- Main routing exceptions outrank direct; per-LAN-device IPv4 rules outrank
-  global EXIT. Strict modes block protected fallback to WAN. EXIT independently
+- Main routing exceptions outrank direct; per-client IPv4 rules for LAN
+  devices and Access users outrank global EXIT. Strict modes block protected
+  fallback to WAN. EXIT independently
   guards main/direct and detected BitTorrent. IPv6 has no equivalent EXIT
   policy. Network/firewall reload is not atomic; do not claim no-leak proof.
 - IPIP over AWG decouples egress endpoint from transport path. Babel marker

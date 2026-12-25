@@ -347,7 +347,7 @@ def build_common_firewall_blocks(
     return blocks
 
 
-def build_initial_device_firewall_blocks(
+def build_initial_policy_firewall_blocks(
     cfg: ConfigData, router_name: str
 ) -> list[str]:
     effective = build_exit_route_config(cfg, router_name)
@@ -355,11 +355,13 @@ def build_initial_device_firewall_blocks(
     policy_ids = routing_exit_policy_ids(cfg)
     blocks: list[str] = []
 
-    def add_mark_rule(ip: str, suffix: str, mark: str, ipset: str = "") -> None:
+    def add_mark_rule(
+        ip: str, zone: str, suffix: str, mark: str, ipset: str = ""
+    ) -> None:
         section = "exit_route_dev_" + ip.replace(".", "_") + "_" + suffix
         options = {
             "name": f"ExitRoute-{section}",
-            "src": FIREWALL_ZONE_LAN,
+            "src": zone,
             "src_ip": ip,
             "dest": "*",
             "target": "MARK",
@@ -371,7 +373,7 @@ def build_initial_device_firewall_blocks(
             options["ipset"] = ipset
         blocks.append(uci_block("rule", None, options=options).strip())
 
-    def add_drop_rule(ip: str, mark: str) -> None:
+    def add_drop_rule(ip: str, zone: str, mark: str) -> None:
         section = "exit_route_dev_" + ip.replace(".", "_") + "_drop"
         blocks.append(
             uci_block(
@@ -379,7 +381,7 @@ def build_initial_device_firewall_blocks(
                 None,
                 options={
                     "name": f"ExitRoute-{section}",
-                    "src": FIREWALL_ZONE_LAN,
+                    "src": zone,
                     "src_ip": ip,
                     "dest": "*",
                     "target": "DROP",
@@ -391,7 +393,7 @@ def build_initial_device_firewall_blocks(
             ).strip()
         )
 
-    def add_block_rule(ip: str, mark: str | None = None) -> None:
+    def add_block_rule(ip: str, zone: str, mark: str | None = None) -> None:
         section = "exit_route_dev_" + ip.replace(".", "_") + "_block"
         blocks.append(
             uci_block(
@@ -399,7 +401,7 @@ def build_initial_device_firewall_blocks(
                 None,
                 options={
                     "name": f"ExitRoute-{section}",
-                    "src": FIREWALL_ZONE_LAN,
+                    "src": zone,
                     "src_ip": ip,
                     "dest": "*",
                     "target": "DROP",
@@ -411,7 +413,7 @@ def build_initial_device_firewall_blocks(
             ).strip()
         )
 
-    def add_wan_guard(ip: str, mark: str) -> None:
+    def add_wan_guard(ip: str, zone: str, mark: str) -> None:
         section = "exit_route_dev_" + ip.replace(".", "_") + "_guard"
         blocks.append(
             uci_block(
@@ -419,7 +421,7 @@ def build_initial_device_firewall_blocks(
                 None,
                 options={
                     "name": f"ExitRoute-{section}",
-                    "src": FIREWALL_ZONE_LAN,
+                    "src": zone,
                     "src_ip": ip,
                     "dest": FIREWALL_ZONE_WAN,
                     "target": "DROP",
@@ -431,16 +433,19 @@ def build_initial_device_firewall_blocks(
         )
 
     for section in sections:
-        if section.get("type") != "device":
+        if section.get("type") not in {"device", "access_device"}:
             continue
         options = section["options"]
         if options.get("disabled") == "1":
             continue
-        ip = options["ip"]
+        ip = options.get("ip")
+        if not ip:
+            continue
+        zone = options.get("src", FIREWALL_ZONE_LAN)
         mode = options["mode"]
         exit_name = options.get("exit", "")
         if mode == "DIRECT":
-            add_mark_rule(ip, "exit", ROUTING_WAN_MARK_TEXT)
+            add_mark_rule(ip, zone, "exit", ROUTING_WAN_MARK_TEXT)
         elif (
             mode
             in {
@@ -452,22 +457,24 @@ def build_initial_device_firewall_blocks(
             and exit_name in policy_ids
         ):
             if mode in {"SPLIT_FAIL_OPEN", "SPLIT_FAIL_CLOSED"}:
-                add_mark_rule(ip, "direct", ROUTING_WAN_MARK_TEXT, "direct")
+                add_mark_rule(ip, zone, "direct", ROUTING_WAN_MARK_TEXT, "direct")
             add_mark_rule(
                 ip,
+                zone,
                 "exit",
                 str(policy_ids[exit_name]),
                 "!direct" if mode in {"SPLIT_FAIL_OPEN", "SPLIT_FAIL_CLOSED"} else "",
             )
             if mode in {"EXIT_FAIL_OPEN", "EXIT_FAIL_CLOSED"}:
-                add_drop_rule(ip, str(policy_ids[exit_name]))
+                add_drop_rule(ip, zone, str(policy_ids[exit_name]))
             if mode in {"SPLIT_FAIL_CLOSED", "EXIT_FAIL_CLOSED"}:
                 # Initial state is fail-closed until Babel reachability is known.
                 add_block_rule(
                     ip,
+                    zone,
                     str(policy_ids[exit_name]) if mode == "SPLIT_FAIL_CLOSED" else None,
                 )
-                add_wan_guard(ip, str(policy_ids[exit_name]))
+                add_wan_guard(ip, zone, str(policy_ids[exit_name]))
     return blocks
 
 
@@ -612,9 +619,9 @@ def build_firewall_blocks(
             initial_mode=initial_mode,
         )
     )
-    blocks.extend(build_initial_device_firewall_blocks(cfg, router_name))
+    blocks.extend(build_initial_policy_firewall_blocks(cfg, router_name))
 
-    # A final main MARK overrides both global and per-device policy marks.
+    # A final main MARK overrides both global and per-client policy marks.
     # It is deliberately last, and runtime maintains this ordering.
     for zone, name in (
         (FIREWALL_ZONE_LAN, "ExitRouteMainLan"),

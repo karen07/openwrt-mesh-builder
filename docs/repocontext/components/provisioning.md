@@ -32,8 +32,10 @@ ACLs, package policy and nonoverlapping networks. `config_schema.py` defines
 known key sets, shapes and choices. The model builder checks the current
 schema before constructing the model, including unknown fields at all covered
 levels. Access group names are checked against reserved stock network names;
-see [access](access.md). `validate.py#main` also checks encrypted secrets and
-generated files.
+Router `exit_route.access` entries and required OpenVPN `ip` fields are part of
+the current schema; Access policy modes and OpenVPN fixed addresses are
+validated by the builder; see [access](access.md) and [exit](exit.md).
+`validate.py#main` also checks encrypted secrets and generated files.
 Model validation before replacement is not complete artifact validation; later
 material or artifact errors may leave regenerated files.
 
@@ -131,7 +133,8 @@ Required packages cannot be removed. SNAPSHOT supported subject to availability.
 `scripts/migrate_layout.py SOURCE DESTINATION` is the only explicit v1 reader.
 Destination must not exist and must be outside source after symlink resolution. It converts endpoint and
 mesh role, reads existing WG/AWG client addresses and OpenVPN certificate CNs
-(or reconstructs the former positional values when absent), derives previous
+(or reconstructs the former positional values when absent), assigns fixed
+IPv4 addresses to migrated OpenVPN users, derives previous
 individual Access AWG defaults with the existing master key, copies available
 encrypted tunnel material and PKI into named paths, preserves external key locations
 and rejects internal key locations in either source or destination before
@@ -182,7 +185,8 @@ direct.nft and checks that its intervals equal direct.txt.
 `validate_context.py#validate_optional_ipip_mtu` requires the IPIP MTU to equal
 `ipip_mtu_value()` or to be absent or empty when it is disabled.
 `generated_files.py` requires the OpenVPN CCD directory to be 0755 and its
-entries to be empty regular files with mode 0644. `file_ops.write` creates new
+per-CN entries to be regular files with mode 0644 and exact `ifconfig-push`
+content. `file_ops.write` creates new
 files through a 0600 temporary file and preserves the previous mode on update;
 because `generated/` is replaced on every run, files produced by `write` are
 0600 unless copied from a template or explicitly chmod'ed.
