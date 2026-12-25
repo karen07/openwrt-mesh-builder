@@ -111,7 +111,7 @@ def main(
     if cfg is None:
         raw_cfg = load_json_config(CONFIG_PATH)
         cfg = build_config_data(raw_cfg, country_domains=country_domains)
-    static_direct_lines, direct_lines = build_direct_ipset_lines(cfg)
+    static_direct_lines, direct_lines, direct_nft = build_direct_ipset_lines(cfg)
 
     need("wg", "openssl")
 
@@ -383,6 +383,7 @@ def main(
             router_name,
             static_lines=static_direct_lines,
             direct_lines=direct_lines,
+            direct_nft=direct_nft,
         )
 
 

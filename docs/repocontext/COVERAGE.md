@@ -1081,3 +1081,61 @@ generation code; generic helpers retain optional defaults current callers
 never override (`check_files` root, `git_short` cwd, download/SSH timeout
 defaults, and layout/CLI helper arguments); MANIFEST owner evidence `scope`
 fields still name `HEAD 1255bd8`. These were not changed.
+
+## Direct-list nft include follow-up (2026-12-25)
+
+Operator requested removing the large `direct` list from fw4's per-entry ucode
+parsing, then switching the direct list to zero overcoverage with intervals.
+Candidate changes:
+
+- `generate_firewall.py` declares the `direct` ipset empty (no `loadfile`) and
+  emits a `config include` of type `nftables` at position `ruleset-append` for
+  `/etc/ipsets/direct.nft`; `main` remains on `loadfile`.
+- `update-ipsets.sh` runs `cidr-squash -q -r -p overcoverage` on the staged
+  direct list, so direct.txt carries IPv4 ranges. When `NFT_NAME` is set
+  (router UCI `nft_name`, default `direct.nft`), it wraps the same range lines
+  in a raw `add element inet fw4 direct { ... }` include; both outputs have
+  identical coverage. The server environment leaves `NFT_NAME` unset, so server
+  runs do not create the nft file. A change in either file triggers the existing
+  reload path. The implementation default for direct overcoverage is 0.
+- `generate_runtime.py` and `generate.py` generate, read and write `direct.nft`
+  in router trees only. `validate_runtime_files.py` requires it there and
+  compares its merged IPv4 intervals with direct.txt.
+- Linux EXIT keeps consuming direct.txt through ipset. `ipset hash:net family
+  inet` accepts IPv4 range entries and expands them internally to networks.
+- README, firewall.md and provisioning.md were updated.
+
+Target measurements recorded earlier in this session: on `router_emilmama` the
+20,202-line CIDR list took 20.7 s in `fw4 print` (20.4 s user); a temporary raw
+nft include load of the same list took 4.2 s. These measurements motivated the
+change; the candidate itself was not executed on a router.
+
+Executed on this candidate:
+
+- `ruff check --no-cache`, `black --check`, `shellcheck` on update-ipsets.sh and
+  `git diff --check`: pass.
+- `python3 -B tools/check_config_coverage.py`: exit 0, scenarios 50/50.
+- Full `scripts/generate_configs.py` in a scratch copy of the candidate, with
+  the example Spine02 version overridden from 25.12-SNAPSHOT to 25.12.7:
+  generation and validation succeeded. Router trees contained direct.nft
+  (19,412 lines including wrapper) and direct.txt (19,410 ranges); generated
+  firewall_part had the include and no direct loadfile. Server trees contained
+  direct.txt ranges and no direct.nft. `python3 -B -m tools.validate` then
+  exited 0.
+- Fake-source update-ipsets run with overcoverage 0: router mode wrote range
+  `10.0.0.0-10.0.3.255` to both direct.txt and direct.nft; server mode wrote the
+  same range to direct.txt and no direct.nft.
+- The fake generator run through `build_direct_ipset_lines` returned the same
+  range in both files; `build_firewall_blocks` emitted the include and omitted
+  direct loadfile.
+- Generated direct.nft loaded into a temporary `inet fw4` set in a network
+  namespace and produced the expected interval; validate_direct_nft accepted
+  the matching pair and rejected a mutated nft range.
+- `shfmt -i 4 -d` still reports pre-existing formatting differences in
+  update-ipsets.sh; the changed lines add no new shfmt hunks.
+- Read-only check on server_de1 reported ipset v7.19.
+
+Not executed: router image build/deploy, OpenWrt firewall reload with the
+generated include, Linux server ipset restore with range input, packet matching,
+and 25.12-SNAPSHOT generation. Runtime and target acceptance remain open; do
+not deploy from this static and scratch-generation evidence alone.

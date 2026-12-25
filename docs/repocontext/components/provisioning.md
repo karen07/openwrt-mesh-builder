@@ -176,7 +176,8 @@ server conf/env/ipsets, mesh/EXIT/Access correspondence and policy rules,
 firewall, Babel, local ports. Validators fail at first error, not collect all
 failures; a successful model check does not imply these later checks passed.
 The server guard requires both main and dynamic direct lists; see
-[firewall](firewall.md).
+[firewall](firewall.md). Router IP set validation additionally requires
+direct.nft and checks that its intervals equal direct.txt.
 
 `validate_context.py#validate_optional_ipip_mtu` requires the IPIP MTU to equal
 `ipip_mtu_value()` or to be absent or empty when it is disabled.

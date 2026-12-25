@@ -416,7 +416,7 @@ ubus call service list '{"name":"https-dns-proxy"}'
 
 ## Прямая маршрутизация и защита EXIT
 
-Постоянные `main.txt` и динамические `direct.txt` списки создаются единым механизмом для OpenWrt и Linux EXIT. Источники и политика находятся в `tools/default.py`: страны, ASN, статические IP-префиксы. IPv4-адреса без маски нормализуются в /32; `cidr-squash` оптимизирует набор CIDR с заданным допуском перекрытия. Обновление выполняется общим `update-ipsets.sh`.
+Постоянные `main.txt` и динамические `direct.txt` списки создаются единым механизмом для OpenWrt и Linux EXIT. Источники и политика находятся в `tools/default.py`: страны, ASN, статические IP-префиксы. `cidr-squash` оптимизирует динамический direct-список в диапазоны адресов; по умолчанию дополнительное покрытие отсутствует. Обновление выполняется общим `update-ipsets.sh`. На роутерах из того же списка строится `/etc/ipsets/direct.nft`; он подключается к fw4 штатным nft-include и загружается без построчного разбора fw4. Linux EXIT использует `main.txt` и `direct.txt` через ipset; IPv4-диапазоны ipset разворачивает внутри сам.
 
 Для стран используется IPinfo Lite через `Alice39s/ipinfo-csv-lite` (CC BY-SA 4.0). IP address data powered by [IPinfo](https://ipinfo.io). Для ASN используется IPverse. Национальные DNS-зоны определяются отдельно по делегированным TLD, не по IP-спискам.
 

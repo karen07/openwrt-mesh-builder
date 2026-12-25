@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import ipaddress
 import re
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from .default import (
     IPIP_SERVER_IFACE,
     NODE_SERVER_IFACE,
     REL_DIRECT_IPSET,
+    REL_DIRECT_NFT,
     REL_DIRECT_STATIC_IPSET,
     REL_IPSETS_ROOT,
     RUNTIME_DIRECT_OUT_NAME,
@@ -404,24 +406,91 @@ def provider_domain_lines(content: str, countries: list[str]) -> tuple[str, list
     return "".join(kept), domains
 
 
+def _merge_direct_intervals(
+    intervals: list[tuple[int, int]],
+) -> list[tuple[int, int]]:
+    merged: list[tuple[int, int]] = []
+    for lo, hi in sorted(intervals):
+        if merged and lo <= merged[-1][1] + 1:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], hi))
+        else:
+            merged.append((lo, hi))
+    return merged
+
+
+def _direct_intervals(lines: list[str], path: Path) -> list[tuple[int, int]]:
+    intervals: list[tuple[int, int]] = []
+    for line in lines:
+        item = line.strip()
+        if not item or item.startswith("#"):
+            continue
+        try:
+            if "/" in item:
+                network = ipaddress.IPv4Network(item, strict=False)
+                lo = int(network.network_address)
+                hi = int(network.broadcast_address)
+            elif "-" in item:
+                first, last = item.split("-", 1)
+                lo = int(ipaddress.IPv4Address(first.strip()))
+                hi = int(ipaddress.IPv4Address(last.strip()))
+            else:
+                lo = hi = int(ipaddress.IPv4Address(item))
+        except ValueError as exc:
+            die(f"{path}: invalid direct list entry {item!r}: {exc}")
+        if lo > hi:
+            die(f"{path}: reversed direct list entry {item!r}")
+        intervals.append((lo, hi))
+    return _merge_direct_intervals(intervals)
+
+
+def validate_direct_nft(nft_path: Path, direct_path: Path) -> None:
+    nft_lines = [
+        line.strip()
+        for line in nft_path.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    if (
+        len(nft_lines) < 2
+        or nft_lines[0] != "add element inet fw4 direct {"
+        or nft_lines[-1] != "}"
+    ):
+        die(f"{nft_path}: malformed direct nft wrapper")
+
+    elements: list[str] = []
+    for line in nft_lines[1:-1]:
+        if not line.endswith(","):
+            die(f"{nft_path}: direct nft element missing comma: {line!r}")
+        elements.append(line[:-1])
+
+    expected = _direct_intervals(
+        direct_path.read_text(encoding="utf-8").splitlines(), direct_path
+    )
+    actual = _direct_intervals(elements, nft_path)
+    if actual != expected:
+        die(f"{nft_path}: direct nft coverage differs from {direct_path}")
+
+
 def validate_ipset_files(
     cfg: ConfigData, *, check_provider_domains: bool = True
 ) -> None:
-    ipset_filenames = {
+    server_ipset_filenames = {
         REL_DIRECT_STATIC_IPSET.name,
         REL_DIRECT_IPSET.name,
     }
+    router_ipset_filenames = server_ipset_filenames | {REL_DIRECT_NFT.name}
 
     router_paths: list[Path] = []
     previous_domains = None
     for router_name in cfg.router_names:
         root = router_dir(cfg, router_name)
-        validate_exact_file_set(root / REL_IPSETS_ROOT, ipset_filenames)
+        validate_exact_file_set(root / REL_IPSETS_ROOT, router_ipset_filenames)
+        validate_direct_nft(root / REL_DIRECT_NFT, root / REL_DIRECT_IPSET)
         router_paths.extend(
             [
                 root / REL_DIRECT_STATIC_IPSET,
                 *(root / "files/etc/config" / name for name in RUNTIME_UCI_FILES),
                 root / REL_DIRECT_IPSET,
+                root / REL_DIRECT_NFT,
             ]
         )
         from .generate_runtime import build_router_runtime_configs
@@ -453,7 +522,7 @@ def validate_ipset_files(
     server_paths: list[Path] = []
     for hub in cfg.exit_hubs:
         server_ipsets = server_exit_dir(hub.name) / RUNTIME_IPSETS_DIR.lstrip("/")
-        validate_exact_file_set(server_ipsets, ipset_filenames)
+        validate_exact_file_set(server_ipsets, server_ipset_filenames)
         server_paths.extend(
             [
                 server_ipsets / RUNTIME_DIRECT_STATIC_NAME,

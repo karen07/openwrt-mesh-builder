@@ -23,7 +23,7 @@ from .default import (
     FIREWALL_ZONE_WAN,
     PROTOCOL_OPENVPN,
     ROUTING_WAN_MARK_TEXT,
-    RUNTIME_DIRECT_OUT_NAME,
+    RUNTIME_DIRECT_NFT_NAME,
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
     TRANSIT_ACCESS_DNS_RULE_NAME,
@@ -209,11 +209,23 @@ def build_common_firewall_blocks(
             options={
                 "name": "direct",
                 "family": "ipv4",
-                "loadfile": f"{RUNTIME_IPSETS_DIR}/{RUNTIME_DIRECT_OUT_NAME}",
                 "timeout": "0",
                 "counters": "0",
             },
             lists={"match": ["dest_net"]},
+        ).strip()
+    )
+
+    # The direct list is loaded by nft from a generated include, not parsed by fw4.
+    blocks.append(
+        uci_block(
+            "include",
+            None,
+            options={
+                "type": "nftables",
+                "path": f"{RUNTIME_IPSETS_DIR}/{RUNTIME_DIRECT_NFT_NAME}",
+                "position": "ruleset-append",
+            },
         ).strip()
     )
 

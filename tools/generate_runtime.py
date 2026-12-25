@@ -28,8 +28,10 @@ from .default import (
     PING_REBOOT_TIMEOUT,
     PING_REBOOT_UNARMED_REBOOT,
     REL_DIRECT_IPSET,
+    REL_DIRECT_NFT,
     REL_DIRECT_STATIC_IPSET,
     ROUTER_EXAMPLE_DIR,
+    RUNTIME_DIRECT_NFT_NAME,
     RUNTIME_DIRECT_OUT_NAME,
     RUNTIME_DIRECT_STATIC_NAME,
     RUNTIME_IPSETS_DIR,
@@ -93,6 +95,16 @@ def _read_generated_ipset(path: Path, label: str) -> list[str]:
     return lines
 
 
+def _read_generated_text(path: Path, label: str) -> str:
+    if not path.is_file():
+        die(f"update-ipsets.sh did not create {label}: {path}")
+
+    text = path.read_text(encoding="utf-8")
+    if not text.strip():
+        die(f"update-ipsets.sh created empty {label}: {path}")
+    return text
+
+
 def _run_update_ipsets(cfg: ConfigData, ipsets_dir: Path) -> None:
     script = ROUTER_EXAMPLE_DIR / "files/etc/scripts/update-ipsets.sh"
     if not script.is_file():
@@ -121,6 +133,7 @@ def _run_update_ipsets(cfg: ConfigData, ipsets_dir: Path) -> None:
         f"DIR={RUNTIME_IPSETS_DIR}",
         f"STATIC_NAME={RUNTIME_DIRECT_STATIC_NAME}",
         f"OUT_NAME={RUNTIME_DIRECT_OUT_NAME}",
+        f"NFT_NAME={RUNTIME_DIRECT_NFT_NAME}",
         f"IPINFO_URL={URL_IPINFO_LITE_CSV_GZ}",
         f"IPVERSE_ASN_URL={URL_IPVERSE_ASN}",
         f"CIDR_OVER_COVERAGE={DIRECT_CIDR_OVER_COVERAGE}",
@@ -132,13 +145,16 @@ def _run_update_ipsets(cfg: ConfigData, ipsets_dir: Path) -> None:
     run_checked(["env", *env_args, "sh", str(script)])
 
 
-def build_direct_ipset_lines(cfg: ConfigData) -> tuple[list[str], list[str]]:
+def build_direct_ipset_lines(
+    cfg: ConfigData,
+) -> tuple[list[str], list[str], str]:
     static_lines = direct_static_lines(cfg)
 
     with tempfile.TemporaryDirectory(prefix="owmb-ipsets-") as tmp_dir:
         ipsets_dir = Path(tmp_dir)
         static_path = ipsets_dir / RUNTIME_DIRECT_STATIC_NAME
         direct_path = ipsets_dir / RUNTIME_DIRECT_OUT_NAME
+        nft_path = ipsets_dir / RUNTIME_DIRECT_NFT_NAME
         static_path.write_text("\n".join(static_lines) + "\n", encoding="utf-8")
 
         _run_update_ipsets(cfg, ipsets_dir)
@@ -147,6 +163,7 @@ def build_direct_ipset_lines(cfg: ConfigData) -> tuple[list[str], list[str]]:
             static_path, RUNTIME_DIRECT_STATIC_NAME
         )
         direct_lines = _read_generated_ipset(direct_path, RUNTIME_DIRECT_OUT_NAME)
+        direct_nft = _read_generated_text(nft_path, RUNTIME_DIRECT_NFT_NAME)
 
     if generated_static != static_lines:
         die(f"update-ipsets.sh unexpectedly changed {RUNTIME_DIRECT_STATIC_NAME}")
@@ -155,7 +172,7 @@ def build_direct_ipset_lines(cfg: ConfigData) -> tuple[list[str], list[str]]:
         "OK: update-ipsets.sh generated "
         f"{len(static_lines)} main and {len(direct_lines)} dynamic direct entries"
     )
-    return static_lines, direct_lines
+    return static_lines, direct_lines, direct_nft
 
 
 def _uci_option(key: str, value: object) -> str:
@@ -223,6 +240,7 @@ def build_router_runtime_configs(cfg: ConfigData) -> dict[str, str]:
         _uci_option("dir", RUNTIME_IPSETS_DIR),
         _uci_option("static_name", RUNTIME_DIRECT_STATIC_NAME),
         _uci_option("out_name", RUNTIME_DIRECT_OUT_NAME),
+        _uci_option("nft_name", RUNTIME_DIRECT_NFT_NAME),
         _uci_option("ipinfo_url", URL_IPINFO_LITE_CSV_GZ),
         _uci_option("ipverse_asn_url", URL_IPVERSE_ASN),
         _uci_option("cidr_over_coverage", DIRECT_CIDR_OVER_COVERAGE),
@@ -264,12 +282,14 @@ def write_ipsets_at(
     *,
     static_lines: list[str] | None = None,
     direct_lines: list[str] | None = None,
+    direct_nft: str | None = None,
 ) -> None:
-    if static_lines is None or direct_lines is None:
-        static_lines, direct_lines = build_direct_ipset_lines(cfg)
+    if static_lines is None or direct_lines is None or direct_nft is None:
+        static_lines, direct_lines, direct_nft = build_direct_ipset_lines(cfg)
 
     write(root / REL_DIRECT_STATIC_IPSET, "\n".join(static_lines) + "\n")
     if router_name is not None:
+        write(root / REL_DIRECT_NFT, direct_nft)
         for name, content in build_router_runtime_configs(cfg).items():
             write(root / "files/etc/config" / name, content)
         path = root / "files/etc/config/exit_route"
@@ -283,6 +303,7 @@ def write_router_ipsets(
     *,
     static_lines: list[str] | None = None,
     direct_lines: list[str] | None = None,
+    direct_nft: str | None = None,
 ) -> None:
     write_ipsets_at(
         router_dir(cfg, router_name),
@@ -290,6 +311,7 @@ def write_router_ipsets(
         router_name,
         static_lines=static_lines,
         direct_lines=direct_lines,
+        direct_nft=direct_nft,
     )
 
 
@@ -301,7 +323,7 @@ def write_server_ipsets(
     direct_lines: list[str] | None = None,
 ) -> None:
     if static_lines is None or direct_lines is None:
-        static_lines, direct_lines = build_direct_ipset_lines(cfg)
+        static_lines, direct_lines, _ = build_direct_ipset_lines(cfg)
 
     server_ipsets = server_exit_dir(exit_name) / RUNTIME_IPSETS_DIR.lstrip("/")
     write(

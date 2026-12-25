@@ -192,7 +192,10 @@
                 "templates/server/etc/systemd/system/exit-direct-guard.timer",
                 "tools/config_firewall_model.py",
                 "tools/generate_firewall.py",
-                "tools/validate_firewall.py"
+                "tools/validate_firewall.py",
+                "tools/default.py",
+                "tools/generate_runtime.py",
+                "tools/validate_runtime_files.py"
             ],
             "dependencies": [
                 "docs/repocontext/components/exit.md",
@@ -202,18 +205,21 @@
                 "docs/repocontext/components/dns.md"
             ],
             "review_status": "reviewed",
-            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md. Follow-up dead-code cleanup re-verified 2026-12-24.",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md. Follow-up dead-code cleanup re-verified 2026-12-24. Direct-list nft include follow-up revalidated affected firewall claims on 2026-12-25; executed checks and remaining runtime scope are recorded in COVERAGE.md. The follow-up also switched direct outputs to intervals with zero default overcoverage on 2026-12-25. Full generation and validation with the example Spine02 25.12.7 override succeeded on 2026-12-25.",
             "evidence_baseline": {
                 "source_hashes": {
-                    "templates/router/files/etc/scripts/update-ipsets.sh": "651695fbffaf3b610e1ddbee242ab902e7c43bd8e3d6f47a7d4c256e33c52438",
+                    "templates/router/files/etc/scripts/update-ipsets.sh": "2ab89c8d38f78cacb2faf7df2319be17cde865d0a1a8f7f04b3a38c2990dd821",
                     "templates/server/etc/awg-server.sh": "7799decde3facdb2f11d28b5d8bdd297a6d72644a0a3ce3583d9df4218d7f0fa",
                     "templates/server/etc/systemd/system/exit-direct-guard.service": "e90b0c4cea86787830bf4d924b5f4614413be5de130199ee7e726e06af4f2960",
                     "templates/server/etc/systemd/system/exit-direct-guard.timer": "a571241c750faee2919c47f898140f158bb95f18339d314b6357bb01192d9b5b",
                     "tools/config_firewall_model.py": "313ed684870421a5fcead54d81ceaf757df4fded37c32ae781c54057edac73c8",
-                    "tools/generate_firewall.py": "637474e92239ab2bc298bb077b2abd38d5b7c94b04d388fc813678d6dfda87f7",
-                    "tools/validate_firewall.py": "10b6f06774f625f7606d346a4042655124e12ccf1c0067dcd89e7c65dccebb38"
+                    "tools/generate_firewall.py": "486868e9913774ef45c599bb8042c5db0b077f1072dab74729032bfb05a70060",
+                    "tools/validate_firewall.py": "10b6f06774f625f7606d346a4042655124e12ccf1c0067dcd89e7c65dccebb38",
+                    "tools/default.py": "f7974f9d63222efdca2147400f14eda9dd4133c97fb00d89f5afa69b82fa8da7",
+                    "tools/generate_runtime.py": "22fd0787eab2a4aeee71dcfd35fadf36621ccedf521428495eb02770120ab1c4",
+                    "tools/validate_runtime_files.py": "dcc47001d123f83475906908ec925c9418c3bf7c613cfaf7c60f929f266ed1b9"
                 },
-                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered. Direct-list nft include follow-up on 2026-12-25 covers affected list-generation, include and validation paths; full generation, target reload and runtime behavior remain unverified. Full generation and validation with the example Spine02 25.12.7 override succeeded on 2026-12-25."
             }
         },
         {
@@ -312,7 +318,7 @@
                 "docs/repocontext/components/monitoring.md"
             ],
             "review_status": "reviewed",
-            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md. Follow-up source changes re-verified 2026-12-24. Follow-up dead-code cleanup re-verified 2026-12-24.",
+            "freshness": "Current snapshot hashes verified for every owned path (131/131 tree-wide, fingerprint recomputed). Static semantic revalidation of all owned paths and material claims completed 2026-12-24; corrections, executed checks and remaining runtime scope are recorded in COVERAGE.md. Follow-up source changes re-verified 2026-12-24. Follow-up dead-code cleanup re-verified 2026-12-24. Router direct.nft validation follow-up revalidated affected claims on 2026-12-25. The follow-up also switched direct outputs to intervals with zero default overcoverage on 2026-12-25. Full generation and validation with the example Spine02 25.12.7 override succeeded on 2026-12-25.",
             "evidence_baseline": {
                 "source_hashes": {
                     ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
@@ -332,10 +338,10 @@
                     "tools/config_loaders.py": "e4b1f6b26f6010575441fb53f143cfe5d5bdb132011a3dcc75e710e049f83edd",
                     "tools/config_model.py": "bb4e3b2c59fab3e6b5feea4e721c1deebc3500a5e640b532521f1e57efdfafbf",
                     "tools/config_schema.py": "fad09657054675d985abfc0195c713f2964bb7c1af1ebb3245e67066f7da03f1",
-                    "tools/default.py": "468f56bcd31ddd209bd03e37775315a31baab7117ab8627b4bc4ca316244575d",
+                    "tools/default.py": "f7974f9d63222efdca2147400f14eda9dd4133c97fb00d89f5afa69b82fa8da7",
                     "tools/downloads.py": "2af1b5fc59fb468e40c09b5669242e991f7fe35a04f7555473de73f5466b8a67",
                     "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
-                    "tools/generate.py": "7a6d88cb7a537efe7380cf46115a5587b4508cc6111b47735667feed190a528e",
+                    "tools/generate.py": "d51c3a01282b18d6601c6d5802bd481a7756a73214c14d2416b0fb8f8fcb6067",
                     "tools/generate_router_misc.py": "ee061d1baf6115e3df0e301abeea070333680a125276303ff83c7dec59b63f9e",
                     "tools/generated_files.py": "132482ab8b027388f019bb2ab39406684ecc3ec381ff9ce5917293042a9c7c51",
                     "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
@@ -346,9 +352,9 @@
                     "tools/validate.py": "da73a219135489a81f6adc830567536dd28e523faf80252e403d8cae2fc6d7d0",
                     "tools/validate_context.py": "3e3c97e14d3fa261835bbd35b9cfc1bb8a1a805a470762d29c4df5a7374a2093",
                     "tools/validate_router_files.py": "5d442a547f5260c6b66592d95450978d9f85baf7107636f4c0d88ee5148139b1",
-                    "tools/validate_runtime_files.py": "31cc36d701537e0441215dd5383aeee0b5f0d2c6c431c15935ded476e49204e4"
+                    "tools/validate_runtime_files.py": "dcc47001d123f83475906908ec925c9418c3bf7c613cfaf7c60f929f266ed1b9"
                 },
-                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered."
+                "scope": "Static semantic revalidation of all owned paths and material claims on 2026-12-24 (HEAD 1255bd8); cross-owner claims require the owning document's revalidation. Runtime, target, generated and private evidence are not covered. Router direct.nft validation follow-up on 2026-12-25 updated the affected validation/source baseline; full generation and target checks remain unverified. Full generation and validation with the example Spine02 25.12.7 override succeeded on 2026-12-25."
             }
         },
         {
@@ -586,7 +592,7 @@
             }
         }
     ],
-    "fingerprint": "4c9aa5356e53a4f4dd104c536453cd4f5a9bad506dcf64cebf7875af27629db5",
+    "fingerprint": "f97a2cf9268f44e2d87919a499159738886ab4a37c4f21ae26d4ce9d813bf126",
     "fingerprint_algorithm": "sha256 of sorted UTF-8 path + NUL + lowercase SHA-256 + LF",
     "file_hashes": {
         ".gitignore": "445572c40786ae6339aaa61428c02d4bdb57d5c0b39ced5f3278d9c31064ff90",
@@ -620,7 +626,7 @@
         "templates/router/files/etc/scripts/exit-route.sh": "da329eb6661d7ab9ac58a4af707651ee72b6da42a0ba0737effed342d021103d",
         "templates/router/files/etc/scripts/firstboot-maximize-wifi.uc": "4574ae47c9cd2bbc302f9c60d735cf54c321921aed810c62d1ca0b9ff825c3ad",
         "templates/router/files/etc/scripts/ping-reboot.sh": "60c2097fae986838745842a7d9b44111734febf3f5c713e2e7b2a81967ecf660",
-        "templates/router/files/etc/scripts/update-ipsets.sh": "651695fbffaf3b610e1ddbee242ab902e7c43bd8e3d6f47a7d4c256e33c52438",
+        "templates/router/files/etc/scripts/update-ipsets.sh": "2ab89c8d38f78cacb2faf7df2319be17cde865d0a1a8f7f04b3a38c2990dd821",
         "templates/router/files/etc/uci-defaults/97-owmb-defaults": "7ecd7961fb99fbc581200b9a82a94a8571e393b3d6dc5e47c053290ef5411080",
         "templates/server/etc/awg-server.sh": "7799decde3facdb2f11d28b5d8bdd297a6d72644a0a3ce3583d9df4218d7f0fa",
         "templates/server/etc/openwrt-mesh/packages.txt": "e4b3d892483c79aa2ef57843ca0c320c8a8dc7baa41bc9b11d483bb6e0b76c4c",
@@ -648,20 +654,20 @@
         "tools/config_model.py": "bb4e3b2c59fab3e6b5feea4e721c1deebc3500a5e640b532521f1e57efdfafbf",
         "tools/config_schema.py": "fad09657054675d985abfc0195c713f2964bb7c1af1ebb3245e67066f7da03f1",
         "tools/country_domains.py": "582f99f2aa1b120c7af9c4f9f34af3d8f958355645c2291597187cd1e3457079",
-        "tools/default.py": "468f56bcd31ddd209bd03e37775315a31baab7117ab8627b4bc4ca316244575d",
+        "tools/default.py": "f7974f9d63222efdca2147400f14eda9dd4133c97fb00d89f5afa69b82fa8da7",
         "tools/downloads.py": "2af1b5fc59fb468e40c09b5669242e991f7fe35a04f7555473de73f5466b8a67",
         "tools/ensure_ssh_keys.py": "ca4d678c7263bbeca9e72837afe93baa903dde572dee110bd6e86ff44e435a08",
         "tools/file_ops.py": "81d05bc8c121381268e05f8aa68c10e2820d191409bc9c3d733f265998b47992",
-        "tools/generate.py": "7a6d88cb7a537efe7380cf46115a5587b4508cc6111b47735667feed190a528e",
+        "tools/generate.py": "d51c3a01282b18d6601c6d5802bd481a7756a73214c14d2416b0fb8f8fcb6067",
         "tools/generate_access.py": "41818164cdf71cfb07429f999c6544076d62f7e573c0f59bde62340bbc060fd3",
         "tools/generate_clients.py": "193a46620578e8db6cbe84d614fb65baafbf7ad5f0d1238e298bd5c250fc3913",
         "tools/generate_dhcp.py": "1a690fbd38966f24c2f6c5c555fafa81bb9415c7ddd494e6f50a031b44b13720",
         "tools/generate_exit.py": "60c6a06af11a5462486803109a2e1eb26d31dd5f233b3af5399394d4cd35806a",
-        "tools/generate_firewall.py": "637474e92239ab2bc298bb077b2abd38d5b7c94b04d388fc813678d6dfda87f7",
+        "tools/generate_firewall.py": "486868e9913774ef45c599bb8042c5db0b077f1072dab74729032bfb05a70060",
         "tools/generate_mesh.py": "0b4bd38c15edafb092e00d5a881ca16bc0ebd17879f030628cc03262bdf4806b",
         "tools/generate_network.py": "91aac75f563c2098f5b7947f0980706ee4d193971993743152bcbfe16a3db489",
         "tools/generate_router_misc.py": "ee061d1baf6115e3df0e301abeea070333680a125276303ff83c7dec59b63f9e",
-        "tools/generate_runtime.py": "e7e80aa6d6560fcad0627ceaa0d898ca0ece9aeee9f2d4d7ba811cc4e234692e",
+        "tools/generate_runtime.py": "22fd0787eab2a4aeee71dcfd35fadf36621ccedf521428495eb02770120ab1c4",
         "tools/generate_server_runtime.py": "2b736adc4000d030caceae650595f1727e21b2210530b2e13c523adcd3211265",
         "tools/generated_files.py": "132482ab8b027388f019bb2ab39406684ecc3ec381ff9ce5917293042a9c7c51",
         "tools/git_utils.py": "2a0d7ab738af799c170312c92ce764064df44f3198b7e0e1cf77cd084ba6bbc3",
@@ -713,7 +719,7 @@
         "tools/validate_network.py": "19d2601ab32a346447fc94c93ff61f8c17401fb0694cc87926869775e343c5df",
         "tools/validate_ports.py": "961405093d248ffac57b6cd8c147d1e95961e3f3ee43823a97b1fec39ac38b41",
         "tools/validate_router_files.py": "5d442a547f5260c6b66592d95450978d9f85baf7107636f4c0d88ee5148139b1",
-        "tools/validate_runtime_files.py": "31cc36d701537e0441215dd5383aeee0b5f0d2c6c431c15935ded476e49204e4",
+        "tools/validate_runtime_files.py": "dcc47001d123f83475906908ec925c9418c3bf7c613cfaf7c60f929f266ed1b9",
         "tools/validate_secrets.py": "ee7bbc89ba23d1b23300f8fbb7ce3e11fb664b69d40c42b59c1607b96b3f2c58",
         "tools/validate_tunnel_files.py": "42f652ba2f9f2a2cdff3f83540eebe753a5bbdc0a633e035a80b5399b53dacba",
         "tools/validate_uci.py": "c5160b5bccbb0e75dfebb952339c08c9f82b1447dfe964b66fe4e91620196b2b",
@@ -721,6 +727,6 @@
         "scripts/install_monitoring_services.py": "f4e54d2160c20591a48f17a8b9119f63192a7fba29d56016c1e122c28541e61d",
         "tools/traffic_names.py": "bb78c043b94b53bc9b99a6c2f6c45953ac4c6f56029c61b3e372b1c705e6a0c2"
     },
-    "freshness_semantics": "Fingerprint identifies the current source snapshot after the OpenWrt 25.12.7 example version bump, Access reserved-name validation and generated-key marker validation. Example generation, artifact validation and image builds were executed with a temporary Spine02 25.12.7 override; snapshot-version generation remains unverified. Historical owner evidence baselines remain distinct. See COVERAGE.md. review_status 'reviewed' means static semantic revalidation of every owned path and material claim on this snapshot; runtime, target, generated and private evidence remain as recorded in COVERAGE.md.",
+    "freshness_semantics": "Fingerprint identifies the current source snapshot after the OpenWrt 25.12.7 example version bump, Access reserved-name validation and generated-key marker validation. Example generation, artifact validation and image builds were executed with a temporary Spine02 25.12.7 override; snapshot-version generation remains unverified. Historical owner evidence baselines remain distinct. See COVERAGE.md. review_status 'reviewed' means static semantic revalidation of every owned path and material claim on this snapshot; runtime, target, generated and private evidence remain as recorded in COVERAGE.md. Direct-list nft include follow-up on 2026-12-25 updated affected source hashes and firewall/provisioning owner baselines; full generation and target verification of that change remain unexecuted. The follow-up also switched direct outputs to intervals with zero default overcoverage on 2026-12-25. Full generation and validation with the example Spine02 25.12.7 override succeeded on 2026-12-25.",
     "review_status": "reviewed"
 }

@@ -33,6 +33,7 @@ else
     config_get DIR main dir /etc/ipsets
     config_get STATIC_NAME main static_name main.txt
     config_get OUT_NAME main out_name direct.txt
+    config_get NFT_NAME main nft_name direct.nft
     config_get IPINFO_URL main ipinfo_url
     config_get IPVERSE_ASN_URL main ipverse_asn_url
     config_get CIDR_OVER_COVERAGE main cidr_over_coverage
@@ -55,6 +56,7 @@ RELOAD_FIREWALL="${RELOAD_FIREWALL:-1}"
 
 STATIC_NAME="${STATIC_NAME:-main.txt}"
 OUT_NAME="${OUT_NAME:-direct.txt}"
+NFT_NAME="${NFT_NAME-}"
 STATIC_DIRECT_NAME="$STATIC_NAME"
 OUT_DIRECT_NAME="$OUT_NAME"
 IPINFO_URL="${IPINFO_URL:-https://github.com/Alice39s/"\
@@ -64,8 +66,18 @@ CIDR_OVER_COVERAGE="${CIDR_OVER_COVERAGE-}"
 
 STATIC_DIRECT="$IPSETS_DIR/$STATIC_DIRECT_NAME"
 OUT_DIRECT="$IPSETS_DIR/$OUT_DIRECT_NAME"
+if [ -n "$NFT_NAME" ]; then
+    OUT_NFT="$IPSETS_DIR/$NFT_NAME"
+else
+    OUT_NFT=""
+fi
 TMP_DIRECT="${OUT_DIRECT}.tmp"
 TMP_OPTIMIZED="${TMP_DIRECT}.optimized"
+if [ -n "$OUT_NFT" ]; then
+    TMP_NFT="${OUT_NFT}.tmp"
+else
+    TMP_NFT=""
+fi
 TMP_IPINFO="/tmp/ipinfo-lite.$$.csv.gz"
 TMP_COUNTRIES="/tmp/ipinfo-countries.$$.txt"
 
@@ -96,6 +108,9 @@ cleanup_tmp() {
     rm -f \
         "$TMP_DIRECT" "$TMP_OPTIMIZED" \
         "$TMP_IPINFO" "$TMP_COUNTRIES"
+    if [ -n "$TMP_NFT" ]; then
+        rm -f "$TMP_NFT"
+    fi
 }
 
 # main.txt is independent from the dynamic direct.txt file.
@@ -213,6 +228,7 @@ optimize_direct() {
     before="$(wc -l <"$TMP_DIRECT")"
     cidr-squash \
         -q \
+        -r \
         -p "$CIDR_OVER_COVERAGE" \
         "$TMP_DIRECT" >"$TMP_OPTIMIZED" || {
         log_err "cidr-squash optimization failed"
@@ -226,10 +242,28 @@ optimize_direct() {
 
     after="$(wc -l <"$TMP_OPTIMIZED")"
     mv -f "$TMP_OPTIMIZED" "$TMP_DIRECT" || {
-        log_err "failed to move optimized CIDRs into staging"
+        log_err "failed to move optimized direct list into staging"
         return 1
     }
     log_notice "cidr-squash optimized direct list: $before -> $after entries"
+}
+
+build_direct_nft() {
+    [ -n "$NFT_NAME" ] || return 0
+
+    printf 'add element inet fw4 direct {\n' >"$TMP_NFT" || {
+        log_err "failed to create direct nft list"
+        return 1
+    }
+    sed 's/^/    /; s/$/,/' "$TMP_DIRECT" >>"$TMP_NFT" || {
+        log_err "failed to write direct nft elements"
+        return 1
+    }
+    printf '}\n' >>"$TMP_NFT" || {
+        log_err "failed to finish direct nft list"
+        return 1
+    }
+    log_notice "cidr-squash generated direct nft: $(wc -l <"$TMP_DIRECT") elements"
 }
 
 reload_firewall_if_needed() {
@@ -288,6 +322,12 @@ optimize_direct || {
     exit 1
 }
 
+build_direct_nft || {
+    cleanup_tmp
+    log_err "failed to build direct nft list"
+    exit 1
+}
+
 changed=0
 if [ ! -f "$OUT_DIRECT" ] || ! cmp -s "$TMP_DIRECT" "$OUT_DIRECT"; then
     mv -f "$TMP_DIRECT" "$OUT_DIRECT" || {
@@ -300,11 +340,22 @@ else
     rm -f "$TMP_DIRECT"
 fi
 
+if [ -n "$NFT_NAME" ]; then
+    if [ ! -f "$OUT_NFT" ] || ! cmp -s "$TMP_NFT" "$OUT_NFT"; then
+        mv -f "$TMP_NFT" "$OUT_NFT" || {
+            cleanup_tmp
+            log_err "failed to replace $OUT_NFT"
+            exit 1
+        }
+        changed=1
+    fi
+fi
+
 cleanup_tmp
 if [ "$changed" -eq 1 ]; then
-    log_notice "direct ipset updated: file=$OUT_DIRECT"
+    log_notice "direct list updated: direct=$OUT_DIRECT nft=${OUT_NFT:-none}"
 else
-    log_notice "direct ipset unchanged: file=$OUT_DIRECT"
+    log_notice "direct list unchanged: direct=$OUT_DIRECT nft=${OUT_NFT:-none}"
 fi
 reload_firewall_if_needed "$changed" || :
 log_notice "direct list processing finished: changed=$changed"
