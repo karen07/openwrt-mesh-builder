@@ -1182,6 +1182,11 @@ Executed on this candidate:
   expected helper output.
 - `convert_config` smoke on an OpenVPN-only v1 fragment assigned `.2` and `.3`
   to two migrated users; the full migration/material path was not executed.
+- Full generation in an isolated `git archive` copy with temporary copies of
+  the external key files and the Spine02 version overridden to 25.12.7
+  succeeded. The generated Spine01 tree had four Access policy records, and
+  the OpenVPN CCD files contained the configured `ifconfig-push` lines.
+  `python3 -B -m tools.validate` then exited 0.
 - `shellcheck -s sh` passes; no shell line exceeds 100 characters. Runtime
   functions extracted into a mock UCI harness accepted a valid Access rule and
   rejected a no-IPv4 row and cross-kind
@@ -1194,9 +1199,8 @@ Executed on this candidate:
 - `shfmt -i 4 -d` still reports the pre-existing style differences in
   `exit-route.sh`; the file was not reformatted to avoid unrelated churn.
 
-Not executed: full generation/download, `python3 -m tools.validate` against a
-generated tree, full v1 migration with OpenVPN material, image build/deploy,
-real fw4 reload, packet tests, LuCI browser interaction, OpenVPN handshake/address
-assignment, and OpenWrt target tests.
-Runtime and target acceptance remain open; do not deploy from this static
-evidence alone.
+Not executed: 25.12-SNAPSHOT generation, full v1 migration with OpenVPN
+material, image build/deploy, real fw4 reload, packet tests, LuCI browser
+interaction, OpenVPN handshake/address assignment, and OpenWrt target tests.
+Runtime and target acceptance remain open; do not deploy from this evidence
+alone.
